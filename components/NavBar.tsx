@@ -60,6 +60,8 @@ export default function NavBar({
   const pathname = usePathname();
 
   const links = signedIn ? APP_LINKS : PUBLIC_LINKS;
+  /** อยู่ในตัวแอป — แถบล่าง/แถบซ้ายรับหน้าที่นำทาง แถบนี้เหลือแค่บอกแบรนด์ */
+  const inApp = signedIn && isAppRoute(pathname);
   /** ลิงก์แบบ hash บนหน้าแรกไม่มีสถานะ "กำลังอยู่" จึงไฮไลต์เฉพาะลิงก์ของแอป */
   const isActive = (href: string) =>
     signedIn && (href === "/library" ? pathname === "/library" : pathname.startsWith(href));
@@ -84,13 +86,19 @@ export default function NavBar({
     >
       <nav
         className={clsx(
-          "pointer-events-auto mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-full border transition-all duration-300",
+          "pointer-events-auto mx-auto flex items-center gap-3 rounded-full border transition-all duration-300",
+          // ในตัวแอปบนมือถือมีแค่โลโก้ ถ้าปล่อยเต็มความกว้างจะเป็นแถบขาวโล่งกินที่เปล่า
+          inApp ? "w-fit" : "max-w-6xl justify-between",
           scrolled
             ? "border-paper-300 bg-paper-50/95 px-2.5 py-1.5 shadow-[0_10px_28px_-14px_rgba(87,70,52,0.45)] backdrop-blur-xl sm:px-3"
             : "border-paper-300 bg-paper-50/88 px-2.5 py-2 shadow-[0_6px_22px_-16px_rgba(87,70,52,0.35)] backdrop-blur-xl sm:px-4"
         )}
       >
-        <Link href={signedIn ? "/library" : "/"} className="transition hover:opacity-80">
+        <Link
+          href={signedIn ? "/library" : "/"}
+          aria-label="เล่าไว้ — หน้าหลัก"
+          className="flex min-h-11 items-center transition hover:opacity-80"
+        >
           <Logo size={scrolled ? 28 : 31} withWordmark />
         </Link>
 
