@@ -90,7 +90,7 @@ export default function NavBar({
             : "border-paper-300 bg-paper-50/88 px-2.5 py-2 shadow-[0_6px_22px_-16px_rgba(87,70,52,0.35)] backdrop-blur-xl sm:px-4"
         )}
       >
-        <Link href="/" className="transition hover:opacity-80">
+        <Link href={signedIn ? "/library" : "/"} className="transition hover:opacity-80">
           <Logo size={scrolled ? 28 : 31} withWordmark />
         </Link>
 
