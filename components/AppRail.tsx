@@ -46,7 +46,12 @@ export default function AppRail({
         aria-label="เมนูหลัก"
       >
         <div className="flex flex-col items-center gap-3">
-          <Link href="/library" aria-label="เล่าไว้ — หน้าหลัก" className="mb-4 transition hover:opacity-80">
+          {/* grid place-items-center ทำให้พื้นที่กดเป็น 48px แม้ตราจะวาดแค่ 40px */}
+          <Link
+            href="/library"
+            aria-label="เล่าไว้ — หน้าหลัก"
+            className="mb-4 grid h-12 w-12 place-items-center transition hover:opacity-80"
+          >
             <Logo size={40} />
           </Link>
 
