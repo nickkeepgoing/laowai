@@ -59,7 +59,8 @@ export default function BottomTabs({
           <Tab
             href="/library"
             icon={LayoutGrid}
-            label="คลังความทรงจำ"
+            label="คลัง"
+            fullLabel="คลังความทรงจำ"
             active={atLibrary}
           />
 
@@ -80,7 +81,7 @@ export default function BottomTabs({
             >
               <Mic size={24} />
             </span>
-            <span className="mt-1 text-[11px] leading-tight text-earth-700">เริ่มเล่า</span>
+            <span className="mt-1 text-[12.5px] leading-tight text-earth-700">เริ่มเล่า</span>
           </Link>
 
           <button
@@ -100,7 +101,7 @@ export default function BottomTabs({
             ) : (
               <UserRound size={22} />
             )}
-            <span className="text-[11px] leading-tight">บัญชี</span>
+            <span className="text-[12.5px] leading-tight">บัญชี</span>
           </button>
         </div>
       </nav>
@@ -120,16 +121,22 @@ function Tab({
   href,
   icon: Icon,
   label,
+  fullLabel,
   active,
 }: {
   href: string;
   icon: React.ComponentType<{ size?: number }>;
+  /** คำสั้นที่แสดงใต้ไอคอน — ช่องกว้างแค่ 80px */
   label: string;
+  /** คำเต็มสำหรับ screen reader ถ้าคำสั้นกำกวม */
+  fullLabel?: string;
   active: boolean;
 }) {
   return (
     <Link
       href={href}
+      // คำบนแท็บถูกย่อให้พอดีช่อง 80px — screen reader ต้องได้ยินคำเต็ม
+      aria-label={fullLabel ?? label}
       aria-current={active ? "page" : undefined}
       className={clsx(
         // min-h-15 = 60px ใหญ่กว่าเกณฑ์ 44px เพราะเป็นปลายทางหลักที่ถูกกดบ่อยที่สุด
@@ -138,7 +145,7 @@ function Tab({
       )}
     >
       <Icon size={22} />
-      <span className="text-[11px] leading-tight">{label}</span>
+      <span className="text-[12.5px] leading-tight">{label}</span>
       {/* ขีดทองใต้แท็บที่กำลังอยู่ — บอกตำแหน่งโดยไม่ต้องพึ่งสีตัวอักษรอย่างเดียว */}
       <span
         className={clsx(

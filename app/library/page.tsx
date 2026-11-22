@@ -186,10 +186,18 @@ function Hero({
 }) {
   return (
     <section className="relative mt-8 sm:mt-12">
-      <div className="max-w-2xl md:pr-56">
-        <h1 className="font-serif text-[2.15rem] leading-[1.2] sm:text-5xl sm:leading-[1.15]">
-          <span className="block text-earth-500">{muted},</span>
-          <span className="block text-earth-900">{strong}</span>
+      <div className="max-w-3xl md:pr-56">
+        {/*
+         * คำทักทายเล็กกว่าคำถามโดยตั้งใจ
+         * ต้นแบบใช้ขนาดเท่ากันได้เพราะ "Hi Nixtio," สั้น
+         * แต่ภาษาไทยเป็น "สวัสดีตอนเช้า คุณกฤษนล," ซึ่งยาวกว่ามาก
+         * ถ้าขนาดเท่ากันจะตัดบรรทัดกลางชื่อคน และแย่งสายตาไปจากคำถามซึ่งเป็นใจความ
+         */}
+        <h1 className="font-serif leading-tight">
+          <span className="block text-xl text-earth-500 sm:text-2xl">{muted},</span>
+          <span className="mt-1.5 block text-[2.15rem] leading-[1.2] text-earth-900 sm:text-5xl sm:leading-[1.15]">
+            {strong}
+          </span>
         </h1>
         {sub && <p className="mt-4 max-w-xl text-lg leading-relaxed text-earth-700">{sub}</p>}
       </div>
