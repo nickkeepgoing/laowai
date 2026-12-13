@@ -194,3 +194,52 @@ test.describe("ความเป็นส่วนตัว", () => {
     }
   });
 });
+
+test.describe("ทีมงาน", () => {
+  const MEMBER = "helper@test.local";
+  const team = (who: string, data: object) => ({ ...as(who), data });
+
+  test("เจ้าของชวนคนเข้าทีมได้ คนที่ถูกชวนเข้า /admin ได้แต่ชวนต่อไม่ได้ เอาออกแล้วเข้าไม่ได้", async ({ request }) => {
+    expect((await request.get("/admin", as(MEMBER))).status()).toBe(403);
+
+    const add = await request.post("/api/admin/team", team(ADMIN, { action: "add", email: "Helper@Test.local" }));
+    expect(add.status()).toBe(200);
+    expect((await request.get("/admin", as(MEMBER))).status()).toBe(200);
+
+    // ทีมงานที่ถูกชวน เพิ่ม/เอาคนออกไม่ได้ — เฉพาะเจ้าของใน ADMIN_EMAILS
+    expect((await request.post("/api/admin/team", team(MEMBER, { action: "add", email: "x@test.local" }))).status()).toBe(403);
+    expect((await request.post("/api/admin/team", team(MEMBER, { action: "remove", email: MEMBER }))).status()).toBe(403);
+    expect((await request.get("/admin", as("x@test.local"))).status()).toBe(403);
+
+    // เจ้าของเอาออกจากหน้าเว็บไม่ได้ (กันล็อกตัวเองออก)
+    expect((await request.post("/api/admin/team", team(ADMIN, { action: "remove", email: ADMIN }))).status()).toBe(400);
+
+    expect((await request.post("/api/admin/team", team(ADMIN, { action: "remove", email: MEMBER }))).status()).toBe(200);
+    expect((await request.get("/admin", as(MEMBER))).status()).toBe(403);
+
+    // ทุกการเพิ่ม/เอาออกถูกบันทึก
+    const privacy = await (await request.get("/admin/privacy", as(ADMIN))).text();
+    expect(privacy).toContain(`เพิ่ม ${MEMBER} เข้าทีมดูแลระบบ`);
+    expect(privacy).toContain(`เอา ${MEMBER} ออกจากทีมดูแลระบบ`);
+  });
+});
+
+test.describe("ตั้งค่าเว็บ", () => {
+  test("แอดมินตั้งลิงก์ติดต่อจากหน้าเว็บ แล้วปุ่มติดต่อขึ้นบนหน้าแรก", async ({ request }) => {
+    expect((await request.post("/api/admin/settings", { ...as(USER), data: { contactUrl: "@x" } })).status()).toBe(403);
+    expect(
+      (await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "javascript:alert(1)" } })).status()
+    ).toBe(400);
+
+    const ok = await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "@laowai" } });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).contactUrl).toBe("https://line.me/R/ti/p/@laowai");
+    expect(await (await request.get("/")).text()).toContain("https://line.me/R/ti/p/@laowai");
+
+    // อีเมลกลายเป็น mailto: · ค่าว่าง = ซ่อนปุ่ม
+    const mail = await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "Team@Example.com" } });
+    expect((await mail.json()).contactUrl).toBe("mailto:team@example.com");
+    await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "" } });
+    expect(await (await request.get("/")).text()).not.toContain("mailto:team@example.com");
+  });
+});

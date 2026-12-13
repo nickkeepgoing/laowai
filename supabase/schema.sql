@@ -477,6 +477,21 @@ grant select on question_bank to anon, authenticated;
 
 
 -- ═══════════════════════════════════════════════════════════════
+-- v4: ทีมดูแลระบบ (เชิญจากหน้า /admin/team)
+-- เจ้าของระบบยังอยู่ใน ADMIN_EMAILS บน Vercel เสมอ ตารางนี้เก็บเฉพาะคนที่ถูกเชิญเพิ่ม
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists admin_members (
+  email      text primary key check (email = lower(email)),
+  added_by   text not null,
+  created_at timestamptz not null default now()
+);
+alter table admin_members enable row level security;
+-- ไม่มี policy เลย → อ่าน/เขียนได้เฉพาะ service role (ใครรู้รายชื่อทีมก็รู้ว่าควรหลอกใคร)
+revoke all on admin_members from anon, authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════
 -- v5: ยินยอมแบบลายลักษณ์อักษร + จังหวัดบ้านเกิด
 -- บางบ้านท่านไม่สะดวกอัดเสียง (เสียงเบา ไม่ชอบอัด) จึงให้เลือกยืนยันเป็นข้อความแทนได้
 -- เก็บข้อความที่อ่านให้ท่านฟังจริงไว้ด้วย เพราะประโยคเปลี่ยนตามชื่อท่านและคำแทนตัวของคนถาม
@@ -492,3 +507,19 @@ alter table sessions add constraint sessions_consent_method_chk
 alter table sessions drop constraint if exists sessions_has_consent_chk;
 alter table sessions add constraint sessions_has_consent_chk
   check (consent_audio_url is not null or (consent_method = 'written' and consent_text is not null)) not valid;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v6: ตั้งค่าเว็บที่แอดมินแก้จากหน้า /admin/settings (เช่น ลิงก์ติดต่อทีม)
+-- ไม่ต้องเข้า Vercel แล้ว redeploy ทุกครั้งที่เปลี่ยน LINE หรืออีเมล
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists site_settings (
+  key        text primary key,
+  value      text not null,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+alter table site_settings enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะ service role (หน้าเว็บอ่านผ่าน server แล้วส่งแค่ค่าที่ต้องใช้)
+revoke all on site_settings from anon, authenticated;

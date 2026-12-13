@@ -193,6 +193,21 @@ export function WeekChart({
   label: string;
 }) {
   if (series.length === 0) return <Empty>ยังไม่มีข้อมูลในช่วงนี้</Empty>;
+  // 1–2 สัปดาห์วาดออกมาเป็นแท่งใหญ่แท่งเดียว ดูเหมือนมีอะไรผิดปกติทั้งที่แค่ข้อมูลยังน้อย
+  const filled = series.filter((s) => s.value !== null);
+  if (filled.length < 3) {
+    const latest = filled[filled.length - 1];
+    return (
+      <p className="rounded-2xl bg-paper-200/60 px-4 py-3 text-earth-700">
+        {latest ? (
+          <>
+            สัปดาห์ล่าสุด: <strong className="font-medium text-earth-900">{format(latest.value as number)}</strong> ·{" "}
+          </>
+        ) : null}
+        กราฟจะขึ้นเมื่อมีข้อมูลครบ 3 สัปดาห์
+      </p>
+    );
+  }
   const vals = series.map((s) => s.value ?? 0);
   const max = Math.max(...vals) || 1;
   const w = 100 / series.length;

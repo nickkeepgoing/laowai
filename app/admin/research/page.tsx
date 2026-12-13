@@ -94,11 +94,19 @@ export default async function ResearchPage({
         {consented.length === 0 ? (
           <Empty>ยังไม่มีครอบครัวที่ติ๊กยอมให้วิจัย</Empty>
         ) : (
-          <Table head={["เริ่มเมื่อ", "ภาค", "ได้เจอท่าน", "ความสัมพันธ์", "หัวข้อ", "คลิป", "นาทีเสียง", "ยืนยันแล้ว", ""]}>
+          <Table head={["", "เริ่มเมื่อ", "ภาค", "ได้เจอท่าน", "ความสัมพันธ์", "หัวข้อ", "คลิป", "นาทีเสียง", "ยืนยันแล้ว"]}>
             {consented.map((s) => {
               const cl = clipsOf(s.id);
               return (
                 <tr key={s.id}>
+                  <td>
+                    <Link
+                      href={`/admin/research/${s.id}`}
+                      className="inline-flex min-h-10 items-center whitespace-nowrap rounded-xl border border-paper-400 px-3 text-ink-700 transition hover:border-gold-400"
+                    >
+                      เปิดเนื้อหา
+                    </Link>
+                  </td>
                   <td>{fmtDate(s.createdAt)}</td>
                   <td>{s.region ? REGION_LABEL[s.region] : "—"}</td>
                   <td>{s.visitFrequency ? FREQ_LABEL[s.visitFrequency] : "—"}</td>
@@ -107,11 +115,6 @@ export default async function ResearchPage({
                   <td className="tabular-nums">{fmtNum(cl.length)}</td>
                   <td className="tabular-nums">{fmtNum(cl.reduce((n, c) => n + c.durationMs, 0) / 60_000, 1)}</td>
                   <td>{snap.chapters.some((c) => c.sessionId === s.id && c.approved) ? "ใช่" : "ยัง"}</td>
-                  <td>
-                    <Link href={`/admin/research/${s.id}`} className="whitespace-nowrap text-ink-700 underline underline-offset-4">
-                      เปิดเนื้อหา
-                    </Link>
-                  </td>
                 </tr>
               );
             })}

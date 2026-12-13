@@ -143,16 +143,6 @@ export default function QuestionEditor({
                         />
                         ซ่อนจากครอบครัว
                       </label>
-                      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-earth-800">
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 accent-ink-800"
-                          checked={q.sensitive}
-                          disabled={busy}
-                          onChange={(e) => save(q, { sensitive: e.target.checked })}
-                        />
-                        เรื่องอ่อนไหว (ให้หลานเลือกเองว่าจะถามไหม)
-                      </label>
                     </div>
                   </div>
                 </li>

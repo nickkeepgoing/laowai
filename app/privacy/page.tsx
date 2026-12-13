@@ -1,5 +1,6 @@
 import { Page } from "@/components/layout";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
+import { getContactUrl } from "@/lib/store";
 
 export const metadata = { title: "นโยบายความเป็นส่วนตัว — เล่าไว้" };
 
@@ -7,7 +8,7 @@ export const metadata = { title: "นโยบายความเป็นส�
  * สรุปสิ่งที่ระบบทำกับข้อมูลจริง ๆ เป็นภาษาคน — อิงจากโค้ดในโปรเจกต์นี้ ไม่ใช่สัญญาลอย ๆ
  * ⚠️ ยังไม่ใช่เอกสารทางกฎหมายที่ทนายตรวจแล้ว ก่อนเปิดให้คนทั่วไปใช้ต้องให้ผู้เชี่ยวชาญ PDPA ทบทวน
  */
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
   const items: [string, string][] = [
     ["เราเก็บอะไร", "อีเมลสำหรับเข้าสู่ระบบ ชื่อที่ใช้เรียกผู้เล่า ภาคและจังหวัด เสียงที่อัด ข้อความถอดเสียง และบทที่เรียบเรียงแล้ว"],
     ["ความยินยอม", "ก่อนอัดทุกครั้ง ผู้เล่าต้องได้ฟังข้อความขอความยินยอมและตอบตกลง จะเป็นเสียงอัดหรือการติ๊กยืนยันก็ได้ ระบบไม่ให้เริ่มถ้ายังไม่มี"],
@@ -30,7 +31,7 @@ export default function PrivacyPage() {
           </div>
         ))}
       </dl>
-      <SiteFooterLinks className="mt-12" />
+      <SiteFooterLinks className="mt-12" contactUrl={await getContactUrl()} />
     </Page>
   );
 }

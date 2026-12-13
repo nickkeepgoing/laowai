@@ -2,7 +2,7 @@
  * /api/admin/corrections — ตรวจคู่คำถิ่น (เฉพาะทีมงาน)
  *
  * GET  → รายการคู่คำถิ่นทั้งหมดพร้อมสถานะ
- * POST → { id, status: "accepted" | "rejected" | "pending" }  (pending = ย้อนกลับ)
+ * POST → { id, status: "accepted" | "rejected" | "pending", humanText? }  (pending = ย้อนกลับ, humanText = แก้คำก่อนรับ)
  */
 
 import { NextResponse } from "next/server";
@@ -31,7 +31,8 @@ export async function POST(req: Request) {
     if (!body.id || !STATUSES.includes(status)) {
       return NextResponse.json({ error: "ต้องระบุ id และสถานะ" }, { status: 400 });
     }
-    await adminReviewCorrection(admin, String(body.id), status);
+    const humanText = typeof body.humanText === "string" ? body.humanText.trim().slice(0, 200) : undefined;
+    await adminReviewCorrection(admin, String(body.id), status, humanText || undefined);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });

@@ -11,6 +11,7 @@
 import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  TeamMember,
   AdminAccessLog,
   AppEvent,
   BankQuestion,
@@ -54,6 +55,8 @@ type Mem = {
   deletionLog: DeletionLog[];
   feedback: Feedback[];
   accessLog: AdminAccessLog[];
+  team: TeamMember[];
+  contactUrl: string;
   /** null = ยังไม่เคยแก้ → อ่านจาก data/questions.json */
   bank: BankQuestion[] | null;
 };
@@ -69,6 +72,8 @@ mem.paragraphEdits ??= [];
 mem.deletionLog ??= [];
 mem.feedback ??= [];
 mem.accessLog ??= [];
+mem.team ??= [];
+mem.contactUrl ??= "";
 mem.bank ??= null;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -995,19 +1000,26 @@ export async function adminCorrections(admin: Admin): Promise<AdminCorrection[]>
 export async function adminReviewCorrection(
   admin: Admin,
   id: string,
-  status: CorrectionStatus
+  status: CorrectionStatus,
+  /** ทีมแก้คำที่ครอบครัวพิมพ์ผิดก่อนกดรับ — ดีกว่าปัดตกทั้งคู่ทิ้ง */
+  humanText?: string
 ): Promise<void> {
   const reviewedBy = status === "pending" ? null : admin.email;
   const reviewedAt = status === "pending" ? null : new Date().toISOString();
   const c = adminDb(admin);
   if (!c) {
     const x = mem.corrections.find((r) => r.id === id);
-    if (x) Object.assign(x, { status, reviewedBy, reviewedAt });
+    if (x) Object.assign(x, { status, reviewedBy, reviewedAt }, humanText ? { humanText } : {});
     return;
   }
   const { error } = await c
     .from("corrections")
-    .update({ status, reviewed_by: reviewedBy, reviewed_at: reviewedAt })
+    .update({
+      status,
+      reviewed_by: reviewedBy,
+      reviewed_at: reviewedAt,
+      ...(humanText ? { human_text: humanText } : {}),
+    })
     .eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -1202,4 +1214,111 @@ export async function adminStorageBytes(admin: Admin): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/* ── ทีมงาน ── */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const normalizeEmail = (e: string) => e.trim().toLowerCase();
+export const isEmail = (e: string) => e.length <= 254 && EMAIL.test(e);
+
+/**
+ * ด่านตรวจสิทธิ์เรียกอันนี้ "ก่อน" จะมี Admin จึงรับ Admin ไม่ได้
+ * เลยคืนแค่ใช่/ไม่ใช่ ไม่คืนข้อมูลอื่นออกไป
+ * ไม่มี service-role key หรือยังไม่ได้สร้างตาราง → false (เจ้าของใน ADMIN_EMAILS ยังเข้าได้ตามปกติ)
+ */
+export async function isTeamMember(email: string): Promise<boolean> {
+  if (!hasSupabase()) return mem.team.some((m) => m.email === email);
+  const c = supabaseAdmin();
+  if (!c) return false;
+  const { data } = await c.from("admin_members").select("email").eq("email", email).maybeSingle();
+  return Boolean(data);
+}
+
+export async function adminTeamList(admin: Admin): Promise<TeamMember[]> {
+  const c = adminDb(admin);
+  if (!c) return [...mem.team];
+  const { data, error } = await c.from("admin_members").select().order("created_at");
+  if (error) throw new Error(`admin_members: ${error.message} (รัน SQL ส่วน v4 ใน supabase/schema.sql แล้วหรือยัง)`);
+  return (data ?? []).map((d) => ({ email: d.email, addedBy: d.added_by, createdAt: d.created_at }));
+}
+
+/** เพิ่มคนเข้าทีม — บันทึกลง admin_access_log ด้วย เพราะการให้สิทธิ์เห็นข้อมูลทุกครอบครัวต้องตรวจย้อนได้ */
+export async function adminTeamAdd(admin: Admin, email: string): Promise<"added" | "exists"> {
+  const c = adminDb(admin);
+  if (!c) {
+    if (mem.team.some((m) => m.email === email)) return "exists";
+    mem.team.push({ email, addedBy: admin.email, createdAt: new Date().toISOString() });
+  } else {
+    const { error } = await c.from("admin_members").insert({ email, added_by: admin.email });
+    if (error?.code === "23505") return "exists";
+    if (error) throw new Error(error.message);
+  }
+  await logAccess(admin, null, `เพิ่ม ${email} เข้าทีมดูแลระบบ`);
+  return "added";
+}
+
+export async function adminTeamRemove(admin: Admin, email: string): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) mem.team = mem.team.filter((m) => m.email !== email);
+  else {
+    const { error } = await c.from("admin_members").delete().eq("email", email);
+    if (error) throw new Error(error.message);
+  }
+  await logAccess(admin, null, `เอา ${email} ออกจากทีมดูแลระบบ`);
+}
+
+/** ทำเครื่องหมายอ่านแล้วทุกข้อความในครั้งเดียว */
+export async function adminMarkAllFeedback(admin: Admin): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) {
+    for (const f of mem.feedback) f.read = true;
+    return;
+  }
+  const { error } = await c.from("feedback").update({ read: true }).eq("read", false);
+  if (error) throw new Error(error.message);
+}
+
+
+/* ═══════════════════════ ตั้งค่าเว็บ (แก้จากหน้า /admin/settings) ═══════════════════════ */
+
+/**
+ * แปลงสิ่งที่แอดมินพิมพ์ให้เป็นลิงก์ที่กดได้ — ให้พิมพ์แค่ "@laowai" หรืออีเมลก็พอ ไม่ต้องรู้รูปแบบลิงก์ LINE
+ * คืน null = รูปแบบไม่ถูก · "" = ลบ (ซ่อนปุ่มติดต่อ)
+ */
+export function normalizeContact(input: string): string | null {
+  const v = input.trim();
+  if (!v) return "";
+  if (v.length > 300) return null;
+  if (/^https:\/\/\S+$/i.test(v)) return v;
+  if (/^mailto:\S+@\S+$/i.test(v)) return v;
+  if (isEmail(v.toLowerCase())) return `mailto:${v.toLowerCase()}`;
+  if (/^@?[a-z0-9._-]{3,30}$/i.test(v)) return `https://line.me/R/ti/p/${v.startsWith("@") ? v : `@${v}`}`;
+  const digits = v.replace(/[\s-]/g, "");
+  if (/^\+?\d{9,12}$/.test(digits)) return `tel:${digits}`;
+  return null;
+}
+
+/**
+ * ลิงก์ติดต่อทีมที่หน้าแรก/หน้า login ใช้ — คนทั่วไปอ่านได้ แต่อ่านผ่าน service role ฝั่ง server เท่านั้น
+ * ตารางยังไม่มี (ยังไม่รัน SQL v6) หรือไม่มี service key → คืน "" แล้วปุ่มติดต่อจะซ่อน ไม่ทำหน้าแรกพัง
+ */
+export async function getContactUrl(): Promise<string> {
+  if (!hasSupabase()) return mem.contactUrl;
+  const c = supabaseAdmin();
+  if (!c) return "";
+  const { data } = await c.from("site_settings").select("value").eq("key", "contact_url").maybeSingle();
+  return (data?.value as string | undefined) ?? "";
+}
+
+export async function adminSetContactUrl(admin: Admin, url: string): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) mem.contactUrl = url;
+  else {
+    const { error } = await c
+      .from("site_settings")
+      .upsert({ key: "contact_url", value: url, updated_by: admin.email, updated_at: new Date().toISOString() });
+    if (error) throw new Error(`site_settings: ${error.message} (รัน SQL ส่วน v6 ใน supabase/schema.sql แล้วหรือยัง)`);
+  }
+  await logAccess(admin, null, url ? `ตั้งลิงก์ติดต่อทีมเป็น ${url}` : "ลบลิงก์ติดต่อทีม");
 }
