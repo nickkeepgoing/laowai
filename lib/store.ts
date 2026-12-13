@@ -675,6 +675,7 @@ export type AdminChapter = {
 /** ชุดข้อมูลรวมสำหรับหน้าสรุป — ตัดเนื้อหาออกตั้งแต่ชั้นนี้ หน้าเว็บจึงไม่มีทางเผลอแสดง */
 export type AdminSnapshot = {
   accounts: number | null;
+  /** ทุก session ไม่กรองตามวัน — ใช้หาภาคของคลิป/บท หน้าเว็บกรองตามวันเอง */
   sessions: AdminSession[];
   clips: AdminClip[];
   chapters: AdminChapter[];
@@ -758,7 +759,7 @@ export async function adminSnapshot(admin: Admin, since: string | null): Promise
   if (!c) {
     return {
       accounts: new Set(mem.sessions.map((s) => s.userId).filter(Boolean)).size,
-      sessions: mem.sessions.filter((s) => inRange(s.createdAt)).map(toAdminSession),
+      sessions: mem.sessions.map(toAdminSession),
       clips: mem.clips
         .filter((x) => inRange(x.createdAt))
         .map((x) => ({
@@ -786,7 +787,8 @@ export async function adminSnapshot(admin: Admin, since: string | null): Promise
 
   const [sessions, clips, chapters, corrections, events, edits, feedback, accounts] =
     await Promise.all([
-      readAll(c, "sessions", "id,user_id,region,visit_frequency,relation,topic,consent_audio_url,research_consent,audio_training_consent,created_at", since),
+      // sessions อ่านทั้งหมดเสมอ เพราะต้องใช้หาภาคของคลิป/บทในช่วงที่เลือก (หน้าเว็บกรองตามวันเอง)
+      readAll(c, "sessions", "id,user_id,region,visit_frequency,relation,topic,consent_audio_url,research_consent,audio_training_consent,created_at"),
       readAll(c, "clips", "id,session_id,duration_ms,claims,created_at", since),
       readAll(c, "chapters", "id,session_id,approved,paragraphs,created_at", since),
       readAll(c, "corrections", "*", since),
@@ -850,4 +852,22 @@ async function countAccounts(c: SupabaseClient): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/** งานที่รอทีมงานอยู่ (ไม่ขึ้นกับช่วงเวลาที่เลือก) — ใช้บนหน้าภาพรวม */
+export async function adminInbox(
+  admin: Admin
+): Promise<{ pendingCorrections: number; unreadFeedback: number }> {
+  const c = adminDb(admin);
+  if (!c) {
+    return {
+      pendingCorrections: mem.corrections.filter((x) => (x.status ?? "pending") === "pending").length,
+      unreadFeedback: mem.feedback.filter((x) => !x.read).length,
+    };
+  }
+  const [a, b] = await Promise.all([
+    c.from("corrections").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    c.from("feedback").select("id", { count: "exact", head: true }).eq("read", false),
+  ]);
+  return { pendingCorrections: a.count ?? 0, unreadFeedback: b.count ?? 0 };
 }

@@ -81,7 +81,13 @@ export async function requireAdminApi(): Promise<Admin | NextResponse> {
   return r.admin;
 }
 
-/** ใช้ตัดสินว่าจะโชว์ลิงก์ "ดูแลระบบ" ไหม — เป็นแค่ความสะดวก ไม่ใช่ด่านป้องกัน */
+/** ใช้ตัดสินว่าจะโชว์ลิงก์/เมนู "ดูแลระบบ" ไหม — เป็นแค่ความสะดวก ไม่ใช่ด่านป้องกัน */
 export async function isAdmin(): Promise<boolean> {
   return (await check()).kind === "ok";
+}
+
+/** ทีมงานที่ล็อกอินอยู่ หรือ null — ใช้ใน layout เพื่อแสดงเมนู ห้ามใช้แทน requireAdmin() */
+export async function currentAdmin(): Promise<Admin | null> {
+  const r = await check();
+  return r.kind === "ok" ? r.admin : null;
 }
