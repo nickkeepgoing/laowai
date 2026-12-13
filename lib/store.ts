@@ -158,7 +158,12 @@ export async function createSession(
 /** รายการ session ทั้งหมดของผู้ใช้ที่ล็อกอินอยู่ — ใช้ในหน้า /library */
 export async function listSessionsOfUser(userId: string): Promise<Session[]> {
   const client = await sb();
-  if (!client) return [];
+  if (!client) {
+    return mem.sessions
+      .filter((s) => s.userId === userId)
+      .map(({ userId: _u, ...s }) => s) // eslint-disable-line @typescript-eslint/no-unused-vars
+      .reverse();
+  }
   const { data } = await client
     .from("sessions")
     .select()
@@ -187,7 +192,10 @@ const toSession = (d: Record<string, unknown>): Session => ({
 /** บททั้งหมดของผู้ใช้ พร้อม token สำหรับเปิดหนังสือ */
 export async function listChaptersOfUser(userId: string): Promise<Chapter[]> {
   const client = await sb();
-  if (!client) return [];
+  if (!client) {
+    const mine = new Set(mem.sessions.filter((s) => s.userId === userId).map((s) => s.id));
+    return mem.chapters.filter((c) => mine.has(c.sessionId)).reverse();
+  }
   const { data } = await client
     .from("chapters")
     .select()
