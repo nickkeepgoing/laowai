@@ -30,6 +30,8 @@ export type AudioPlayerProps = {
   compact?: boolean;
   /** ป้ายกำกับให้ screen reader และผู้ใช้เข้าใจว่ากำลังฟังเสียงอะไร */
   label?: string;
+  /** เล่นจบ — หน้า /clip ใช้ต่อคลิปถัดไปตอน "ฟังทั้งหมดต่อเนื่อง" */
+  onEnded?: () => void;
   ref?: React.Ref<AudioPlayerHandle>;
 };
 
@@ -45,6 +47,7 @@ export default function AudioPlayer({
   endMs,
   compact = false,
   label,
+  onEnded,
   ref,
 }: AudioPlayerProps) {
   const el = useRef<HTMLAudioElement>(null);
@@ -224,6 +227,7 @@ export default function AudioPlayer({
         preload="metadata"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        onEnded={onEnded}
         onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)}
       />

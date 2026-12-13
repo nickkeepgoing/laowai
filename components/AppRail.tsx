@@ -18,11 +18,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BookOpen, LayoutGrid, Plus, UserRound } from "lucide-react";
+import { BookOpen, LayoutGrid, UserRound } from "lucide-react";
 import clsx from "clsx";
 import Logo from "./Logo";
 import AccountSheet from "./AccountSheet";
-import { DEMO_BOOK, isAppRoute } from "@/lib/chrome";
+import { isAppRoute } from "@/lib/chrome";
 
 export default function AppRail({
   signedIn,
@@ -58,21 +58,16 @@ export default function AppRail({
             <Logo size={40} />
           </Link>
 
-          {/* ปุ่มหลักสีเข้ม — งานที่คนมาที่นี่เพื่อทำ */}
-          <RailItem
-            href="/interview/new"
-            label="เล่าเรื่องใหม่"
-            active={pathname === "/interview/new"}
-            primary
-          >
-            <Plus size={22} />
-          </RailItem>
-
+          {/*
+           * ไม่มีปุ่ม "+" เล่าเรื่องใหม่ตรงนี้แล้ว: บนคอมใช้ปุ่มขวาบนของหน้าคลังที่เดียว
+           * ผู้ทดสอบงงว่ามีปุ่มเริ่มใหม่ 3–4 ที่ในจอเดียวต้องกดอันไหน
+           */}
           <RailItem href="/library" label="คลังความทรงจำ" active={pathname === "/library"}>
             <LayoutGrid size={20} />
           </RailItem>
 
-          <RailItem href={DEMO_BOOK} label="ตัวอย่างหนังสือ" active={false}>
+          {/* ของเดิมพาไปหนังสือตัวอย่าง ผู้ใช้คาดว่าจะเจอหนังสือของตัวเอง */}
+          <RailItem href="/library#books" label="หนังสือของครอบครัว" active={false}>
             <BookOpen size={20} />
           </RailItem>
         </div>

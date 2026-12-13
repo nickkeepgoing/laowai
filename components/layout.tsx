@@ -21,7 +21,7 @@ const WIDTH = {
   /** เนื้อหาที่ต้องอ่านยาว ๆ — ความกว้างบรรทัดกำลังพออ่านสบาย */
   read: "max-w-3xl",
   /** หน้ารวมที่มีการ์ดหลายใบ — กว้างได้บนจอใหญ่ */
-  app: "max-w-5xl lg:max-w-6xl",
+  app: "max-w-5xl xl:max-w-[75rem]",
 } as const;
 
 export function Page({

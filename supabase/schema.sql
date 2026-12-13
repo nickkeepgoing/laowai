@@ -489,3 +489,21 @@ create table if not exists admin_members (
 alter table admin_members enable row level security;
 -- ไม่มี policy เลย → อ่าน/เขียนได้เฉพาะ service role (ใครรู้รายชื่อทีมก็รู้ว่าควรหลอกใคร)
 revoke all on admin_members from anon, authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v5: ยินยอมแบบลายลักษณ์อักษร + จังหวัดบ้านเกิด
+-- บางบ้านท่านไม่สะดวกอัดเสียง (เสียงเบา ไม่ชอบอัด) จึงให้เลือกยืนยันเป็นข้อความแทนได้
+-- เก็บข้อความที่อ่านให้ท่านฟังจริงไว้ด้วย เพราะประโยคเปลี่ยนตามชื่อท่านและคำแทนตัวของคนถาม
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+alter table sessions add column if not exists consent_method text;
+alter table sessions add column if not exists consent_text   text;
+alter table sessions add column if not exists province       text;
+alter table sessions drop constraint if exists sessions_consent_method_chk;
+alter table sessions add constraint sessions_consent_method_chk
+  check (consent_method is null or consent_method in ('voice', 'written'));
+-- ต้องมีความยินยอมอย่างใดอย่างหนึ่งเสมอ: เสียง หรือข้อความที่ยืนยันแล้ว (not valid = ไม่ไล่ตรวจแถวเก่า)
+alter table sessions drop constraint if exists sessions_has_consent_chk;
+alter table sessions add constraint sessions_has_consent_chk
+  check (consent_audio_url is not null or (consent_method = 'written' and consent_text is not null)) not valid;

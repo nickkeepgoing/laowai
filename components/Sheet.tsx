@@ -31,6 +31,8 @@ export type SheetProps = {
   children?: React.ReactNode;
   /** แถวปุ่มด้านล่าง */
   footer?: React.ReactNode;
+  /** รูปหรือไอคอนหน้าชื่อเรื่อง เช่น อวาตาร์ในเมนูบัญชี */
+  leading?: React.ReactNode;
 };
 
 export default function Sheet({
@@ -40,6 +42,7 @@ export default function Sheet({
   description,
   children,
   footer,
+  leading,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -98,12 +101,16 @@ export default function Sheet({
           type="button"
           onClick={onClose}
           aria-label="ปิด"
-          className="absolute top-4 right-4 grid h-11 w-11 place-items-center rounded-full text-earth-500 transition hover:bg-paper-200 hover:text-earth-900"
+          // dialog โฟกัสปุ่มแรกให้เองตอนเปิด ถ้าใช้ขอบโฟกัสปกติ จะเห็นวงกรอบรอบ X ทั้งที่ไม่ได้ใช้คีย์บอร์ด
+          className="absolute top-4 right-4 grid h-11 w-11 place-items-center rounded-full text-earth-500 transition outline-none hover:bg-paper-200 hover:text-earth-900 focus-visible:ring-2 focus-visible:ring-gold-400"
         >
           <X size={20} />
         </button>
 
-        <h2 className="pr-12 font-serif text-2xl text-earth-900">{title}</h2>
+        <div className="flex items-center gap-3 pr-12">
+          {leading}
+          <h2 className="min-w-0 font-serif text-2xl text-earth-900">{title}</h2>
+        </div>
         {description && (
           <p className="mt-2 pr-4 leading-relaxed text-earth-700">{description}</p>
         )}
