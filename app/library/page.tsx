@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, ClipboardCheck, Mic, Plus, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Mic, Sparkles, Users } from "lucide-react";
 import { Suspense } from "react";
 import clsx from "clsx";
 import { Progress } from "@/components/ui";
@@ -144,7 +144,7 @@ export default async function DashboardPage() {
 
 /**
  * คำทักทาย — สั้นและเล็กกว่าเดิม (ของเดิมเป็น hero ใหญ่ + ฟองคำพูด + โลโก้ ซึ่งผู้ทดสอบบอกว่าไม่เห็นความสำคัญ)
- * ปุ่ม "เล่าเรื่องใหม่" อยู่ขวาบนเฉพาะจอคอม มือถือใช้ปุ่มไมค์กลางแท็บล่าง ไม่ซ้ำกันในจอเดียว
+ * ปุ่ม "เล่าเรื่องใหม่" อยู่ในแถบบน (จอคอม) และปุ่มไมค์กลางแท็บล่าง (มือถือ) จึงไม่ต้องมีซ้ำตรงนี้
  */
 function Greeting({ muted, strong, sub }: { muted: string; strong: string; sub?: string }) {
   return (
@@ -154,12 +154,6 @@ function Greeting({ muted, strong, sub }: { muted: string; strong: string; sub?:
         <h1 className="mt-1 font-serif text-3xl leading-tight text-earth-900 sm:text-4xl">{strong}</h1>
         {sub && <p className="mt-3 max-w-xl text-lg leading-relaxed text-earth-700">{sub}</p>}
       </div>
-      <Link
-        href="/interview/new"
-        className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full bg-ink-800 px-5 font-medium text-paper-50 shadow-[0_10px_24px_-12px_rgba(26,37,57,0.8)] transition hover:bg-ink-700 lg:inline-flex"
-      >
-        <Plus size={18} /> เล่าเรื่องใหม่
-      </Link>
     </header>
   );
 }

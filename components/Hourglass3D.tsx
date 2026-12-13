@@ -76,7 +76,7 @@ function Sand() {
       </bufferGeometry>
       <pointsMaterial
         size={0.022}
-        color="#c9953a"
+        color="#6d4cf0"
         transparent
         opacity={0.85}
         sizeAttenuation
@@ -115,7 +115,7 @@ function GlassShell() {
                     ]}
                   />
                 </bufferGeometry>
-                <lineBasicMaterial color="#d9c7ab" transparent opacity={0.75} />
+                <lineBasicMaterial color="#cdcde0" transparent opacity={0.75} />
               </line>
               <line>
                 <bufferGeometry>
@@ -127,7 +127,7 @@ function GlassShell() {
                     ]}
                   />
                 </bufferGeometry>
-                <lineBasicMaterial color="#d9c7ab" transparent opacity={0.75} />
+                <lineBasicMaterial color="#cdcde0" transparent opacity={0.75} />
               </line>
             </group>
           ))}

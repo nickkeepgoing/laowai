@@ -18,41 +18,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { LayoutGrid, Mic, UserRound } from "lucide-react";
+import { BookOpen, LayoutGrid, Mic } from "lucide-react";
 import clsx from "clsx";
-import AccountSheet from "./AccountSheet";
 import { hidesBottomTabs } from "@/lib/chrome";
 
-
-export default function BottomTabs({
-  signedIn,
-  name,
-  avatar,
-  admin = false,
-}: {
-  signedIn: boolean;
-  name: string;
-  avatar?: string;
-  /** บัญชีนี้อยู่ใน ADMIN_EMAILS — โชว์ลิงก์ดูแลระบบในเมนูบัญชี */
-  admin?: boolean;
-}) {
+export default function BottomTabs({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
-  const [accountOpen, setAccountOpen] = useState(false);
-
-  // เปลี่ยนหน้าแล้วต้องปิดแผ่นเสมอ ไม่งั้นมันค้างทับหน้าใหม่
-  useEffect(() => setAccountOpen(false), [pathname]);
 
   if (!signedIn || hidesBottomTabs(pathname)) return null;
 
   const atLibrary = pathname === "/library";
 
+  // ซ่อนบนจอกว้าง (lg+) เพราะแถบบนมีลิงก์ครบแล้ว
   return (
-    <>
-      {/*
-       * แถบนี้ซ่อนบนเดสก์ท็อป (lg ขึ้นไป) เพราะแถบลอยด้านบนแสดงลิงก์ครบอยู่แล้ว
-       * ไม่มีเหตุผลให้มีแถบนำทางสองอันพร้อมกัน
-       */}
       <nav
         className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 backdrop-blur-xl lg:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
@@ -76,7 +54,7 @@ export default function BottomTabs({
           >
             <span
               className={clsx(
-                "grid h-14 w-14 place-items-center rounded-full text-paper-50 shadow-[0_10px_26px_-8px_rgba(26,37,57,0.7)] transition",
+                "grid h-14 w-14 place-items-center rounded-full text-paper-50 shadow-[0_10px_26px_-8px_rgba(91,70,220,0.7)] transition",
                 pathname === "/interview/new"
                   ? "bg-ink-900 ring-4 ring-gold-200"
                   : "bg-ink-800 group-hover:bg-ink-700"
@@ -87,37 +65,10 @@ export default function BottomTabs({
             <span className="mt-1 text-[12.5px] leading-tight text-earth-700">เริ่มเล่า</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setAccountOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={accountOpen}
-            className="flex min-h-15 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-earth-700 transition hover:bg-paper-200"
-          >
-            {avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatar}
-                alt=""
-                className="h-6 w-6 rounded-full border border-paper-300 object-cover"
-              />
-            ) : (
-              <UserRound size={22} />
-            )}
-            <span className="text-[12.5px] leading-tight">บัญชี</span>
-          </button>
+          {/* บัญชีย้ายไปเป็นรูปโปรไฟล์มุมขวาบน (เหมือน Facebook) แท็บนี้จึงเป็นหนังสือแทน */}
+          <Tab href="/library#books" icon={BookOpen} label="หนังสือ" fullLabel="หนังสือของครอบครัว" active={false} />
         </div>
       </nav>
-
-      {/* บัญชีเป็นแผ่นเลื่อนขึ้น ใช้ตัวเดียวกับแถบซ้ายบนเดสก์ท็อป */}
-      <AccountSheet
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-        name={name}
-        avatar={avatar}
-        admin={admin}
-      />
-    </>
   );
 }
 

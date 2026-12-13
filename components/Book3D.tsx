@@ -35,18 +35,18 @@ function Pages() {
       {/* หน้าซ้าย */}
       <mesh position={[-0.47, 0, 0]} rotation={[0, 0.22, 0]}>
         <planeGeometry args={[0.92, 1.26]} />
-        <meshBasicMaterial color="#fffdf9" side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#ffffff" side={THREE.DoubleSide} />
       </mesh>
       {/* หน้าขวา */}
       <mesh position={[0.47, 0, 0]} rotation={[0, -0.22, 0]}>
         <planeGeometry args={[0.92, 1.26]} />
-        <meshBasicMaterial color="#fdf8ef" side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#f7f7fc" side={THREE.DoubleSide} />
       </mesh>
 
       {/* สันหนังสือ */}
       <mesh position={[0, 0, -0.012]}>
         <planeGeometry args={[0.055, 1.3]} />
-        <meshBasicMaterial color="#c9953a" side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#6d4cf0" side={THREE.DoubleSide} />
       </mesh>
 
       {/* บรรทัดข้อความบนหน้าซ้าย */}
@@ -61,7 +61,7 @@ function Pages() {
       <group position={[0.46, -0.3, 0.005]} rotation={[0, -0.22, 0]}>
         <mesh>
           <planeGeometry args={[0.34, 0.34]} />
-          <meshBasicMaterial color="#211a12" side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#15142b" side={THREE.DoubleSide} />
         </mesh>
         {Array.from({ length: 25 }).map((_, i) => {
           const r = Math.floor(i / 5);
@@ -70,7 +70,7 @@ function Pages() {
           return (
             <mesh key={i} position={[(c - 2) * 0.058, (2 - r) * 0.058, 0.002]}>
               <planeGeometry args={[0.05, 0.05]} />
-              <meshBasicMaterial color="#fdf8ef" side={THREE.DoubleSide} />
+              <meshBasicMaterial color="#f7f7fc" side={THREE.DoubleSide} />
             </mesh>
           );
         })}
@@ -115,7 +115,7 @@ function RisingVoice() {
       </bufferGeometry>
       <pointsMaterial
         size={0.028}
-        color="#c9953a"
+        color="#6d4cf0"
         transparent
         opacity={0.75}
         sizeAttenuation

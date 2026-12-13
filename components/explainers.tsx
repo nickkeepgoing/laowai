@@ -58,7 +58,7 @@ export function VoicePipeline() {
               <div
                 className={`h-full rounded-2xl border p-4 transition-all duration-500 ${
                   on
-                    ? "border-gold-400 bg-paper-50 shadow-[0_16px_40px_-18px_rgba(201,149,58,0.7)]"
+                    ? "border-gold-400 bg-paper-50 shadow-[0_16px_40px_-18px_rgba(124,92,255,0.7)]"
                     : past
                       ? "border-verified-400/50 bg-verified-400/10"
                       : "border-paper-300 bg-paper-50/60"
@@ -108,7 +108,7 @@ export function VoicePipeline() {
 }
 
 function StageArt({ k, on }: { k: string; on: boolean }) {
-  const c = on ? "#c9953a" : "#d9c7ab";
+  const c = on ? "#6d4cf0" : "#cdcde0";
 
   if (k === "voice")
     return (
@@ -145,11 +145,11 @@ function StageArt({ k, on }: { k: string; on: boolean }) {
       <span className="relative" aria-hidden>
         <span
           className="block h-9 w-20 rounded-lg border-2"
-          style={{ borderColor: c, background: on ? "rgba(201,149,58,0.12)" : "transparent" }}
+          style={{ borderColor: c, background: on ? "rgba(124,92,255,0.12)" : "transparent" }}
         />
         <motion.span
           className="absolute -right-2 -bottom-2 grid h-7 w-7 place-items-center rounded-full text-paper-50"
-          style={{ background: on ? "#1f8a63" : "#d9c7ab" }}
+          style={{ background: on ? "#1f8a63" : "#cdcde0" }}
           animate={on ? { scale: [0.8, 1.1, 1] } : { scale: 1 }}
           transition={{ duration: 0.6 }}
         >
@@ -222,7 +222,7 @@ function TrailLink({ label }: { label?: string }) {
       )}
       <span className="h-6 w-px bg-paper-400" />
       <svg width="13" height="8" viewBox="0 0 13 8" fill="none">
-        <path d="M1 1l5.5 5.5L12 1" stroke="#d9c7ab" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M1 1l5.5 5.5L12 1" stroke="#cdcde0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>
   );
@@ -321,9 +321,9 @@ export function TraceabilityProof() {
       <TrailLink label="คนยืนยันก่อนพิมพ์" />
 
       {/* ── ขั้น 3: ผลลัพธ์ ──────────────────────────────────── */}
-      <div className="paper rounded-2xl border border-[#d9c7ab] p-6 elev-3">
+      <div className="paper rounded-2xl border border-[#cdcde0] p-6 elev-3">
         <StepHead n="03" label="ย่อหน้าในหนังสือ" right="บทวัยเด็ก" />
-        <p className="font-serif text-lg leading-[2.1] text-[#231c14]">
+        <p className="font-serif text-lg leading-[2.1] text-[#15142b]">
           ยายตื่นตีห้าทุกวันไปช่วยแม่หาบขนมไปขาย เป็นหน้าที่ประจำตั้งแต่ยังเล็ก{" "}
           {/* ใช้ <Highlight> ตัวเดียวกับหน้า /review เพื่อให้สิ่งที่เห็นบน landing
               เป็นของจริงชิ้นเดียวกับที่ครอบครัวเจอในแอป ไม่ใช่ภาพจำลอง */}
@@ -344,7 +344,7 @@ export function TraceabilityProof() {
             <Warn />
             ประโยคไฮไลต์รอครอบครัวตัดสิน
           </span>
-          <span className="ml-auto font-mono text-[#8a7a63]">↩ 0:15</span>
+          <span className="ml-auto font-mono text-[#6e6d88]">↩ 0:15</span>
         </div>
       </div>
 
@@ -377,8 +377,8 @@ export function DialectMap() {
         {/* รูปร่างประเทศไทยแบบย่อ ไม่ใช่แผนที่ความแม่นยำเชิงภูมิศาสตร์ */}
         <path
           d="M118 28c16-6 34 2 40 18 7 18-2 30 4 44 7 16 26 18 40 30 12 10 14 26 6 38-9 14-28 14-38 26-9 11-6 26-14 38-9 14-28 16-38 30-9 13-6 30-14 44-7 12-24 16-34 8-12-9-10-28-6-42 5-19 14-36 14-56 0-18-10-34-18-50-9-18-18-38-14-58 4-18 20-32 38-38 12-4 24-6 34-12z"
-          fill="#f6eee0"
-          stroke="#d9c7ab"
+          fill="#efeff8"
+          stroke="#cdcde0"
           strokeWidth="2"
         />
         {REGIONS.map((reg, i) => (
@@ -394,12 +394,12 @@ export function DialectMap() {
               cx={reg.cx}
               cy={reg.cy}
               r={i === sel ? 17 : 13}
-              fill={reg.ok ? "#5fd6a4" : "#e3b254"}
+              fill={reg.ok ? "#5fd6a4" : "#8b6cff"}
               opacity={i === sel ? 1 : 0.5}
               className="transition-all"
             />
             {i === sel && (
-              <circle cx={reg.cx} cy={reg.cy} r="24" fill="none" stroke="#c9953a" strokeWidth="2">
+              <circle cx={reg.cx} cy={reg.cy} r="24" fill="none" stroke="#6d4cf0" strokeWidth="2">
                 <animate attributeName="r" values="18;30;18" dur="2.2s" repeatCount="indefinite" />
                 <animate attributeName="opacity" values="0.9;0;0.9" dur="2.2s" repeatCount="indefinite" />
               </circle>

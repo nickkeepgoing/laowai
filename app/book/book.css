@@ -167,7 +167,7 @@ body:has(.book-reader) header {
 .dropcap::first-letter {
   float: left;
   margin: 6px 10px 0 0;
-  font-family: var(--font-serif, serif);
+  font-family: var(--font-book, serif);
   font-size: 3.1em;
   line-height: 0.76;
   color: #b0822f;
@@ -241,4 +241,11 @@ body:has(.book-reader) header {
     max-width: 148mm;
     margin: 0 auto;
   }
+}
+
+/* ทั้งแอปเปลี่ยน font-serif เป็นตัวหนาไม่มีหัวแล้ว แต่หนังสือยังต้องเป็นตัวมีเชิง น้ำหนักปกติ */
+.book-reader .font-serif,
+.print-only .font-serif {
+  font-family: var(--font-book);
+  font-weight: 400;
 }
