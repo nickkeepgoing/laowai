@@ -1,6 +1,7 @@
 import Link from "next/link";
 import QRBox from "@/components/QRBox";
 import { SITE_URL } from "@/lib/env";
+import { currentUser } from "@/lib/supabase/server";
 import { getChapterByToken, getSession, listClips, track } from "@/lib/store";
 import { demoChapter, demoClips, demoSession } from "@/lib/demo";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
@@ -100,6 +101,7 @@ export default async function BookPage({
         chapterTitle={chapter.title}
         paragraphs={readerParagraphs}
         chapterUrl={chapterUrl}
+        backHref={(await currentUser()) ? "/library" : "/"}
       />
 
       {/* ── ตอนสั่งพิมพ์: หน้า A5 พร้อม QR ข้างย่อหน้า ── */}
