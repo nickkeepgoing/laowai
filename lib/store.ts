@@ -56,6 +56,7 @@ type Mem = {
   feedback: Feedback[];
   accessLog: AdminAccessLog[];
   team: TeamMember[];
+  contactUrl: string;
   /** null = ยังไม่เคยแก้ → อ่านจาก data/questions.json */
   bank: BankQuestion[] | null;
 };
@@ -72,6 +73,7 @@ mem.deletionLog ??= [];
 mem.feedback ??= [];
 mem.accessLog ??= [];
 mem.team ??= [];
+mem.contactUrl ??= "";
 mem.bank ??= null;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -1275,4 +1277,48 @@ export async function adminMarkAllFeedback(admin: Admin): Promise<void> {
   }
   const { error } = await c.from("feedback").update({ read: true }).eq("read", false);
   if (error) throw new Error(error.message);
+}
+
+
+/* ═══════════════════════ ตั้งค่าเว็บ (แก้จากหน้า /admin/settings) ═══════════════════════ */
+
+/**
+ * แปลงสิ่งที่แอดมินพิมพ์ให้เป็นลิงก์ที่กดได้ — ให้พิมพ์แค่ "@laowai" หรืออีเมลก็พอ ไม่ต้องรู้รูปแบบลิงก์ LINE
+ * คืน null = รูปแบบไม่ถูก · "" = ลบ (ซ่อนปุ่มติดต่อ)
+ */
+export function normalizeContact(input: string): string | null {
+  const v = input.trim();
+  if (!v) return "";
+  if (v.length > 300) return null;
+  if (/^https:\/\/\S+$/i.test(v)) return v;
+  if (/^mailto:\S+@\S+$/i.test(v)) return v;
+  if (isEmail(v.toLowerCase())) return `mailto:${v.toLowerCase()}`;
+  if (/^@?[a-z0-9._-]{3,30}$/i.test(v)) return `https://line.me/R/ti/p/${v.startsWith("@") ? v : `@${v}`}`;
+  const digits = v.replace(/[\s-]/g, "");
+  if (/^\+?\d{9,12}$/.test(digits)) return `tel:${digits}`;
+  return null;
+}
+
+/**
+ * ลิงก์ติดต่อทีมที่หน้าแรก/หน้า login ใช้ — คนทั่วไปอ่านได้ แต่อ่านผ่าน service role ฝั่ง server เท่านั้น
+ * ตารางยังไม่มี (ยังไม่รัน SQL v6) หรือไม่มี service key → คืน "" แล้วปุ่มติดต่อจะซ่อน ไม่ทำหน้าแรกพัง
+ */
+export async function getContactUrl(): Promise<string> {
+  if (!hasSupabase()) return mem.contactUrl;
+  const c = supabaseAdmin();
+  if (!c) return "";
+  const { data } = await c.from("site_settings").select("value").eq("key", "contact_url").maybeSingle();
+  return (data?.value as string | undefined) ?? "";
+}
+
+export async function adminSetContactUrl(admin: Admin, url: string): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) mem.contactUrl = url;
+  else {
+    const { error } = await c
+      .from("site_settings")
+      .upsert({ key: "contact_url", value: url, updated_by: admin.email, updated_at: new Date().toISOString() });
+    if (error) throw new Error(`site_settings: ${error.message} (รัน SQL ส่วน v6 ใน supabase/schema.sql แล้วหรือยัง)`);
+  }
+  await logAccess(admin, null, url ? `ตั้งลิงก์ติดต่อทีมเป็น ${url}` : "ลบลิงก์ติดต่อทีม");
 }

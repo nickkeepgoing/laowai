@@ -20,6 +20,7 @@ import {
   LogOut,
   MessageCircle,
   ShieldCheck,
+  Settings,
   Users,
 } from "lucide-react";
 import clsx from "clsx";
@@ -36,6 +37,7 @@ const RARE = [
   { href: "/admin/privacy", label: "ความเป็นส่วนตัว", icon: ShieldCheck },
   { href: "/admin/health", label: "สุขภาพระบบ", icon: Activity },
   { href: "/admin/team", label: "ทีมงาน", icon: Users },
+  { href: "/admin/settings", label: "ตั้งค่าเว็บ", icon: Settings },
 ];
 
 export default function AdminNav({ email }: { email: string }) {

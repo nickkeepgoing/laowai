@@ -223,3 +223,23 @@ test.describe("ทีมงาน", () => {
     expect(privacy).toContain(`เอา ${MEMBER} ออกจากทีมดูแลระบบ`);
   });
 });
+
+test.describe("ตั้งค่าเว็บ", () => {
+  test("แอดมินตั้งลิงก์ติดต่อจากหน้าเว็บ แล้วปุ่มติดต่อขึ้นบนหน้าแรก", async ({ request }) => {
+    expect((await request.post("/api/admin/settings", { ...as(USER), data: { contactUrl: "@x" } })).status()).toBe(403);
+    expect(
+      (await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "javascript:alert(1)" } })).status()
+    ).toBe(400);
+
+    const ok = await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "@laowai" } });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).contactUrl).toBe("https://line.me/R/ti/p/@laowai");
+    expect(await (await request.get("/")).text()).toContain("https://line.me/R/ti/p/@laowai");
+
+    // อีเมลกลายเป็น mailto: · ค่าว่าง = ซ่อนปุ่ม
+    const mail = await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "Team@Example.com" } });
+    expect((await mail.json()).contactUrl).toBe("mailto:team@example.com");
+    await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "" } });
+    expect(await (await request.get("/")).text()).not.toContain("mailto:team@example.com");
+  });
+});

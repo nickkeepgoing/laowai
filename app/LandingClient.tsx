@@ -37,7 +37,7 @@ import QRBox from "@/components/QRBox";
 import VoiceOrbMount from "@/components/VoiceOrbMount";
 import { Card } from "@/components/ui";
 import { demoChapter, demoClips } from "@/lib/demo";
-import { CONTACT_URL, DEMO_BOOK } from "@/lib/chrome";
+import { DEMO_BOOK } from "@/lib/chrome";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
 
 import { TraceabilityProof } from "@/components/explainers";
@@ -76,7 +76,7 @@ function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: nu
   );
 }
 
-export default function LandingClient() {
+export default function LandingClient({ contactUrl = "" }: { contactUrl?: string }) {
   const hero = demoClips[0];
   const [origin, setOrigin] = useState("");
   useEffect(() => setOrigin(window.location.origin), []);
@@ -673,7 +673,7 @@ export default function LandingClient() {
                   "แบ่งรายได้กับพาร์ทเนอร์",
                 ],
                 highlight: false,
-                cta: CONTACT_URL ? { label: "ติดต่อเรา", href: CONTACT_URL } : null,
+                cta: contactUrl ? { label: "ติดต่อเรา", href: contactUrl } : null,
               },
             ].map((p, i) => (
               <Reveal key={p.name} delay={i * 0.1}>
@@ -789,7 +789,7 @@ export default function LandingClient() {
           >
             เริ่มเก็บเรื่อง <ArrowRight size={19} />
           </Link>
-          <SiteFooterLinks className="mt-12" />
+          <SiteFooterLinks className="mt-12" contactUrl={contactUrl} />
           <p className="mt-4 text-sm text-earth-500">
             เล่าไว้ · ทีม STAR PLATINUM · Thailand AI Extreme Hack 2026
           </p>

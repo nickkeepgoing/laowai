@@ -1,5 +1,6 @@
 import Link from "next/link";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
+import { getContactUrl } from "@/lib/store";
 import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 import Logo from "@/components/Logo";
 import { hasSupabase } from "@/lib/env";
@@ -124,7 +125,7 @@ export default async function LoginPage({
             ดูตัวอย่างหนังสือ
           </Link>
         </p>
-        <SiteFooterLinks className="mt-6" />
+        <SiteFooterLinks className="mt-6" contactUrl={await getContactUrl()} />
       </div>
     </main>
   );

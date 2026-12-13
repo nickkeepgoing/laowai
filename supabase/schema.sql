@@ -507,3 +507,19 @@ alter table sessions add constraint sessions_consent_method_chk
 alter table sessions drop constraint if exists sessions_has_consent_chk;
 alter table sessions add constraint sessions_has_consent_chk
   check (consent_audio_url is not null or (consent_method = 'written' and consent_text is not null)) not valid;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v6: ตั้งค่าเว็บที่แอดมินแก้จากหน้า /admin/settings (เช่น ลิงก์ติดต่อทีม)
+-- ไม่ต้องเข้า Vercel แล้ว redeploy ทุกครั้งที่เปลี่ยน LINE หรืออีเมล
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists site_settings (
+  key        text primary key,
+  value      text not null,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+alter table site_settings enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะ service role (หน้าเว็บอ่านผ่าน server แล้วส่งแค่ค่าที่ต้องใช้)
+revoke all on site_settings from anon, authenticated;

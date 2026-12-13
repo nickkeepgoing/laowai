@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/supabase/server";
+import { getContactUrl } from "@/lib/store";
 import LandingClient from "./LandingClient";
 
 /**
@@ -21,5 +22,5 @@ export default async function Home() {
   const user = await currentUser();
   if (user) redirect("/library");
 
-  return <LandingClient />;
+  return <LandingClient contactUrl={await getContactUrl()} />;
 }
