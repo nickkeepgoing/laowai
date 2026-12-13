@@ -20,7 +20,7 @@ import { analyzeAudio } from "@/lib/gemini";
 import { putAudio, saveClip, track } from "@/lib/store";
 import { errorCode } from "@/lib/analytics";
 import { keepVerified } from "@/lib/verify";
-import { runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
+import { GEMINI_MODEL, hasGemini, runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
 
 export const maxDuration = 60; // เสียง 3 นาทีใช้เวลาประมวลผลสักพัก
 
@@ -116,7 +116,13 @@ export async function POST(req: Request) {
     console.error("[/api/analyze]", msg);
     track("analyze_fail", {
       sessionId: sessionId || null,
-      meta: { latency_ms: Date.now() - started, error_code: errorCode(e), audio_s: audioS },
+      meta: {
+        latency_ms: Date.now() - started,
+        error_code: errorCode(e),
+        audio_s: audioS,
+        // ล้มแล้วไม่รู้ว่าตกที่โมเดลตัวไหนในห่วงโซ่ จึงบันทึกตัวหลักที่ตั้งไว้
+        model: hasGemini() ? GEMINI_MODEL : "mock",
+      },
     });
     if (e instanceof TimeoutError) {
       return NextResponse.json(

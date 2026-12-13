@@ -16,7 +16,7 @@ import { listClips, saveChapter, track } from "@/lib/store";
 import { errorCode } from "@/lib/analytics";
 import type { AiMeta } from "@/lib/gemini";
 import { indexClaims, verifyChapter, verifyParagraph } from "@/lib/verify";
-import { runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
+import { GEMINI_MODEL, hasGemini, runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
 
 export const maxDuration = 60;
 
@@ -93,7 +93,11 @@ export async function POST(req: Request) {
     console.error("[/api/compose]", msg);
     track("compose_fail", {
       sessionId: sid,
-      meta: { latency_ms: Date.now() - started, error_code: errorCode(e) },
+      meta: {
+        latency_ms: Date.now() - started,
+        error_code: errorCode(e),
+        model: hasGemini() ? GEMINI_MODEL : "mock",
+      },
     });
     if (e instanceof TimeoutError) {
       return NextResponse.json(

@@ -6,7 +6,7 @@
  */
 
 import { TimeoutError } from "./env";
-import type { Region } from "./types";
+import type { AppEvent, Region } from "./types";
 import type { AdminSnapshot } from "./store";
 
 /**
@@ -215,4 +215,66 @@ export function biggestDrop(steps: FunnelStep[]): string | null {
     if (!worst || st.rate < (worst.rate ?? 1)) worst = st;
   }
   return worst && (worst.rate ?? 1) < 1 ? worst.key : null;
+}
+
+/* ───────────── หน้า คุณภาพ AI ───────────── */
+
+
+/**
+ * ราคาโดยประมาณ (USD ต่อ 1 ล้าน token) — ใช้คำนวณ "ต้นทุนต่อนาทีเสียง" เท่านั้น
+ * ponytail: ตารางตายตัว ต้องมาแก้เองเมื่อ Google ปรับราคา (ดู ai.google.dev/pricing)
+ * input ของ analyze เป็นเสียงซึ่งแพงกว่าข้อความ จึงแยกราคาไว้
+ */
+const PRICE: Record<string, { audioIn: number; textIn: number; out: number }> = {
+  "gemini-2.5-flash": { audioIn: 1.0, textIn: 0.3, out: 2.5 },
+  "gemini-flash-lite-latest": { audioIn: 0.3, textIn: 0.1, out: 0.4 },
+  "gemini-3.5-flash-lite": { audioIn: 0.3, textIn: 0.1, out: 0.4 },
+};
+export const USD_TO_THB = 36;
+
+/** ต้นทุนของการเรียก 1 ครั้ง (บาท) — null ถ้าไม่รู้ราคาหรือไม่มีจำนวน token (เช่นโหมด mock) */
+export function callCostThb(e: AppEvent): number | null {
+  const p = PRICE[String(e.meta.model)];
+  const pin = num(e.meta.prompt_tokens);
+  const out = num(e.meta.output_tokens);
+  if (!p || pin === null || out === null) return null;
+  const inRate = e.type === "analyze_ok" ? p.audioIn : p.textIn;
+  return ((pin * inRate + out * p.out) / 1_000_000) * USD_TO_THB;
+}
+
+export const sumMeta = (es: AppEvent[], key: string) =>
+  es.reduce((n, e) => n + (num(e.meta[key]) ?? 0), 0);
+export const metaList = (es: AppEvent[], key: string) =>
+  es.map((e) => num(e.meta[key])).filter((x): x is number => x !== null);
+
+export type FailRow = {
+  route: "ถอดเสียง" | "เรียบเรียง";
+  model: string;
+  ok: number;
+  fail: number;
+  timeout: number;
+};
+
+/** ความล้มเหลวแยกตาม route และโมเดล */
+export function failTable(events: AppEvent[]): FailRow[] {
+  const rows = new Map<string, FailRow>();
+  for (const e of events) {
+    const route =
+      e.type === "analyze_ok" || e.type === "analyze_fail"
+        ? "ถอดเสียง"
+        : e.type === "compose_ok" || e.type === "compose_fail"
+          ? "เรียบเรียง"
+          : null;
+    if (!route) continue;
+    const model = String(e.meta.model ?? "ไม่ทราบ");
+    const k = `${route}|${model}`;
+    if (!rows.has(k)) rows.set(k, { route, model, ok: 0, fail: 0, timeout: 0 });
+    const r = rows.get(k)!;
+    if (e.type.endsWith("_ok")) r.ok++;
+    else {
+      r.fail++;
+      if (e.meta.error_code === "timeout") r.timeout++;
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.route.localeCompare(b.route) || b.ok + b.fail - (a.ok + a.fail));
 }
