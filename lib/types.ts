@@ -35,7 +35,7 @@ export type Clip = {
   sessionId: string;
   /** คำถามที่หลานถามก่อนกดอัด */
   question: string;
-  /** URL ไฟล์เสียง (Supabase Storage หรือ /demo/*.wav ตอน dev) */
+  /** URL ไฟล์เสียง (Supabase Storage หรือ /demo/*.mp3 ตอน dev) */
   audioUrl: string;
   durationMs: number;
   /** ข้อความถอดเสียงเต็ม — เป็น "แหล่งความจริง" ที่ทุก claim ต้องอ้างอิงได้ */

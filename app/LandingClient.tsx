@@ -16,8 +16,8 @@
  */
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { motion, useInView } from "framer-motion";
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   BookOpen,
@@ -28,17 +28,19 @@ import {
   Play,
   ShieldCheck,
   Sparkles,
-  Volume2,
+  Volume2,
+
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import AudioPlayer from "@/components/AudioPlayer";
 import QRBox from "@/components/QRBox";
 import VoiceOrbMount from "@/components/VoiceOrbMount";
-import { BookQrScene } from "@/components/illustrations";
 import { Card } from "@/components/ui";
 import { demoChapter, demoClips } from "@/lib/demo";
+import { CONTACT_URL, DEMO_BOOK } from "@/lib/chrome";
+import SiteFooterLinks from "@/components/SiteFooterLinks";
 
-import { DialectMap, TraceabilityProof, VoicePipeline } from "@/components/explainers";
+import { TraceabilityProof } from "@/components/explainers";
 import {
   BookMockup,
   BrowserFrame,
@@ -47,38 +49,11 @@ import {
 } from "@/components/AppMockups";
 
 /** three.js โหลดเฉพาะฝั่ง browser เพื่อไม่ถ่วงหน้าแรก */
-const MemoryWave = dynamic(() => import("@/components/MemoryWave"), { ssr: false });
 const Book3D = dynamic(() => import("@/components/Book3D"), { ssr: false });
 const VoiceRecord3D = dynamic(() => import("@/components/VoiceRecord3D"), { ssr: false });
-const Hourglass3D = dynamic(() => import("@/components/Hourglass3D"), { ssr: false });
 
-/** ⚠️ เปลี่ยนเป็น false เมื่อทับ public/demo/clip-1.wav ด้วยเสียงจริงที่ได้รับความยินยอมแล้ว */
+/** ⚠️ เปลี่ยนเป็น false เมื่อทับ public/demo/clip-1.mp3 ด้วยเสียงจริงที่ได้รับความยินยอมแล้ว */
 const PLACEHOLDER_AUDIO = true;
-
-function CountUp({ to }: { to: number }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const seen = useInView(ref, { once: true, amount: 0.6 });
-  const [n, setN] = useState(0);
-
-  useEffect(() => {
-    if (!seen) return;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / 1100);
-      setN(Math.round(to * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [seen, to]);
-
-  return (
-    <span ref={ref} className="tabular-nums">
-      {n.toLocaleString("th-TH")}
-    </span>
-  );
-}
 
 /**
  * ⚠️ framer ใส่ opacity:0 ตั้งแต่ SSR ถ้า hydration ช้าหรือพัง หน้าจะว่างทั้งหน้า
@@ -100,14 +75,6 @@ function Reveal({ children, delay = 0 }: { children: React.ReactNode; delay?: nu
     </motion.div>
   );
 }
-
-/** คำที่ AI ถอดผิดจริงจากบทสนทนากับ mentor ในงานนี้ */
-const ASR_ERRORS = [
-  { wrong: "ภาษาอังกฤษ", right: "ภาษาถิ่น" },
-  { wrong: "คลังเรือนจำรายปี", right: "คลังความทรงจำรายปี" },
-  { wrong: "ธุรกิจงานสุข", right: "ธุรกิจงานศพ" },
-  { wrong: "ซาวด์บาท", right: "ซาวบาท" },
-];
 
 export default function LandingClient() {
   const hero = demoClips[0];
@@ -175,10 +142,10 @@ export default function LandingClient() {
                 href="/interview/new"
                 className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-ink-800 px-5 py-2.5 font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(33,26,18,0.65)] transition hover:bg-ink-700"
               >
-                <Mic size={19} /> เริ่มเก็บเรื่องของท่าน
+                <Mic size={19} /> เริ่มเก็บเรื่อง
               </Link>
               <Link
-                href="/book/demo-token-7f3a9c2e"
+                href={DEMO_BOOK}
                 className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-paper-400 bg-paper-50 px-4 py-2.5 text-earth-800 transition hover:border-gold-400"
               >
                 <BookOpen size={18} /> ดูตัวอย่างหนังสือ
@@ -438,10 +405,10 @@ export default function LandingClient() {
                 href="/interview/new"
                 className="inline-flex min-h-14 items-center gap-2 rounded-2xl bg-gold-400 px-7 text-lg font-medium text-earth-900 transition hover:bg-gold-300"
               >
-                <Mic size={19} /> ลองใช้เองตอนนี้
+                <Mic size={19} /> เริ่มเก็บเรื่อง
               </Link>
               <Link
-                href="/book/demo-token-7f3a9c2e"
+                href={DEMO_BOOK}
                 className="inline-flex min-h-14 items-center gap-2 rounded-2xl border border-paper-50/30 px-7 text-lg text-paper-50 transition hover:bg-paper-50/10"
               >
                 <BookOpen size={18} /> เปิดหนังสือตัวอย่าง
@@ -500,25 +467,6 @@ export default function LandingClient() {
         </div>
       </section>
 
-      {/* ══════════════ เสียงเดินทางยังไง ══════════════ */}
-      <section className="border-y border-paper-300 bg-paper-50">
-        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-6">
-          <Reveal>
-            <h2 className="text-center font-serif text-4xl text-earth-900">
-              เสียงของท่านเดินทางยังไง
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-center text-lg text-earth-700">
-              ตั้งแต่วินาทีที่ท่านเริ่มเล่า จนถึงวันที่หลานสแกน QR ในหนังสือ
-            </p>
-          </Reveal>
-          <Reveal delay={0.15}>
-            <div className="mt-12">
-              <VoicePipeline />
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
       {/* ══════════════ ออกแบบมาเพื่อผู้สูงอายุ ══════════════ */}
       <section className="border-y border-paper-300 bg-paper-200/60">
         <div className="mx-auto max-w-6xl px-5 py-20 sm:px-6">
@@ -572,97 +520,6 @@ export default function LandingClient() {
         </div>
       </section>
 
-      {/* ══════════════ ตัวเลข ══════════════ */}
-      <section className="relative mx-auto max-w-5xl overflow-hidden px-5 py-20 sm:px-6">
-        {/* นาฬิกาทรายอนุภาค — เวลาที่เหลือกับผู้สูงอายุ คือแกนของทั้งโปรเจกต์ */}
-        <Hourglass3D className="pointer-events-none absolute -top-4 right-0 h-80 w-72 opacity-70 lg:right-8" />
-        <Reveal>
-          <h2 className="relative max-w-xl font-serif text-3xl text-earth-900 sm:text-4xl">
-            ทำไมเรื่องนี้ต้องรีบ
-          </h2>
-          <p className="relative mt-4 max-w-lg text-lg text-earth-700">
-            ทุกวันที่ผ่านไป มีเรื่องที่ไม่มีใครได้ฟังอีกแล้ว
-          </p>
-        </Reveal>
-        <div className="mt-12 grid gap-10 sm:grid-cols-3">
-          {[
-            { n: 16800000, l: "ผู้สูงอายุไทย ปี 2567", s: "เดลินิวส์ อ้างรายงานที่ วช. สนับสนุน" },
-            { n: 1348397, l: "ผู้สูงอายุที่อยู่ลำพัง ปี 2566", s: "Thai PBS Policy Watch" },
-            { n: 559684, l: "ผู้เสียชีวิตในปี 2568", s: "สถาบันวิจัยประชากรและสังคม ม.มหิดล" },
-          ].map((s, i) => (
-            <Reveal key={s.l} delay={i * 0.12}>
-              <div className="text-center">
-                <p className="font-serif text-4xl text-earth-900 sm:text-5xl">
-                  <CountUp to={s.n} />
-                </p>
-                <p className="mt-3 text-lg text-earth-800">{s.l}</p>
-                <p className="mt-1 text-sm text-earth-400">{s.s}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* ══════════════ ทำไมเราไม่เชื่อ AI ของเราเอง ══════════════ */}
-      <section className="border-y border-paper-300 bg-earth-900">
-        <div className="mx-auto max-w-4xl px-5 py-20 sm:px-6">
-          <Reveal>
-            <h2 className="font-serif text-4xl leading-tight text-paper-50">
-              ทำไมเราไม่เชื่อ AI ของเราเอง
-            </h2>
-            <p className="mt-4 text-lg text-paper-300">
-              นี่คือคำที่ AI ถอดผิดจาก
-              <strong className="text-gold-300">บทสนทนาจริงในงานแข่งนี้</strong> —
-              เสียงคนหนุ่มพูดภาษากลางชัด ๆ ในห้องเงียบ
-            </p>
-          </Reveal>
-
-          <div className="mt-10 grid gap-3 sm:grid-cols-2">
-            {ASR_ERRORS.map((e, i) => (
-              <Reveal key={e.right} delay={i * 0.08}>
-                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-5 py-4">
-                  <span className="text-paper-400 line-through decoration-red-400/70">
-                    {e.wrong}
-                  </span>
-                  <ArrowRight size={15} className="text-paper-400" />
-                  <span className="font-medium text-gold-300">{e.right}</span>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-
-          <Reveal delay={0.3}>
-            <p className="mt-10 font-serif text-2xl leading-relaxed text-paper-50">
-              ถ้าภาษากลางยังผิดขนาดนี้
-              <br />
-              เสียงคุณยายอายุ 80 พูดภาษาถิ่นจะผิดแค่ไหน
-            </p>
-            <p className="mt-4 text-lg leading-relaxed text-paper-300">
-              เราจึงไม่ออกแบบระบบที่สมมติว่า AI ถูก
-              แต่ออกแบบระบบที่สมมติว่า<strong className="text-paper-50">AI ผิดได้ทุกเมื่อ</strong>
-              แล้วทำให้ครอบครัวจับผิดมันได้ง่ายที่สุด
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ══════════════ แผนที่ภาษาถิ่น ══════════════ */}
-      <section className="mx-auto max-w-5xl px-5 py-20 sm:px-6">
-        <Reveal>
-          <h2 className="font-serif text-4xl text-earth-900">
-            ภาษาถิ่นคือปัญหาที่แก้ด้วยเงินอย่างเดียวไม่ได้
-          </h2>
-          <p className="mt-4 max-w-2xl text-lg text-earth-700">
-            ต้องใช้คนไทยจำนวนมากช่วยกันสอนทีละคำ — ซึ่งเกิดขึ้นเองทุกครั้งที่ครอบครัวแก้ข้อความ
-          </p>
-        </Reveal>
-        <Reveal delay={0.15}>
-          <div className="mt-12">
-            <DialectMap />
-          </div>
-        </Reveal>
-      </section>
-
       {/* ══════════════ ทุกย่อหน้าพิสูจน์ได้ ══════════════ */}
       <section id="proof" className="mx-auto max-w-4xl px-5 py-20 sm:px-6">
         <Reveal>
@@ -712,7 +569,7 @@ export default function LandingClient() {
               ไม่ใช่รวบรวมอย่างเร่งรีบหลังการจากไป
             </p>
             <Link
-              href="/book/demo-token-7f3a9c2e"
+              href={DEMO_BOOK}
               className="mt-8 inline-flex min-h-14 items-center gap-2 rounded-2xl bg-ink-800 px-7 text-lg font-medium text-paper-50 transition hover:bg-ink-700"
             >
               <BookOpen size={19} /> เปิดดูตัวอย่างเล่มจริง
@@ -767,152 +624,6 @@ export default function LandingClient() {
         </Reveal>
       </section>
 
-      {/* ══════════════ แถบภาพ ══════════════ */}
-      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
-        <Reveal>
-          <h2 className="text-center font-serif text-3xl text-earth-900 sm:text-4xl">
-            ทุกบ้านมีเรื่องที่ยังไม่ได้เล่า
-          </h2>
-          <p className="mx-auto mt-4 max-w-xl text-center text-lg text-earth-700">
-            และเกือบทุกบ้านรู้ตัวตอนที่สายไปแล้ว
-          </p>
-        </Reveal>
-
-        <div className="mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[
-            { src: "/img/grandma-hug.jpg", alt: "คุณยายกอดหลานตัวเล็ก", cap: "ความผูกพันที่ไม่มีใครจดไว้" },
-            { src: "/img/grandma-outdoor.jpg", alt: "ผู้สูงอายุนั่งอยู่หน้าบ้าน", cap: "เรื่องที่รอคนถาม" },
-            { src: "/img/grandma-baking.jpg", alt: "คุณยายทำขนมกับหลานในครัว", cap: "สูตรที่ไม่เคยถูกจด" },
-            { src: "/img/grandma-breakfast.jpg", alt: "คุณยายนั่งคุยกับหลานที่โต๊ะอาหาร", cap: "บทสนทนาที่หายไปทุกวัน" },
-          ].map((p, i) => (
-            <Reveal key={p.src} delay={i * 0.1}>
-              <figure className="group relative overflow-hidden rounded-3xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={p.src}
-                  alt={p.alt}
-                  width={1200}
-                  height={1600}
-                  loading="lazy"
-                  className="h-64 w-full object-cover transition duration-700 group-hover:scale-105 sm:h-72"
-                />
-                <span className="absolute inset-0 bg-gradient-to-t from-earth-900/80 via-earth-900/10 to-transparent" />
-                <figcaption className="absolute inset-x-0 bottom-0 p-4 text-paper-50">
-                  {p.cap}
-                </figcaption>
-              </figure>
-            </Reveal>
-          ))}
-        </div>
-
-        <Reveal delay={0.4}>
-          <p className="mt-6 text-center text-sm text-earth-400">
-            ภาพประกอบจาก Unsplash ใช้ภายใต้ Unsplash License ·
-            ทีมจะแทนด้วยภาพของครอบครัวที่ร่วมทดสอบจริงเมื่อได้รับความยินยอมแล้ว
-          </p>
-        </Reveal>
-      </section>
-
-      {/* ══════════════ คลื่นเสียง 3D คั่น ══════════════ */}
-      <section className="relative overflow-hidden border-y border-paper-300 bg-paper-100">
-        <MemoryWave className="pointer-events-none h-56 w-full" />
-        <div className="pointer-events-none absolute inset-0 grid place-items-center px-5 text-center">
-          <p className="font-serif text-2xl text-earth-800 sm:text-3xl">
-            เสียงของคนรุ่นหนึ่ง ส่งต่อให้อีกรุ่นหนึ่ง
-          </p>
-        </div>
-      </section>
-
-      {/* ══════════════ เทียบกับทางเลือกอื่น ══════════════ */}
-      <section className="mx-auto max-w-5xl px-5 py-20 sm:px-6">
-        <Reveal>
-          <h2 className="font-serif text-4xl text-earth-900">
-            ทำไมไม่ใช้วิธีที่มีอยู่แล้ว
-          </h2>
-          <p className="mt-4 max-w-2xl text-lg text-earth-700">
-            ทุกวิธีด้านล่างมีคนใช้จริง และทุกวิธีมีช่องว่างที่ทำให้เรื่องของท่านหายไปอยู่ดี
-          </p>
-        </Reveal>
-
-        <Reveal delay={0.12}>
-          <div className="mt-10 overflow-x-auto">
-            <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-left">
-              <thead>
-                <tr>
-                  {["วิธี", "ช่องว่างที่ยังไม่มีใครแก้", "เล่าไว้แก้ยังไง"].map((h, i) => (
-                    <th
-                      key={h}
-                      className={`bg-ink-800 px-5 py-4 text-paper-50 ${
-                        i === 0 ? "rounded-tl-2xl" : ""
-                      } ${i === 2 ? "rounded-tr-2xl" : ""}`}
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  [
-                    "อัดคลิปเก็บในมือถือ",
-                    "คลิปยาว ไม่มีใครกลับมาฟัง หาเรื่องที่ต้องการไม่เจอ",
-                    "จัดเป็นบทตามช่วงชีวิต ค้นได้ อ่านได้ และยังฟังเสียงเดิมได้",
-                  ],
-                  [
-                    "Storyworth (สหรัฐฯ)",
-                    "ให้ผู้สูงอายุพิมพ์ตอบเอง เป็นภาษาอังกฤษ และไม่มีเสียง",
-                    "ใช้เสียงเป็นหลัก ภาระอยู่ที่ลูกหลาน ท่านแค่เล่า",
-                  ],
-                  [
-                    "Remento (สหรัฐฯ)",
-                    "ใกล้เราที่สุด มี QR ฟังเสียงทุกหน้าเหมือนกัน แต่รองรับเฉพาะภาษาอังกฤษ ไม่รองรับภาษาถิ่น และผู้ใช้ตรวจย้อนกลับไม่ได้ว่าประโยคไหนมาจากเสียงช่วงใด",
-                    "รองรับไทยและภาษาถิ่น ทุกย่อหน้าตรวจย้อนกลับได้ถึงวินาที ใช้ดิจิทัลฟรี และต่อยอดเป็นหนังสืออนุสรณ์ตามธรรมเนียมไทย",
-                  ],
-                  [
-                    "ChatGPT + อัดเอง",
-                    "ไม่มีชุดคำถาม AI แต่งเติมได้โดยไม่มีใครรู้ ตรวจที่มาไม่ได้",
-                    "ทุกย่อหน้าอ้างถ้อยคำต้นฉบับ ตรวจด้วยโค้ด และคนต้องยืนยัน",
-                  ],
-                  [
-                    "บริการ deadbot",
-                    "จำลองผู้เสียชีวิตให้คุยต่อ เสี่ยงต่อสุขภาวะทางใจ",
-                    "เก็บเสียงจริง ไม่โคลนเสียง ไม่สร้างบุคลิกปลอม",
-                  ],
-                  [
-                    "หนังสืองานศพแบบเดิม",
-                    "ทำหลังท่านจากไป ญาติต้องเดาเรื่องเอง และไม่มีเสียงท่าน",
-                    "ทำล่วงหน้าขณะท่านยังเล่าได้ และมี QR ให้ฟังเสียงจริง",
-                  ],
-                ].map(([a, b, c], i, arr) => (
-                  <tr key={a} className={i % 2 ? "bg-paper-200/50" : "bg-paper-50"}>
-                    <td
-                      className={`border-b border-paper-300 px-5 py-4 align-top font-medium text-earth-900 ${
-                        i === arr.length - 1 ? "rounded-bl-2xl" : ""
-                      }`}
-                    >
-                      {a}
-                    </td>
-                    <td className="border-b border-paper-300 px-5 py-4 align-top text-earth-700">
-                      {b}
-                    </td>
-                    <td
-                      className={`border-b border-paper-300 px-5 py-4 align-top text-earth-800 ${
-                        i === arr.length - 1 ? "rounded-br-2xl" : ""
-                      }`}
-                    >
-                      <span className="flex gap-2">
-                        <Check size={18} className="mt-1 shrink-0 text-verified-600" />
-                        {c}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Reveal>
-      </section>
-
       {/* ══════════════ โมเดลธุรกิจ ══════════════ */}
       <section id="pricing" className="border-y border-paper-300 bg-paper-200/60">
         <div className="mx-auto max-w-5xl px-5 py-20 sm:px-6">
@@ -936,6 +647,7 @@ export default function LandingClient() {
                   "ปุ่มลืมและสิทธิ์ลบข้อมูลเต็มรูปแบบ",
                 ],
                 highlight: false,
+                cta: { label: "เริ่มเก็บเรื่อง", href: "/interview/new" },
               },
               {
                 name: "หนังสือเล่มจริง",
@@ -948,6 +660,7 @@ export default function LandingClient() {
                   "เหมาะเป็นของขวัญวันแม่ วันพ่อ สงกรานต์",
                 ],
                 highlight: true,
+                cta: { label: "ดูตัวอย่างหนังสือ", href: DEMO_BOOK },
               },
               {
                 name: "ผ่านพาร์ทเนอร์",
@@ -960,14 +673,15 @@ export default function LandingClient() {
                   "แบ่งรายได้กับพาร์ทเนอร์",
                 ],
                 highlight: false,
+                cta: CONTACT_URL ? { label: "ติดต่อเรา", href: CONTACT_URL } : null,
               },
             ].map((p, i) => (
               <Reveal key={p.name} delay={i * 0.1}>
                 <div
                   className={
                     p.highlight
-                      ? "ring-glow relative h-full rounded-3xl border-2 border-gold-400 bg-paper-50 p-7"
-                      : "card-soft h-full rounded-3xl p-7"
+                      ? "ring-glow relative flex h-full flex-col rounded-3xl border-2 border-gold-400 bg-paper-50 p-7"
+                      : "card-soft flex h-full flex-col rounded-3xl p-7"
                   }
                 >
                   {p.highlight && (
@@ -978,7 +692,7 @@ export default function LandingClient() {
                   <h3 className="font-serif text-2xl text-earth-900">{p.name}</h3>
                   <p className="mt-3 font-serif text-3xl text-earth-900">{p.price}</p>
                   <p className="mt-1 text-sm text-earth-500">{p.note}</p>
-                  <ul className="mt-6 space-y-3">
+                  <ul className="mt-6 mb-auto space-y-3">
                     {p.feats.map((f) => (
                       <li key={f} className="flex gap-2.5 text-earth-700">
                         <Check size={18} className="mt-1 shrink-0 text-verified-600" />
@@ -986,6 +700,19 @@ export default function LandingClient() {
                       </li>
                     ))}
                   </ul>
+                  {/* ทุกแผนต้องมีทางไปต่อ — ผู้ทดสอบอ่านจบแล้วไม่รู้จะกดตรงไหน */}
+                  {p.cta && (
+                    <Link
+                      href={p.cta.href}
+                      className={
+                        p.highlight
+                          ? "mt-7 flex min-h-12 items-center justify-center rounded-full bg-ink-800 px-5 font-medium text-paper-50 transition hover:bg-ink-700"
+                          : "mt-7 flex min-h-12 items-center justify-center rounded-full border-2 border-ink-800 px-5 font-medium text-ink-800 transition hover:bg-ink-800 hover:text-paper-50"
+                      }
+                    >
+                      {p.cta.label}
+                    </Link>
+                  )}
                 </div>
               </Reveal>
             ))}
@@ -997,138 +724,6 @@ export default function LandingClient() {
               และหลังทดสอบความเต็มใจจ่ายกับครอบครัวจริง — เราไม่ตั้งตัวเลขที่ยังพิสูจน์ไม่ได้
             </p>
           </Reveal>
-        </div>
-      </section>
-
-      {/* ══════════════ หนังสือ + QR พร้อมภาพประกอบ ══════════════ */}
-      <section className="mx-auto max-w-5xl px-5 py-20 sm:px-6">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <Reveal>
-            <BookQrScene className="w-full rounded-3xl shadow-[0_20px_50px_-24px_rgba(87,70,52,0.4)]" />
-          </Reveal>
-          <Reveal delay={0.12}>
-            <h2 className="font-serif text-4xl leading-tight text-earth-900">
-              สแกนแล้วได้ยินเสียงท่านทันที
-            </h2>
-            <p className="mt-5 text-lg leading-relaxed text-earth-700">
-              หนังสือเล่มอื่นเล่าได้แค่ว่าท่านพูดอะไร
-              เล่มนี้ให้คุณ<strong className="text-earth-900">ได้ยินว่าท่านพูดยังไง</strong>
-              — น้ำเสียง จังหวะ เสียงหัวเราะ และสำเนียงบ้านเกิดของท่าน
-            </p>
-            <p className="mt-4 text-lg leading-relaxed text-earth-700">
-              หลานที่ยังไม่เกิดในวันนี้ จะได้ยินเสียงของท่านในอีกยี่สิบปีข้างหน้า
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ══════════════ อ้างอิงงานวิจัย ══════════════ */}
-      <section className="border-y border-paper-300 bg-paper-200/50">
-        <div className="mx-auto max-w-5xl px-5 py-16 sm:px-6">
-          <Reveal>
-            <p className="text-center text-sm tracking-[0.2em] text-earth-500 uppercase">
-              ตั้งอยู่บนข้อมูลและงานวิจัย
-            </p>
-          </Reveal>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { t: "สถาบันวิจัยประชากรและสังคม", s: "ม.มหิดล — สถานการณ์ประชากรไทย 2569" },
-              { t: "Thai PBS Policy Watch", s: "ผู้สูงอายุที่อยู่ลำพังในประเทศไทย" },
-              { t: "University of Cambridge", s: "งานวิจัย 2024 เรื่องความเสี่ยงของ deadbot" },
-              { t: "Typhoon ASR", s: "arXiv — ถอดเสียงภาษาอีสาน CER 8.85%" },
-            ].map((r, i) => (
-              <Reveal key={r.t} delay={i * 0.08}>
-                <div className="card-soft h-full rounded-2xl px-5 py-4">
-                  <p className="font-medium text-earth-900">{r.t}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-earth-500">{r.s}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ══════════════ ทำไมเราถึงทำ ══════════════ */}
-      <section className="mx-auto max-w-3xl px-5 py-20 sm:px-6">
-        <Reveal>
-          <div className="card-soft rounded-3xl p-8 sm:p-10">
-            <Heart size={26} className="text-gold-500" />
-            <h2 className="mt-5 font-serif text-3xl leading-snug text-earth-900">
-              เราไม่ได้คิดเรื่องนี้จากในห้องเรียน
-            </h2>
-            <p className="mt-5 text-lg leading-relaxed text-earth-700">
-              ในทีม 4 คน มี 2 คนที่เจอปัญหานี้กับตัวเอง —
-              คนหนึ่งเสียคุณยายไปก่อนได้ถามเรื่องของท่าน
-              อีกคนอยากรู้เรื่องของปู่ย่าตายายแต่ไม่เคยมีเวลานั่งฟังจริงจัง
-            </p>
-            <p className="mt-4 text-lg leading-relaxed text-earth-700">
-              เราทำสิ่งนี้เพราะอยากให้มีคนอื่นไม่ต้องเสียใจแบบเดียวกัน
-            </p>
-            <p className="mt-6 text-earth-500">
-              ทีม STAR PLATINUM · มาจาก 3 โรงเรียน 3 จังหวัด
-              จึงเข้าใจว่าแต่ละบ้านพูดกันคนละสำเนียง
-            </p>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ══════════════ Roadmap ══════════════ */}
-      <section className="border-t border-paper-300 bg-paper-200/60">
-        <div className="mx-auto max-w-4xl px-5 py-20 sm:px-6">
-          <Reveal>
-            <h2 className="font-serif text-4xl text-earth-900">แล้วจากนี้ไปไหนต่อ</h2>
-          </Reveal>
-
-          <ol className="mt-12 space-y-0">
-            {[
-              {
-                when: "ตอนนี้",
-                t: "ใช้ได้จริงแล้ว",
-                d: "สัมภาษณ์ ถอดเสียง ตรวจสอบ และสร้างหนังสือพร้อม QR ได้ครบเส้นทาง",
-                done: true,
-              },
-              {
-                when: "เดือนถัดไป",
-                t: "ทดสอบกับ 10–20 ครอบครัวจริง",
-                d: "วัดสัดส่วนประโยคที่ต้องแก้ และความเต็มใจจ่ายของครอบครัว",
-                done: false,
-              },
-              {
-                when: "ไตรมาสถัดไป",
-                t: "ภาษาถิ่นแม่นขึ้นจากข้อมูลผู้ใช้",
-                d: "ทุกคำที่ครอบครัวแก้กลายเป็นชุดข้อมูลภาษาถิ่นที่คู่แข่งไม่มี",
-                done: false,
-              },
-              {
-                when: "ปีถัดไป",
-                t: "Pilot กับพาร์ทเนอร์",
-                d: "ธุรกิจงานศพ ศูนย์ดูแลผู้สูงอายุ และองค์กรปกครองส่วนท้องถิ่น",
-                done: false,
-              },
-            ].map((s, i, arr) => (
-              <Reveal key={s.t} delay={i * 0.1}>
-                <li className="relative flex gap-6 pb-10">
-                  {i < arr.length - 1 && (
-                    <span className="absolute top-10 left-[1.1rem] h-full w-px bg-paper-400" />
-                  )}
-                  <span
-                    className={
-                      s.done
-                        ? "z-10 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-verified-600 text-paper-50"
-                        : "z-10 grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-paper-400 bg-paper-50 text-earth-500"
-                    }
-                  >
-                    {s.done ? <Check size={17} /> : i + 1}
-                  </span>
-                  <div className="pt-1">
-                    <p className="text-sm tracking-wide text-earth-500 uppercase">{s.when}</p>
-                    <h3 className="mt-1 font-serif text-2xl text-earth-900">{s.t}</h3>
-                    <p className="mt-2 leading-relaxed text-earth-700">{s.d}</p>
-                  </div>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
         </div>
       </section>
 
@@ -1192,13 +787,25 @@ export default function LandingClient() {
             href="/interview/new"
             className="mt-9 inline-flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink-800 px-8 text-lg font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(33,26,18,0.65)] transition hover:bg-ink-700"
           >
-            เริ่มวันนี้ <ArrowRight size={19} />
+            เริ่มเก็บเรื่อง <ArrowRight size={19} />
           </Link>
-          <p className="mt-12 text-sm text-earth-400">
+          <SiteFooterLinks className="mt-12" />
+          <p className="mt-4 text-sm text-earth-500">
             เล่าไว้ · ทีม STAR PLATINUM · Thailand AI Extreme Hack 2026
           </p>
         </div>
       </footer>
+
+      {/* ปุ่มลอยบนมือถือ — หน้ายาว คนเลื่อนลงไปอ่านแล้วต้องเลื่อนกลับขึ้นบนเพื่อหาปุ่มเริ่ม */}
+      <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-paper-50/95 px-4 py-3 backdrop-blur-xl md:hidden">
+        <Link
+          href="/interview/new"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink-800 font-medium text-paper-50"
+        >
+          <Mic size={18} /> เริ่มเก็บเรื่อง
+        </Link>
+      </div>
+      <div className="h-20 md:hidden" aria-hidden />
     </main>
   );
 }

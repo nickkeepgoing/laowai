@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SiteFooterLinks from "@/components/SiteFooterLinks";
 import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
 import Logo from "@/components/Logo";
 import { hasSupabase } from "@/lib/env";
@@ -109,12 +110,21 @@ export default async function LoginPage({
           </p>
         </div>
 
+        <p className="mt-4 text-center text-xs leading-relaxed text-earth-500">
+          เมื่อเข้าสู่ระบบ ถือว่าคุณรับทราบ{" "}
+          <Link href="/privacy" className="underline underline-offset-2">
+            นโยบายความเป็นส่วนตัว
+          </Link>{" "}
+          ตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล (PDPA)
+        </p>
+
         <p className="mt-6 text-center text-sm text-earth-500">
           อยากลองก่อน?{" "}
           <Link href="/book/demo-token-7f3a9c2e" className="text-gold-300 hover:text-gold-200">
             ดูตัวอย่างหนังสือ
           </Link>
         </p>
+        <SiteFooterLinks className="mt-6" />
       </div>
     </main>
   );

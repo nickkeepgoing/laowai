@@ -42,3 +42,9 @@ export function hidesBottomTabs(pathname: string): boolean {
 
 /** ลิงก์ตัวอย่างหนังสือ ใช้ร่วมกันหลายที่ */
 export const DEMO_BOOK = "/book/demo-token-7f3a9c2e";
+
+/**
+ * ช่องทางติดต่อทีม (ลิงก์ LINE OA หรือ mailto:) — ตั้งใน NEXT_PUBLIC_CONTACT_URL
+ * ไม่ใส่ค่าเริ่มต้นเพราะไม่อยากเดาอีเมล/LINE ขึ้นมาเอง ถ้าไม่ตั้งไว้ ปุ่มติดต่อจะไม่โผล่ แทนที่จะพาไปที่ว่าง
+ */
+export const CONTACT_URL = process.env.NEXT_PUBLIC_CONTACT_URL?.trim() || "";
