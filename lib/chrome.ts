@@ -34,6 +34,8 @@ export function isAppRoute(pathname: string): boolean {
 export function hidesBottomTabs(pathname: string): boolean {
   if (pathname.startsWith("/book") || pathname.startsWith("/deck")) return true;
   if (pathname.startsWith("/clip")) return true;
+  // /admin มีเมนูของตัวเอง (ดู app/admin/layout.tsx) แถบของแอปจะซ้อนกัน
+  if (pathname.startsWith("/admin")) return true;
   if (pathname.startsWith("/interview/") && pathname !== "/interview/new") return true;
   return false;
 }

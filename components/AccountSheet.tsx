@@ -10,7 +10,7 @@
  */
 
 import Link from "next/link";
-import { BookOpen, LogOut } from "lucide-react";
+import { BookOpen, LogOut, ShieldCheck } from "lucide-react";
 import Sheet from "./Sheet";
 import { DEMO_BOOK } from "@/lib/chrome";
 
@@ -19,11 +19,13 @@ export default function AccountSheet({
   onClose,
   name,
   avatar,
+  admin = false,
 }: {
   open: boolean;
   onClose: () => void;
   name: string;
   avatar?: string;
+  admin?: boolean;
 }) {
   return (
     <Sheet
@@ -49,6 +51,17 @@ export default function AccountSheet({
           <BookOpen size={19} className="text-gold-500" />
           ดูตัวอย่างหนังสือ
         </Link>
+
+        {admin && (
+          <Link
+            href="/admin"
+            onClick={onClose}
+            className="flex min-h-14 items-center gap-3 rounded-2xl border border-paper-300 px-5 text-earth-800 transition hover:border-gold-400 hover:bg-paper-100"
+          >
+            <ShieldCheck size={19} className="text-gold-500" />
+            ดูแลระบบ (เฉพาะทีมงาน)
+          </Link>
+        )}
 
         <form action="/auth/signout" method="post">
           <button

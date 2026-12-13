@@ -28,6 +28,28 @@ export const SITE_URL =
 export const hasGemini = () => GEMINI_API_KEY.length > 0;
 export const hasSupabase = () => SUPABASE_URL.length > 0 && SUPABASE_ANON_KEY.length > 0;
 
+/**
+ * กุญแจผู้ดูแล (service role) — ข้าม RLS ได้ทุกตาราง
+ *
+ * ⚠️ ห้ามมี NEXT_PUBLIC_ เด็ดขาด และห้าม import ไปใช้นอก lib/store.ts
+ * ใช้เฉพาะในฟังก์ชันของหน้า /admin ที่ผ่าน requireAdmin() มาแล้ว
+ * เหตุผล: ตารางใหม่ของ v3 ปิดการอ่านจาก anon ทั้งหมด หน้าแอดมินจึงต้องอ่านด้วยกุญแจนี้
+ * และเมื่อวันหนึ่งเราปิด RLS ของตารางเดิมให้แน่นขึ้น หน้าแอดมินก็ยังทำงานได้เหมือนเดิม
+ */
+export const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+export const hasServiceRole = () => hasSupabase() && SUPABASE_SERVICE_ROLE_KEY.length > 0;
+
+/**
+ * อีเมลของทีมงานที่เข้า /admin ได้ คั่นด้วยจุลภาค
+ *
+ * ใช้รายชื่ออีเมลแทนตาราง role เพราะทีมเรามีไม่กี่คน และคนที่ดูแลระบบไม่เขียนโค้ด
+ * เพิ่ม/ถอดสิทธิ์ได้จากหน้า Environment Variables ของ Vercel โดยไม่ต้องแตะฐานข้อมูล
+ */
+export const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
 /** ชื่อ bucket ใน Supabase Storage */
 export const AUDIO_BUCKET = "clips";
 
