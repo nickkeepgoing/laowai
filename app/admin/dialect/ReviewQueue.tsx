@@ -9,8 +9,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, X } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Check, Pencil, X } from "lucide-react";
+import { Button, inputClass } from "@/components/ui";
 import type { CorrectionStatus } from "@/lib/types";
 
 type Item = { id: string; asrText: string; humanText: string; regionLabel: string; date: string; audio: boolean };
@@ -20,22 +20,25 @@ export default function ReviewQueue({ items, reviewing }: { items: Item[]; revie
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [last, setLast] = useState<{ item: Item; status: CorrectionStatus } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // ครอบครัวพิมพ์ผิดนิดเดียว ทีมแก้ให้ถูกแล้วรับ ดีกว่าปัดตกทิ้งทั้งคู่
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
 
-  async function setStatus(id: string, status: CorrectionStatus) {
+  async function setStatus(id: string, status: CorrectionStatus, humanText?: string) {
     const res = await fetch("/api/admin/corrections", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
+      body: JSON.stringify({ id, status, humanText }),
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "บันทึกไม่สำเร็จ");
   }
 
-  async function decide(item: Item, status: CorrectionStatus) {
+  async function decide(item: Item, status: CorrectionStatus, humanText?: string) {
     setErr(null);
+    setEditing(null);
     setHidden((h) => new Set(h).add(item.id));
     try {
-      await setStatus(item.id, status);
-      setLast({ item, status });
+      await setStatus(item.id, status, humanText);
+      setLast({ item: humanText ? { ...item, humanText } : item, status });
     } catch (e) {
       setHidden((h) => {
         const n = new Set(h);
@@ -95,18 +98,49 @@ export default function ReviewQueue({ items, reviewing }: { items: Item[]; revie
                 </div>
                 <div className="border-l-4 border-gold-400 pl-3">
                   <p className="text-sm text-earth-500">ครอบครัวแก้เป็น</p>
-                  <p className="font-serif text-xl text-earth-900">{it.humanText}</p>
+                  {editing?.id === it.id ? (
+                    <input
+                      autoFocus
+                      className={`${inputClass} mt-1`}
+                      aria-label="แก้คำก่อนรับ"
+                      maxLength={200}
+                      value={editing.text}
+                      onChange={(e) => setEditing({ id: it.id, text: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && editing.text.trim()) decide(it, "accepted", editing.text.trim());
+                        if (e.key === "Escape") setEditing(null);
+                      }}
+                    />
+                  ) : (
+                    <p className="font-serif text-xl text-earth-900">{it.humanText}</p>
+                  )}
                 </div>
-                {reviewing && (
-                  <div className="grid grid-cols-2 gap-2 sm:flex">
-                    <Button variant="ghost" onClick={() => decide(it, "rejected")}>
-                      <X size={17} aria-hidden /> ปัดตก
-                    </Button>
-                    <Button onClick={() => decide(it, "accepted")}>
-                      <Check size={17} aria-hidden /> รับ
-                    </Button>
-                  </div>
-                )}
+                {reviewing &&
+                  (editing?.id === it.id ? (
+                    <div className="grid grid-cols-2 gap-2 sm:flex">
+                      <Button variant="quiet" onClick={() => setEditing(null)}>
+                        ยกเลิก
+                      </Button>
+                      <Button
+                        disabled={!editing.text.trim()}
+                        onClick={() => decide(it, "accepted", editing.text.trim())}
+                      >
+                        <Check size={17} aria-hidden /> รับคำที่แก้
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 sm:flex">
+                      <Button variant="ghost" onClick={() => decide(it, "rejected")}>
+                        <X size={17} aria-hidden /> ปัดตก
+                      </Button>
+                      <Button variant="ghost" onClick={() => setEditing({ id: it.id, text: it.humanText })}>
+                        <Pencil size={16} aria-hidden /> แก้คำ
+                      </Button>
+                      <Button onClick={() => decide(it, "accepted")}>
+                        <Check size={17} aria-hidden /> รับ
+                      </Button>
+                    </div>
+                  ))}
               </div>
               <p className="mt-2 text-sm text-earth-500">
                 <span className="rounded-full bg-paper-200 px-2.5 py-0.5 text-earth-700">{it.regionLabel}</span>{" "}

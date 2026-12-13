@@ -57,7 +57,7 @@ export default async function FeedbackPage({
       </Block>
 
       <Block title="ข้อความ">
-        <div className="mb-4">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Pills
             label="แสดง"
             items={[
@@ -65,6 +65,7 @@ export default async function FeedbackPage({
               { label: "ทั้งหมด", href: `/admin/feedback?range=${range}&show=all`, on: show === "all" },
             ]}
           />
+          {unread > 1 && <MarkRead read={false} />}
         </div>
         {shown.length === 0 ? (
           <Empty>{show === "unread" ? "อ่านครบทุกข้อความแล้ว" : "ยังไม่มีความเห็นในช่วงนี้"}</Empty>
