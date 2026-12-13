@@ -29,7 +29,9 @@ const toUrl = (root: string, p: string) =>
 const PAGES = walk(join("app", "admin"), "page.tsx").map((p) => toUrl("page.tsx", p));
 const API = walk(join("app", "api", "admin"), "route.ts").map((p) => toUrl("route.ts", p));
 
-const as = (email: string | null) => ({ headers: email ? { cookie: `laowai_dev_email=${email}` } : {} });
+const as = (email: string | null) => ({
+  headers: (email ? { cookie: `laowai_dev_email=${email}` } : {}) as Record<string, string>,
+});
 
 test("พบหน้าและ route ของแอดมินครบ", () => {
   expect(PAGES).toContain("/admin");
@@ -190,5 +192,34 @@ test.describe("ความเป็นส่วนตัว", () => {
       expect(html, url).not.toContain(SECRET_NAME);
       expect(html, url).not.toContain(SECRET_RELATION);
     }
+  });
+});
+
+test.describe("ทีมงาน", () => {
+  const MEMBER = "helper@test.local";
+  const team = (who: string, data: object) => ({ ...as(who), data });
+
+  test("เจ้าของชวนคนเข้าทีมได้ คนที่ถูกชวนเข้า /admin ได้แต่ชวนต่อไม่ได้ เอาออกแล้วเข้าไม่ได้", async ({ request }) => {
+    expect((await request.get("/admin", as(MEMBER))).status()).toBe(403);
+
+    const add = await request.post("/api/admin/team", team(ADMIN, { action: "add", email: "Helper@Test.local" }));
+    expect(add.status()).toBe(200);
+    expect((await request.get("/admin", as(MEMBER))).status()).toBe(200);
+
+    // ทีมงานที่ถูกชวน เพิ่ม/เอาคนออกไม่ได้ — เฉพาะเจ้าของใน ADMIN_EMAILS
+    expect((await request.post("/api/admin/team", team(MEMBER, { action: "add", email: "x@test.local" }))).status()).toBe(403);
+    expect((await request.post("/api/admin/team", team(MEMBER, { action: "remove", email: MEMBER }))).status()).toBe(403);
+    expect((await request.get("/admin", as("x@test.local"))).status()).toBe(403);
+
+    // เจ้าของเอาออกจากหน้าเว็บไม่ได้ (กันล็อกตัวเองออก)
+    expect((await request.post("/api/admin/team", team(ADMIN, { action: "remove", email: ADMIN }))).status()).toBe(400);
+
+    expect((await request.post("/api/admin/team", team(ADMIN, { action: "remove", email: MEMBER }))).status()).toBe(200);
+    expect((await request.get("/admin", as(MEMBER))).status()).toBe(403);
+
+    // ทุกการเพิ่ม/เอาออกถูกบันทึก
+    const privacy = await (await request.get("/admin/privacy", as(ADMIN))).text();
+    expect(privacy).toContain(`เพิ่ม ${MEMBER} เข้าทีมดูแลระบบ`);
+    expect(privacy).toContain(`เอา ${MEMBER} ออกจากทีมดูแลระบบ`);
   });
 });

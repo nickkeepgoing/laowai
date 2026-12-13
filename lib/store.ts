@@ -11,6 +11,7 @@
 import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
+  TeamMember,
   AdminAccessLog,
   AppEvent,
   BankQuestion,
@@ -54,6 +55,7 @@ type Mem = {
   deletionLog: DeletionLog[];
   feedback: Feedback[];
   accessLog: AdminAccessLog[];
+  team: TeamMember[];
   /** null = ยังไม่เคยแก้ → อ่านจาก data/questions.json */
   bank: BankQuestion[] | null;
 };
@@ -69,6 +71,7 @@ mem.paragraphEdits ??= [];
 mem.deletionLog ??= [];
 mem.feedback ??= [];
 mem.accessLog ??= [];
+mem.team ??= [];
 mem.bank ??= null;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -970,19 +973,26 @@ export async function adminCorrections(admin: Admin): Promise<AdminCorrection[]>
 export async function adminReviewCorrection(
   admin: Admin,
   id: string,
-  status: CorrectionStatus
+  status: CorrectionStatus,
+  /** ทีมแก้คำที่ครอบครัวพิมพ์ผิดก่อนกดรับ — ดีกว่าปัดตกทั้งคู่ทิ้ง */
+  humanText?: string
 ): Promise<void> {
   const reviewedBy = status === "pending" ? null : admin.email;
   const reviewedAt = status === "pending" ? null : new Date().toISOString();
   const c = adminDb(admin);
   if (!c) {
     const x = mem.corrections.find((r) => r.id === id);
-    if (x) Object.assign(x, { status, reviewedBy, reviewedAt });
+    if (x) Object.assign(x, { status, reviewedBy, reviewedAt }, humanText ? { humanText } : {});
     return;
   }
   const { error } = await c
     .from("corrections")
-    .update({ status, reviewed_by: reviewedBy, reviewed_at: reviewedAt })
+    .update({
+      status,
+      reviewed_by: reviewedBy,
+      reviewed_at: reviewedAt,
+      ...(humanText ? { human_text: humanText } : {}),
+    })
     .eq("id", id);
   if (error) throw new Error(error.message);
 }
@@ -1177,4 +1187,67 @@ export async function adminStorageBytes(admin: Admin): Promise<number | null> {
   } catch {
     return null;
   }
+}
+
+/* ── ทีมงาน ── */
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const normalizeEmail = (e: string) => e.trim().toLowerCase();
+export const isEmail = (e: string) => e.length <= 254 && EMAIL.test(e);
+
+/**
+ * ด่านตรวจสิทธิ์เรียกอันนี้ "ก่อน" จะมี Admin จึงรับ Admin ไม่ได้
+ * เลยคืนแค่ใช่/ไม่ใช่ ไม่คืนข้อมูลอื่นออกไป
+ * ไม่มี service-role key หรือยังไม่ได้สร้างตาราง → false (เจ้าของใน ADMIN_EMAILS ยังเข้าได้ตามปกติ)
+ */
+export async function isTeamMember(email: string): Promise<boolean> {
+  if (!hasSupabase()) return mem.team.some((m) => m.email === email);
+  const c = supabaseAdmin();
+  if (!c) return false;
+  const { data } = await c.from("admin_members").select("email").eq("email", email).maybeSingle();
+  return Boolean(data);
+}
+
+export async function adminTeamList(admin: Admin): Promise<TeamMember[]> {
+  const c = adminDb(admin);
+  if (!c) return [...mem.team];
+  const { data, error } = await c.from("admin_members").select().order("created_at");
+  if (error) throw new Error(`admin_members: ${error.message} (รัน SQL ส่วน v4 ใน supabase/schema.sql แล้วหรือยัง)`);
+  return (data ?? []).map((d) => ({ email: d.email, addedBy: d.added_by, createdAt: d.created_at }));
+}
+
+/** เพิ่มคนเข้าทีม — บันทึกลง admin_access_log ด้วย เพราะการให้สิทธิ์เห็นข้อมูลทุกครอบครัวต้องตรวจย้อนได้ */
+export async function adminTeamAdd(admin: Admin, email: string): Promise<"added" | "exists"> {
+  const c = adminDb(admin);
+  if (!c) {
+    if (mem.team.some((m) => m.email === email)) return "exists";
+    mem.team.push({ email, addedBy: admin.email, createdAt: new Date().toISOString() });
+  } else {
+    const { error } = await c.from("admin_members").insert({ email, added_by: admin.email });
+    if (error?.code === "23505") return "exists";
+    if (error) throw new Error(error.message);
+  }
+  await logAccess(admin, null, `เพิ่ม ${email} เข้าทีมดูแลระบบ`);
+  return "added";
+}
+
+export async function adminTeamRemove(admin: Admin, email: string): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) mem.team = mem.team.filter((m) => m.email !== email);
+  else {
+    const { error } = await c.from("admin_members").delete().eq("email", email);
+    if (error) throw new Error(error.message);
+  }
+  await logAccess(admin, null, `เอา ${email} ออกจากทีมดูแลระบบ`);
+}
+
+/** ทำเครื่องหมายอ่านแล้วทุกข้อความในครั้งเดียว */
+export async function adminMarkAllFeedback(admin: Admin): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) {
+    for (const f of mem.feedback) f.read = true;
+    return;
+  }
+  const { error } = await c.from("feedback").update({ read: true }).eq("read", false);
+  if (error) throw new Error(error.message);
 }

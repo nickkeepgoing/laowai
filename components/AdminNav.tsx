@@ -17,8 +17,10 @@ import {
   Home,
   Languages,
   ListChecks,
+  LogOut,
   MessageCircle,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import clsx from "clsx";
 
@@ -33,6 +35,7 @@ const RARE = [
   { href: "/admin/research", label: "ข้อมูลวิจัย", icon: FlaskConical },
   { href: "/admin/privacy", label: "ความเป็นส่วนตัว", icon: ShieldCheck },
   { href: "/admin/health", label: "สุขภาพระบบ", icon: Activity },
+  { href: "/admin/team", label: "ทีมงาน", icon: Users },
 ];
 
 export default function AdminNav({ email }: { email: string }) {
@@ -82,6 +85,16 @@ export default function AdminNav({ email }: { email: string }) {
           <ArrowLeft size={19} aria-hidden />
           <span className="whitespace-nowrap">กลับไปที่แอป</span>
         </Link>
+        {/* แถบหัวของแอปถูกซ่อนในหน้านี้ จึงต้องมีปุ่มออกจากระบบของตัวเอง (สำคัญเวลายืมเครื่องคนอื่นเปิด) */}
+        <form action="/auth/signout" method="post" className="shrink-0">
+          <button
+            type="submit"
+            className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-earth-500 transition hover:bg-paper-200 hover:text-earth-900"
+          >
+            <LogOut size={19} aria-hidden />
+            <span className="whitespace-nowrap">ออกจากระบบ</span>
+          </button>
+        </form>
       </div>
     </nav>
   );

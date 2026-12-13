@@ -474,3 +474,18 @@ revoke all on events, paragraph_edits, deletion_log, feedback, admin_access_log,
   from anon, authenticated;
 grant insert on events, paragraph_edits, deletion_log, feedback to anon, authenticated;
 grant select on question_bank to anon, authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v4: ทีมดูแลระบบ (เชิญจากหน้า /admin/team)
+-- เจ้าของระบบยังอยู่ใน ADMIN_EMAILS บน Vercel เสมอ ตารางนี้เก็บเฉพาะคนที่ถูกเชิญเพิ่ม
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists admin_members (
+  email      text primary key check (email = lower(email)),
+  added_by   text not null,
+  created_at timestamptz not null default now()
+);
+alter table admin_members enable row level security;
+-- ไม่มี policy เลย → อ่าน/เขียนได้เฉพาะ service role (ใครรู้รายชื่อทีมก็รู้ว่าควรหลอกใคร)
+revoke all on admin_members from anon, authenticated;

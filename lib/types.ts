@@ -261,3 +261,10 @@ export type BankQuestion = {
   hidden: boolean;
   sensitive: boolean;
 };
+
+/** สมาชิกทีมดูแลระบบที่เพิ่มจากหน้า /admin/team (เจ้าของระบบอยู่ใน ADMIN_EMAILS ไม่อยู่ในตารางนี้) */
+export type TeamMember = {
+  email: string;
+  addedBy: string;
+  createdAt: string;
+};

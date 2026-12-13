@@ -8,11 +8,13 @@
  * Next.js อาจไม่รัน layout ซ้ำ แต่รันหน้าใหม่ทุกครั้ง ด่านจึงต้องอยู่ที่ตัวหน้า
  */
 
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ADMIN_EMAILS, hasSupabase } from "./env";
 import { currentUser } from "./supabase/server";
+import { isTeamMember } from "./store";
 
 /**
  * หลักฐานว่าผ่านด่านแล้ว — สร้างได้จากไฟล์นี้เท่านั้น
@@ -21,7 +23,13 @@ import { currentUser } from "./supabase/server";
  * ถ้าใครลืมเรียก requireAdmin() ก่อน โค้ดจะ compile ไม่ผ่าน แทนที่จะรั่วเงียบ ๆ
  */
 declare const adminBrand: unique symbol;
-export type Admin = { email: string; userId: string; readonly [adminBrand]: true };
+export type Admin = {
+  email: string;
+  userId: string;
+  /** อยู่ใน ADMIN_EMAILS (ตั้งที่ Vercel) — เพิ่ม/ลบคนในทีมได้ · ทีมงานที่ถูกเชิญเข้ามาทำไม่ได้ */
+  owner: boolean;
+  readonly [adminBrand]: true;
+};
 
 /** cookie ระบุตัวตนสำหรับโหมด memory เท่านั้น (ไม่มี Supabase ให้ล็อกอินจริง) */
 export const DEV_EMAIL_COOKIE = "laowai_dev_email";
@@ -38,7 +46,8 @@ type Check =
   | { kind: "anon" }
   | { kind: "forbidden" };
 
-async function check(): Promise<Check> {
+// cache: หน้าเดียวเรียกตรวจหลายจุด (เมนูบน layout + ตัวหน้า) ถามฐานข้อมูลครั้งเดียวพอ
+const check = cache(async (): Promise<Check> => {
   let email: string | null = null;
   let userId = "";
 
@@ -54,9 +63,12 @@ async function check(): Promise<Check> {
     userId = `dev:${email}`;
   }
 
-  if (!email || !ADMIN_EMAILS.includes(email)) return { kind: "forbidden" };
-  return { kind: "ok", admin: { email, userId } as Admin };
-}
+  if (!email) return { kind: "forbidden" };
+  // เจ้าของมาจาก env (กู้คืนได้เสมอแม้ฐานข้อมูลพัง) · ทีมงานที่ถูกเชิญมาจากตาราง admin_members
+  const owner = ADMIN_EMAILS.includes(email);
+  if (!owner && !(await isTeamMember(email))) return { kind: "forbidden" };
+  return { kind: "ok", admin: { email, userId, owner } as Admin };
+});
 
 /** ใช้ในหน้า /admin — ไม่ล็อกอิน → ไปหน้า login, ไม่ใช่ทีมงาน → หน้า 403 */
 export async function requireAdmin(nextPath = "/admin"): Promise<Admin> {
