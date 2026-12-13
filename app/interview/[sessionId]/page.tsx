@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { getSession } from "@/lib/store";
-import { topics } from "@/lib/demo";
+import { getSession, listTopics } from "@/lib/store";
 import { runtimeMode } from "@/lib/env";
 import InterviewClient from "./InterviewClient";
 
@@ -37,6 +36,7 @@ export default async function InterviewPage({
     );
   }
 
+  const topics = await listTopics();
   const chosen = topics.find((t) => t.id === (topic ?? session.topic)) ?? topics[0];
 
   return <InterviewClient session={session} topic={chosen} mode={runtimeMode()} />;

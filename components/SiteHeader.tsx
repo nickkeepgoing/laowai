@@ -2,6 +2,7 @@ import { currentUser } from "@/lib/supabase/server";
 import NavBar from "./NavBar";
 import BottomTabs from "./BottomTabs";
 import AppRail from "./AppRail";
+import { isAdmin } from "@/lib/admin";
 
 /**
  * อ่านสถานะล็อกอินฝั่ง server แล้วส่งให้แถบนำทางทั้งสองอัน
@@ -21,12 +22,14 @@ export default async function SiteHeader() {
     "";
   const signedIn = Boolean(user);
   const avatar = user?.user_metadata?.avatar_url as string | undefined;
+  // ลิงก์ดูแลระบบเป็นความสะดวกเท่านั้น ด่านจริงอยู่ที่ requireAdmin() ในทุกหน้า /admin
+  const admin = signedIn && (await isAdmin());
 
   return (
     <>
       <NavBar signedIn={signedIn} name={name} avatar={avatar} />
-      <BottomTabs signedIn={signedIn} name={name} avatar={avatar} />
-      <AppRail signedIn={signedIn} name={name} avatar={avatar} />
+      <BottomTabs signedIn={signedIn} name={name} avatar={avatar} admin={admin} />
+      <AppRail signedIn={signedIn} name={name} avatar={avatar} admin={admin} />
     </>
   );
 }

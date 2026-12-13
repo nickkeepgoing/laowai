@@ -8,9 +8,29 @@
  * และถ้าวันแข่ง Supabase ล่ม เราสลับกลับมาโหมด memory ได้ทันทีโดยไม่ต้องแก้โค้ด
  */
 
-import type { Chapter, Clip, Correction, Session } from "./types";
-import { AUDIO_BUCKET } from "./env";
+import { after } from "next/server";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type {
+  AdminAccessLog,
+  AppEvent,
+  BankQuestion,
+  Chapter,
+  Clip,
+  Correction,
+  CorrectionStatus,
+  DeletionLog,
+  EventType,
+  Feedback,
+  ParagraphEdit,
+  Region,
+  Session,
+  Topic,
+} from "./types";
+import { AUDIO_BUCKET, SUPABASE_ANON_KEY, SUPABASE_URL, hasSupabase } from "./env";
 import { currentUser, supabaseServer } from "./supabase/server";
+import { supabaseAdmin } from "./supabase/admin";
+import type { Admin } from "./admin";
+import questionsJson from "@/data/questions.json";
 
 /**
  * client ที่ผูกกับ cookie ของผู้ใช้ที่กำลังเรียกเข้ามา
@@ -25,18 +45,31 @@ export async function currentUserId(): Promise<string | null> {
 
 /* ── in-memory fallback (ใช้ globalThis เพื่อให้รอด hot reload ของ dev server) ── */
 type Mem = {
-  sessions: Session[];
+  sessions: (Session & { userId?: string | null })[];
   clips: Clip[];
   chapters: Chapter[];
   corrections: Correction[];
+  events: AppEvent[];
+  paragraphEdits: ParagraphEdit[];
+  deletionLog: DeletionLog[];
+  feedback: Feedback[];
+  accessLog: AdminAccessLog[];
+  /** null = ยังไม่เคยแก้ → อ่านจาก data/questions.json */
+  bank: BankQuestion[] | null;
 };
 const g = globalThis as unknown as { __laowai?: Mem };
-const mem: Mem = (g.__laowai ??= {
-  sessions: [],
-  clips: [],
-  chapters: [],
-  corrections: [],
-});
+const mem: Mem = (g.__laowai ??= {} as Mem);
+// เติมทีละช่องแทนการสร้างใหม่ เพราะ dev server ที่รันอยู่อาจมี object รุ่นเก่าที่ยังไม่มีช่องใหม่
+mem.sessions ??= [];
+mem.clips ??= [];
+mem.chapters ??= [];
+mem.corrections ??= [];
+mem.events ??= [];
+mem.paragraphEdits ??= [];
+mem.deletionLog ??= [];
+mem.feedback ??= [];
+mem.accessLog ??= [];
+mem.bank ??= null;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
 export const newToken = () =>
@@ -69,6 +102,9 @@ export async function createSession(
     consentAudioUrl?: string | null;
     region?: Session["region"];
     visitFrequency?: Session["visitFrequency"];
+    researchConsent?: boolean;
+    audioTrainingConsent?: boolean;
+    consentVersion?: string;
   }
 ): Promise<Session> {
   const row: Session = {
@@ -80,10 +116,13 @@ export async function createSession(
     createdAt: new Date().toISOString(),
     region: input.region,
     visitFrequency: input.visitFrequency,
+    researchConsent: input.researchConsent === true,
+    audioTrainingConsent: input.audioTrainingConsent === true,
+    consentVersion: input.consentVersion,
   };
   const client = await sb();
   if (!client) {
-    mem.sessions.push(row);
+    mem.sessions.push({ ...row, userId: await currentUserId() });
     return row;
   }
   const { data, error } = await client
@@ -95,6 +134,9 @@ export async function createSession(
       consent_audio_url: row.consentAudioUrl,
       region: row.region ?? null,
       visit_frequency: row.visitFrequency ?? null,
+      research_consent: row.researchConsent,
+      audio_training_consent: row.audioTrainingConsent,
+      consent_version: row.consentVersion ?? null,
       // ผูกกับบัญชีที่ล็อกอินอยู่ ถ้าไม่ล็อกอินจะเป็น null (โหมดลองใช้)
       user_id: await currentUserId(),
     })
@@ -113,17 +155,22 @@ export async function listSessionsOfUser(userId: string): Promise<Session[]> {
     .select()
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
-  return (data ?? []).map((d) => ({
-    id: d.id,
-    elderName: d.elder_name,
-    relation: d.relation,
-    topic: d.topic,
-    consentAudioUrl: d.consent_audio_url,
-    createdAt: d.created_at,
-    region: d.region ?? undefined,
-    visitFrequency: d.visit_frequency ?? undefined,
-  }));
+  return (data ?? []).map(toSession);
 }
+
+const toSession = (d: Record<string, unknown>): Session => ({
+  id: d.id as string,
+  elderName: d.elder_name as string,
+  relation: d.relation as string,
+  topic: d.topic as string,
+  consentAudioUrl: (d.consent_audio_url as string | null) ?? null,
+  createdAt: d.created_at as string,
+  region: (d.region as Region | null) ?? undefined,
+  visitFrequency: (d.visit_frequency as Session["visitFrequency"] | null) ?? undefined,
+  researchConsent: d.research_consent === true,
+  audioTrainingConsent: d.audio_training_consent === true,
+  consentVersion: (d.consent_version as string | null) ?? undefined,
+});
 
 /** บททั้งหมดของผู้ใช้ พร้อม token สำหรับเปิดหนังสือ */
 export async function listChaptersOfUser(userId: string): Promise<Chapter[]> {
@@ -141,17 +188,7 @@ export async function getSession(id: string): Promise<Session | null> {
   const client = await sb();
   if (!client) return mem.sessions.find((s) => s.id === id) ?? null;
   const { data } = await client.from("sessions").select().eq("id", id).maybeSingle();
-  if (!data) return null;
-  return {
-    id: data.id,
-    elderName: data.elder_name,
-    relation: data.relation,
-    topic: data.topic,
-    consentAudioUrl: data.consent_audio_url,
-    createdAt: data.created_at,
-    region: data.region ?? undefined,
-    visitFrequency: data.visit_frequency ?? undefined,
-  };
+  return data ? toSession(data) : null;
 }
 
 /* ── corrections (Dialect Correction Flywheel) ──
@@ -175,6 +212,7 @@ export async function saveCorrection(input: {
     clipId: input.clipId ?? null,
     spanStartMs: input.spanStartMs ?? null,
     createdAt: new Date().toISOString(),
+    status: "pending",
   };
   const client = await sb();
   if (!client) {
@@ -369,4 +407,774 @@ export async function updateChapter(
     .select()
     .maybeSingle();
   return data ? toChapter(data) : null;
+}
+
+/* ═════════════════════ v3: บันทึกการใช้งาน (analytics) ═════════════════════
+ *
+ * client แบบไม่ผูก cookie ใช้กับงานที่ทำ "หลังตอบผู้ใช้ไปแล้ว" (after())
+ * เพราะตอนนั้น request จบแล้ว อ่าน cookie ไม่ได้ และงานพวกนี้ไม่ต้องรู้ว่าใครเป็นคนทำ
+ * ตารางใหม่เปิดให้ anon "เพิ่มแถว" ได้อย่างเดียว (ดู schema v3) จึงไม่ต้องใช้ service role
+ */
+let plainClient: SupabaseClient | null = null;
+function plain(): SupabaseClient | null {
+  if (!hasSupabase()) return null;
+  plainClient ??= createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return plainClient;
+}
+
+/**
+ * รันงานหลังส่งคำตอบให้ผู้ใช้แล้ว และไม่ยอมให้ error ใด ๆ ย้อนกลับมาพัง flow ของครอบครัว
+ * ใช้ after() เพราะบน Vercel promise ที่ไม่ได้ await อาจถูกตัดทิ้งทันทีที่ตอบเสร็จ
+ */
+function background(label: string, work: () => Promise<unknown>) {
+  const safe = async () => {
+    try {
+      await work();
+    } catch (e) {
+      console.warn(`[${label}]`, e instanceof Error ? e.message : e);
+    }
+  };
+  try {
+    after(safe);
+  } catch {
+    // เรียกนอก request (เช่นสคริปต์) — ทำทันทีแทน
+    void safe();
+  }
+}
+
+type Meta = AppEvent["meta"];
+
+/**
+ * บันทึกเหตุการณ์ 1 ครั้ง — fire-and-forget
+ * ⚠️ meta ห้ามใส่ข้อความที่ผู้ใช้พิมพ์หรือพูด เก็บได้แค่ตัวเลขและรหัส
+ */
+export function track(
+  type: EventType,
+  opts: { sessionId?: string | null; region?: Region | null; meta?: Meta } = {}
+): void {
+  background("track", async () => {
+    const sessionId = opts.sessionId ?? null;
+    let region = opts.region ?? null;
+    const client = plain();
+    if (!client) {
+      region ??= mem.sessions.find((s) => s.id === sessionId)?.region ?? null;
+      mem.events.push({
+        id: rid(),
+        type,
+        sessionId,
+        region,
+        meta: opts.meta ?? {},
+        createdAt: new Date().toISOString(),
+      });
+      return;
+    }
+    if (!region && sessionId) {
+      const { data } = await client.from("sessions").select("region").eq("id", sessionId).maybeSingle();
+      region = (data?.region as Region | null) ?? null;
+    }
+    const { error } = await client
+      .from("events")
+      .insert({ type, session_id: sessionId, region, meta: opts.meta ?? {} });
+    if (error) throw new Error(error.message);
+  });
+}
+
+/** การแก้ย่อหน้าของครอบครัว 1 ครั้ง — ข้อความเก็บเฉพาะเมื่อยอมให้วิจัย (ผู้เรียกตัดสิน) */
+export function saveParagraphEdit(e: Omit<ParagraphEdit, "id" | "createdAt">): void {
+  background("paragraph_edit", async () => {
+    const client = plain();
+    if (!client) {
+      mem.paragraphEdits.push({ ...e, id: rid(), createdAt: new Date().toISOString() });
+      return;
+    }
+    const { error } = await client.from("paragraph_edits").insert({
+      chapter_id: e.chapterId,
+      paragraph_id: e.paragraphId,
+      ai_text: e.aiText,
+      final_text: e.finalText,
+      edit_distance: e.editDistance,
+      len_delta: e.lenDelta,
+    });
+    if (error) throw new Error(error.message);
+  });
+}
+
+/** หลักฐานการลบ (PDPA) — มีแค่จำนวน ห้ามส่งเนื้อหาที่ถูกลบเข้ามา */
+export function saveDeletionLog(e: Omit<DeletionLog, "id" | "createdAt">): void {
+  background("deletion_log", async () => {
+    const client = plain();
+    if (!client) {
+      mem.deletionLog.push({ ...e, id: rid(), createdAt: new Date().toISOString() });
+      return;
+    }
+    const { error } = await client.from("deletion_log").insert({
+      session_id: e.sessionId,
+      user_id: e.userId,
+      clips_removed: e.clipsRemoved,
+      claims_removed: e.claimsRemoved,
+      paragraphs_removed: e.paragraphsRemoved,
+      corrections_removed: e.correctionsRemoved,
+    });
+    if (error) throw new Error(error.message);
+  });
+}
+
+/** กล่อง "อยากให้ปรับปรุงอะไร" — รอผลจริง เพราะผู้ใช้ต้องรู้ว่าส่งถึงแล้ว */
+export async function saveFeedback(
+  f: Pick<Feedback, "sessionId" | "rating" | "text" | "page">
+): Promise<void> {
+  const client = plain();
+  if (!client) {
+    mem.feedback.push({ ...f, id: rid(), read: false, createdAt: new Date().toISOString() });
+    return;
+  }
+  const { error } = await client.from("feedback").insert({
+    session_id: f.sessionId,
+    rating: f.rating,
+    text: f.text,
+    page: f.page,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/* ═════════════════════ v3: ชุดคำถาม (question_bank) ═════════════════════
+ *
+ * แอปอ่านจากฐานข้อมูล ถ้าไม่มี Supabase หรืออ่านไม่ได้ ถอยไปใช้ data/questions.json
+ * id ของข้อเดิมเป็น "<หัวข้อ>-<ลำดับ>" ตรงกับที่ seed ไว้ใน schema
+ * สถิติของคำถามจึงต่อกันได้ไม่ว่าจะรันโหมดไหน
+ */
+const jsonTopics = questionsJson as Topic[];
+
+function seedBank(): BankQuestion[] {
+  return jsonTopics.flatMap((t) =>
+    t.questions.map((q, i) => ({
+      id: `${t.id}-${i + 1}`,
+      topic: t.id,
+      text: q.text,
+      order: i + 1,
+      hidden: false,
+      sensitive: q.sensitive === true,
+    }))
+  );
+}
+
+const toBank = (d: Record<string, unknown>): BankQuestion => ({
+  id: d.id as string,
+  topic: d.topic as string,
+  text: d.text as string,
+  order: (d.sort_order as number) ?? 0,
+  hidden: d.hidden === true,
+  sensitive: d.sensitive === true,
+});
+
+function topicsFromBank(rows: BankQuestion[]): Topic[] {
+  return jsonTopics.map((t) => ({
+    ...t,
+    questions: rows
+      .filter((q) => q.topic === t.id && !q.hidden)
+      .sort((a, b) => a.order - b.order)
+      .map((q) => ({ id: q.id, text: q.text, ...(q.sensitive ? { sensitive: true } : {}) })),
+  }));
+}
+
+/** หัวข้อทั้งหมดพร้อมคำถามที่ไม่ได้ซ่อน — ใช้แทน `topics` จาก lib/demo ในหน้าจริง */
+export async function listTopics(): Promise<Topic[]> {
+  const client = plain();
+  if (!client) return topicsFromBank(mem.bank ?? seedBank());
+  const { data, error } = await client.from("question_bank").select().eq("hidden", false);
+  // ตารางยังไม่ได้สร้าง หรือว่าง = ยังไม่ได้รัน schema v3 → ใช้ไฟล์เดิมไปก่อน แอปต้องไม่พัง
+  if (error || !data?.length) return topicsFromBank(seedBank());
+  return topicsFromBank(data.map(toBank));
+}
+
+/* ═════════════════════ v3: ฟังก์ชันของหน้าแอดมิน ═════════════════════
+ *
+ * ทุกฟังก์ชันรับ Admin เป็นอาร์กิวเมนต์แรก ซึ่งสร้างได้จาก requireAdmin() เท่านั้น
+ * โหมด Supabase อ่านด้วย service role (ตารางใหม่ปิดการอ่านจาก anon ไว้)
+ * ถ้ายังไม่ได้ตั้ง key ให้บอกตรง ๆ แทนที่จะแอบใช้สิทธิ์ของผู้ใช้แล้วได้ตัวเลขไม่ครบ
+ */
+export class AdminConfigError extends Error {}
+
+// รับ Admin ไว้เพื่อบังคับที่ระดับ type ว่าต้องผ่าน requireAdmin() มาก่อน ไม่ได้ใช้ค่าข้างใน
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function adminDb(_admin: Admin): SupabaseClient | null {
+  if (!hasSupabase()) return null;
+  const c = supabaseAdmin();
+  if (!c) {
+    throw new AdminConfigError(
+      "ยังไม่ได้ตั้งค่า SUPABASE_SERVICE_ROLE_KEY บนเซิร์ฟเวอร์ หน้าดูแลระบบจึงอ่านข้อมูลไม่ได้"
+    );
+  }
+  return c;
+}
+
+/**
+ * Supabase คืนครั้งละไม่เกิน 1,000 แถว ถ้าไม่วนอ่านจนหมด ตัวเลขบนหน้าแอดมินจะค้างที่ 1,000 เงียบ ๆ
+ * ponytail: ดึงทั้งตารางมานับในโค้ด ใช้ได้สบายถึงหลักหมื่นแถว เกินนั้นย้ายไปเป็น SQL view
+ */
+async function readAll(
+  c: SupabaseClient,
+  table: string,
+  cols: string,
+  since?: string | null
+): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = c.from(table).select(cols).order("created_at").range(from, from + 999);
+    if (since) q = q.gte("created_at", since);
+    const { data, error } = await q;
+    if (error) throw new Error(`${table}: ${error.message}`);
+    const rows = (data ?? []) as unknown as Record<string, unknown>[];
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
+
+/** หมวดความสัมพันธ์ — เก็บแทนข้อความเต็ม เพราะ "ยายของนิค" มีชื่อหลานอยู่ในนั้น */
+export type RelationCategory = "grandmother" | "grandfather" | "parent" | "relative" | "other";
+export function relationCategory(relation: string): RelationCategory {
+  const r = relation.trim();
+  if (/^(คุณ)?(ยาย|ย่า)/.test(r)) return "grandmother";
+  if (/^(คุณ)?(ตา|ปู่)/.test(r)) return "grandfather";
+  if (/^(คุณ)?(พ่อ|แม่)/.test(r)) return "parent";
+  if (/^(คุณ)?(ลุง|ป้า|น้า|อา|ทวด)/.test(r)) return "relative";
+  return "other";
+}
+
+/** session ในสายตาแอดมิน — ไม่มีชื่อ ไม่มีความสัมพันธ์เต็ม ไม่มีเสียง */
+export type AdminSession = {
+  id: string;
+  userId: string | null;
+  region: Region | null;
+  visitFrequency: Session["visitFrequency"] | null;
+  relationCategory: RelationCategory;
+  topic: string;
+  hasVoiceConsent: boolean;
+  researchConsent: boolean;
+  audioTrainingConsent: boolean;
+  createdAt: string;
+};
+export type AdminClip = {
+  id: string;
+  sessionId: string;
+  durationMs: number;
+  claims: number;
+  createdAt: string;
+};
+export type AdminChapter = {
+  id: string;
+  sessionId: string;
+  approved: boolean;
+  paragraphs: number;
+  flags: number;
+  createdAt: string;
+};
+
+/** ชุดข้อมูลรวมสำหรับหน้าสรุป — ตัดเนื้อหาออกตั้งแต่ชั้นนี้ หน้าเว็บจึงไม่มีทางเผลอแสดง */
+export type AdminSnapshot = {
+  accounts: number | null;
+  /** ทุก session ไม่กรองตามวัน — ใช้หาภาคของคลิป/บท หน้าเว็บกรองตามวันเอง */
+  sessions: AdminSession[];
+  clips: AdminClip[];
+  chapters: AdminChapter[];
+  corrections: Correction[];
+  events: AppEvent[];
+  paragraphEdits: ParagraphEdit[];
+  feedback: Feedback[];
+};
+
+const toAdminSession = (s: {
+  id: string;
+  userId?: string | null;
+  region?: Region | null;
+  visitFrequency?: Session["visitFrequency"] | null;
+  relation: string;
+  topic: string;
+  consentAudioUrl: string | null;
+  researchConsent?: boolean;
+  audioTrainingConsent?: boolean;
+  createdAt: string;
+}): AdminSession => ({
+  id: s.id,
+  userId: s.userId ?? null,
+  region: s.region ?? null,
+  visitFrequency: s.visitFrequency ?? null,
+  relationCategory: relationCategory(s.relation),
+  topic: s.topic,
+  hasVoiceConsent: Boolean(s.consentAudioUrl),
+  researchConsent: s.researchConsent === true,
+  audioTrainingConsent: s.audioTrainingConsent === true,
+  createdAt: s.createdAt,
+});
+
+const toCorrection = (d: Record<string, unknown>): Correction => ({
+  id: d.id as string,
+  asrText: d.asr_text as string,
+  humanText: d.human_text as string,
+  region: (d.region as Region | null) ?? undefined,
+  clipId: (d.clip_id as string | null) ?? null,
+  spanStartMs: (d.span_start_ms as number | null) ?? null,
+  createdAt: d.created_at as string,
+  status: ((d.status as CorrectionStatus | null) ?? "pending") as CorrectionStatus,
+  reviewedBy: (d.reviewed_by as string | null) ?? null,
+  reviewedAt: (d.reviewed_at as string | null) ?? null,
+});
+
+const toEvent = (d: Record<string, unknown>): AppEvent => ({
+  id: d.id as string,
+  type: d.type as EventType,
+  sessionId: (d.session_id as string | null) ?? null,
+  region: (d.region as Region | null) ?? null,
+  meta: (d.meta as Meta) ?? {},
+  createdAt: d.created_at as string,
+});
+
+const toFeedback = (d: Record<string, unknown>): Feedback => ({
+  id: d.id as string,
+  sessionId: (d.session_id as string | null) ?? null,
+  rating: (d.rating as number | null) ?? null,
+  text: (d.text as string) ?? "",
+  page: (d.page as string) ?? "",
+  read: d.read === true,
+  createdAt: d.created_at as string,
+});
+
+const toEdit = (d: Record<string, unknown>): ParagraphEdit => ({
+  id: d.id as string,
+  chapterId: d.chapter_id as string,
+  paragraphId: d.paragraph_id as string,
+  aiText: (d.ai_text as string | null) ?? null,
+  finalText: (d.final_text as string | null) ?? null,
+  editDistance: (d.edit_distance as number) ?? 0,
+  lenDelta: (d.len_delta as number) ?? 0,
+  createdAt: d.created_at as string,
+});
+
+/** ทุกอย่างที่หน้าสรุปต้องใช้ ในช่วงเวลาที่เลือก (since = null คือทั้งหมด) */
+export async function adminSnapshot(admin: Admin, since: string | null): Promise<AdminSnapshot> {
+  const c = adminDb(admin);
+  const inRange = (t: string) => !since || t >= since;
+  if (!c) {
+    return {
+      accounts: new Set(mem.sessions.map((s) => s.userId).filter(Boolean)).size,
+      sessions: mem.sessions.map(toAdminSession),
+      clips: mem.clips
+        .filter((x) => inRange(x.createdAt))
+        .map((x) => ({
+          id: x.id,
+          sessionId: x.sessionId,
+          durationMs: x.durationMs,
+          claims: x.claims.length,
+          createdAt: x.createdAt,
+        })),
+      chapters: mem.chapters.map((x) => ({
+        id: x.id,
+        sessionId: x.sessionId,
+        approved: x.approved,
+        paragraphs: x.paragraphs.length,
+        flags: x.paragraphs.reduce((n, p) => n + p.flags.length, 0),
+        // โหมด memory ไม่ได้เก็บเวลาสร้างบท ใช้เวลาของ session แทน
+        createdAt: mem.sessions.find((s) => s.id === x.sessionId)?.createdAt ?? "",
+      })).filter((x) => inRange(x.createdAt)),
+      corrections: mem.corrections.filter((x) => inRange(x.createdAt)),
+      events: mem.events.filter((x) => inRange(x.createdAt)),
+      paragraphEdits: mem.paragraphEdits.filter((x) => inRange(x.createdAt)),
+      feedback: mem.feedback.filter((x) => inRange(x.createdAt)),
+    };
+  }
+
+  const [sessions, clips, chapters, corrections, events, edits, feedback, accounts] =
+    await Promise.all([
+      // sessions อ่านทั้งหมดเสมอ เพราะต้องใช้หาภาคของคลิป/บทในช่วงที่เลือก (หน้าเว็บกรองตามวันเอง)
+      readAll(c, "sessions", "id,user_id,region,visit_frequency,relation,topic,consent_audio_url,research_consent,audio_training_consent,created_at"),
+      readAll(c, "clips", "id,session_id,duration_ms,claims,created_at", since),
+      readAll(c, "chapters", "id,session_id,approved,paragraphs,created_at", since),
+      readAll(c, "corrections", "*", since),
+      readAll(c, "events", "*", since),
+      readAll(c, "paragraph_edits", "*", since),
+      readAll(c, "feedback", "*", since),
+      countAccounts(c),
+    ]);
+
+  return {
+    accounts,
+    sessions: sessions.map((d) =>
+      toAdminSession({
+        id: d.id as string,
+        userId: (d.user_id as string | null) ?? null,
+        region: (d.region as Region | null) ?? null,
+        visitFrequency: (d.visit_frequency as Session["visitFrequency"] | null) ?? null,
+        relation: (d.relation as string) ?? "",
+        topic: (d.topic as string) ?? "",
+        consentAudioUrl: (d.consent_audio_url as string | null) ?? null,
+        researchConsent: d.research_consent === true,
+        audioTrainingConsent: d.audio_training_consent === true,
+        createdAt: d.created_at as string,
+      })
+    ),
+    clips: clips.map((d) => ({
+      id: d.id as string,
+      sessionId: d.session_id as string,
+      durationMs: (d.duration_ms as number) ?? 0,
+      claims: ((d.claims as unknown[]) ?? []).length,
+      createdAt: d.created_at as string,
+    })),
+    chapters: chapters.map((d) => {
+      const ps = (d.paragraphs as Chapter["paragraphs"]) ?? [];
+      return {
+        id: d.id as string,
+        sessionId: d.session_id as string,
+        approved: d.approved === true,
+        paragraphs: ps.length,
+        flags: ps.reduce((n, p) => n + (p.flags?.length ?? 0), 0),
+        createdAt: d.created_at as string,
+      };
+    }),
+    corrections: corrections.map(toCorrection),
+    events: events.map(toEvent),
+    paragraphEdits: edits.map(toEdit),
+    feedback: feedback.map(toFeedback),
+  };
+}
+
+/** จำนวนบัญชีทั้งหมด — อ่านจาก Auth ได้เฉพาะด้วย service role */
+async function countAccounts(c: SupabaseClient): Promise<number | null> {
+  try {
+    let total = 0;
+    for (let page = 1; ; page++) {
+      const { data, error } = await c.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) return null;
+      total += data.users.length;
+      if (data.users.length < 1000) return total;
+    }
+  } catch {
+    return null;
+  }
+}
+
+/** งานที่รอทีมงานอยู่ (ไม่ขึ้นกับช่วงเวลาที่เลือก) — ใช้บนหน้าภาพรวม */
+export async function adminInbox(
+  admin: Admin
+): Promise<{ pendingCorrections: number; unreadFeedback: number }> {
+  const c = adminDb(admin);
+  if (!c) {
+    return {
+      pendingCorrections: mem.corrections.filter((x) => (x.status ?? "pending") === "pending").length,
+      unreadFeedback: mem.feedback.filter((x) => !x.read).length,
+    };
+  }
+  const [a, b] = await Promise.all([
+    c.from("corrections").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    c.from("feedback").select("id", { count: "exact", head: true }).eq("read", false),
+  ]);
+  return { pendingCorrections: a.count ?? 0, unreadFeedback: b.count ?? 0 };
+}
+
+/* ── ชุดคำถาม: ฝั่งแอดมิน (เห็นข้อที่ซ่อนด้วย) ── */
+
+export async function adminListBank(admin: Admin): Promise<BankQuestion[]> {
+  const c = adminDb(admin);
+  if (!c) return [...(mem.bank ?? seedBank())].sort((a, b) => a.order - b.order);
+  const { data, error } = await c.from("question_bank").select().order("sort_order");
+  if (error) throw new Error(`question_bank: ${error.message}`);
+  return (data ?? []).map(toBank);
+}
+
+/** เพิ่ม (ไม่มี id) หรือแก้ (มี id) คำถาม 1 ข้อ */
+export async function adminSaveQuestion(
+  admin: Admin,
+  q: { id?: string; topic: string; text: string; hidden: boolean; sensitive: boolean }
+): Promise<void> {
+  const c = adminDb(admin);
+  const all = await adminListBank(admin);
+  const nextOrder = Math.max(0, ...all.filter((x) => x.topic === q.topic).map((x) => x.order)) + 1;
+  if (!c) {
+    mem.bank ??= seedBank();
+    const cur = q.id ? mem.bank.find((x) => x.id === q.id) : undefined;
+    if (cur) Object.assign(cur, { text: q.text, hidden: q.hidden, sensitive: q.sensitive });
+    else mem.bank.push({ id: rid(), topic: q.topic, text: q.text, order: nextOrder, hidden: q.hidden, sensitive: q.sensitive });
+    return;
+  }
+  const { error } = q.id
+    ? await c.from("question_bank").update({ text: q.text, hidden: q.hidden, sensitive: q.sensitive }).eq("id", q.id)
+    : await c.from("question_bank").insert({
+        topic: q.topic,
+        text: q.text,
+        sort_order: nextOrder,
+        hidden: q.hidden,
+        sensitive: q.sensitive,
+      });
+  if (error) throw new Error(error.message);
+}
+
+/** เลื่อนคำถามขึ้น/ลง 1 ตำแหน่งภายในหัวข้อเดียวกัน (สลับลำดับกับข้อข้างเคียง) */
+export async function adminMoveQuestion(admin: Admin, id: string, dir: -1 | 1): Promise<void> {
+  const all = await adminListBank(admin);
+  const me = all.find((x) => x.id === id);
+  if (!me) return;
+  const siblings = all.filter((x) => x.topic === me.topic).sort((a, b) => a.order - b.order);
+  const i = siblings.findIndex((x) => x.id === id);
+  const other = siblings[i + dir];
+  if (!other) return;
+  // ลำดับเดิมอาจซ้ำกันได้ (seed กับข้อใหม่) จึงเขียนลำดับใหม่ทั้งหัวข้อแทนการสลับเลขสองตัว
+  [siblings[i], siblings[i + dir]] = [other, me];
+  const c = adminDb(admin);
+  if (!c) {
+    mem.bank ??= seedBank();
+    siblings.forEach((s, n) => {
+      const row = mem.bank!.find((x) => x.id === s.id);
+      if (row) row.order = n + 1;
+    });
+    return;
+  }
+  for (const [n, s] of siblings.entries()) {
+    if (s.order === n + 1) continue;
+    const { error } = await c.from("question_bank").update({ sort_order: n + 1 }).eq("id", s.id);
+    if (error) throw new Error(error.message);
+  }
+}
+
+/* ── คลังคำถิ่น ── */
+
+/** คู่คำถิ่น + ธงว่าผูกกับเสียงได้ไหม (session ยอมให้ใช้เสียงฝึก AI) */
+export type AdminCorrection = Correction & { audioConsent: boolean };
+
+export async function adminCorrections(admin: Admin): Promise<AdminCorrection[]> {
+  const c = adminDb(admin);
+  if (!c) {
+    return mem.corrections.map((x) => {
+      const sid = mem.clips.find((cl) => cl.id === x.clipId)?.sessionId;
+      const s = mem.sessions.find((ss) => ss.id === sid);
+      return { ...x, status: x.status ?? "pending", audioConsent: s?.audioTrainingConsent === true };
+    });
+  }
+  const rows = (await readAll(c, "corrections", "*")).map(toCorrection);
+  const clipIds = [...new Set(rows.map((r) => r.clipId).filter((x): x is string => Boolean(x)))];
+  const consentOfClip = new Map<string, boolean>();
+  // ponytail: in() ทีละ 200 id ถ้าคู่ที่ผูกเสียงมีเป็นหมื่น ค่อยย้ายไปทำเป็น SQL view
+  for (let i = 0; i < clipIds.length; i += 200) {
+    const { data, error } = await c
+      .from("clips")
+      .select("id, sessions(audio_training_consent)")
+      .in("id", clipIds.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    for (const d of (data ?? []) as unknown as { id: string; sessions: { audio_training_consent: boolean } | null }[]) {
+      consentOfClip.set(d.id, d.sessions?.audio_training_consent === true);
+    }
+  }
+  return rows.map((r) => ({ ...r, audioConsent: r.clipId ? consentOfClip.get(r.clipId) === true : false }));
+}
+
+export async function adminReviewCorrection(
+  admin: Admin,
+  id: string,
+  status: CorrectionStatus
+): Promise<void> {
+  const reviewedBy = status === "pending" ? null : admin.email;
+  const reviewedAt = status === "pending" ? null : new Date().toISOString();
+  const c = adminDb(admin);
+  if (!c) {
+    const x = mem.corrections.find((r) => r.id === id);
+    if (x) Object.assign(x, { status, reviewedBy, reviewedAt });
+    return;
+  }
+  const { error } = await c
+    .from("corrections")
+    .update({ status, reviewed_by: reviewedBy, reviewed_at: reviewedAt })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/* ── ข้อมูลวิจัย ── */
+
+/** บันทึกว่าทีมงานคนไหนเปิดดูเนื้อหาจริงอะไร — ต้องรอให้บันทึกสำเร็จก่อนแสดงเนื้อหา */
+async function logAccess(admin: Admin, sessionId: string | null, viewed: string): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) {
+    mem.accessLog.push({ id: rid(), adminEmail: admin.email, sessionId, viewed, createdAt: new Date().toISOString() });
+    return;
+  }
+  const { error } = await c.from("admin_access_log").insert({ admin_email: admin.email, session_id: sessionId, viewed });
+  // บันทึกไม่ได้ = ห้ามเปิดเนื้อหา ไม่งั้นการเปิดครั้งนี้จะไม่มีร่องรอย
+  if (error) throw new Error(`บันทึกการเข้าถึงไม่สำเร็จ จึงยังเปิดเนื้อหาไม่ได้: ${error.message}`);
+}
+
+export type SessionDetail = {
+  session: AdminSession;
+  clips: Pick<Clip, "id" | "question" | "audioUrl" | "durationMs" | "transcript" | "claims">[];
+  chapters: Pick<Chapter, "id" | "title" | "approved" | "paragraphs">[];
+};
+
+/**
+ * เนื้อหาจริงของ 1 ครอบครัว — เปิดได้เฉพาะ session ที่ยอมให้วิจัย และทุกครั้งถูกบันทึก
+ * คืน "forbidden" ถ้าไม่ได้ยินยอม (แม้คนเปิดจะเป็นแอดมินก็ตาม)
+ * ไม่ส่งชื่อผู้สูงอายุและความสัมพันธ์ออกไป เพราะงานวิจัยไม่จำเป็นต้องรู้
+ */
+export async function adminSessionDetail(
+  admin: Admin,
+  id: string
+): Promise<SessionDetail | "forbidden" | null> {
+  const c = adminDb(admin);
+  let raw: (Session & { userId?: string | null }) | null;
+  if (!c) raw = mem.sessions.find((s) => s.id === id) ?? null;
+  else {
+    const { data } = await c.from("sessions").select().eq("id", id).maybeSingle();
+    raw = data ? { ...toSession(data), userId: (data.user_id as string | null) ?? null } : null;
+  }
+  if (!raw) return null;
+  if (raw.researchConsent !== true) return "forbidden";
+
+  await logAccess(admin, id, "บทถอดเสียง เสียง และย่อหน้า");
+
+  let clips: Clip[];
+  let chapters: Chapter[];
+  if (!c) {
+    clips = mem.clips.filter((x) => x.sessionId === id);
+    chapters = mem.chapters.filter((x) => x.sessionId === id);
+  } else {
+    const [a, b] = await Promise.all([
+      c.from("clips").select().eq("session_id", id).order("created_at"),
+      c.from("chapters").select().eq("session_id", id).order("created_at"),
+    ]);
+    clips = (a.data ?? []).map(toClip);
+    chapters = (b.data ?? []).map(toChapter);
+  }
+  return {
+    session: toAdminSession(raw),
+    clips: clips.map(({ id, question, audioUrl, durationMs, transcript, claims }) => ({
+      id,
+      question,
+      audioUrl,
+      durationMs,
+      transcript,
+      claims,
+    })),
+    chapters: chapters.map(({ id, title, approved, paragraphs }) => ({ id, title, approved, paragraphs })),
+  };
+}
+
+/** บทถอดเสียงของ session ที่ยอมให้วิจัยเท่านั้น สำหรับไฟล์ส่งออก — บันทึกการเข้าถึงทุกครั้ง */
+export async function adminConsentedTranscripts(
+  admin: Admin
+): Promise<{ sessionId: string; topic: string; region: Region | null; question: string; transcript: string; durationMs: number }[]> {
+  const snap = await adminSnapshot(admin, null);
+  const ok = new Map(snap.sessions.filter((s) => s.researchConsent).map((s) => [s.id, s]));
+  await logAccess(admin, null, `ส่งออกบทถอดเสียง ${ok.size} ครอบครัว`);
+  const c = adminDb(admin);
+  let clips: Clip[] = [];
+  if (!c) clips = mem.clips.filter((x) => ok.has(x.sessionId));
+  else {
+    const ids = [...ok.keys()];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await c.from("clips").select().in("session_id", ids.slice(i, i + 200));
+      if (error) throw new Error(error.message);
+      clips.push(...(data ?? []).map(toClip));
+    }
+  }
+  return clips.map((x) => ({
+    sessionId: x.sessionId,
+    topic: ok.get(x.sessionId)?.topic ?? "",
+    region: ok.get(x.sessionId)?.region ?? null,
+    question: x.question,
+    transcript: x.transcript,
+    durationMs: x.durationMs,
+  }));
+}
+
+/* ── ความเป็นส่วนตัว ── */
+
+export async function adminDeletionLog(admin: Admin, limit = 100): Promise<DeletionLog[]> {
+  const c = adminDb(admin);
+  if (!c) return [...mem.deletionLog].reverse().slice(0, limit);
+  const { data, error } = await c.from("deletion_log").select().order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error(`deletion_log: ${error.message}`);
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    sessionId: d.session_id,
+    userId: d.user_id,
+    clipsRemoved: d.clips_removed,
+    claimsRemoved: d.claims_removed,
+    paragraphsRemoved: d.paragraphs_removed,
+    correctionsRemoved: d.corrections_removed,
+    createdAt: d.created_at,
+  }));
+}
+
+export async function adminAccessLog(admin: Admin, limit = 100): Promise<AdminAccessLog[]> {
+  const c = adminDb(admin);
+  if (!c) return [...mem.accessLog].reverse().slice(0, limit);
+  const { data, error } = await c.from("admin_access_log").select().order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error(`admin_access_log: ${error.message}`);
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    adminEmail: d.admin_email,
+    sessionId: d.session_id,
+    viewed: d.viewed,
+    createdAt: d.created_at,
+  }));
+}
+
+/**
+ * เพิกถอนลิงก์หนังสือ — ออก token ใหม่ ลิงก์และ QR เดิมใช้ไม่ได้ทันที
+ * ครอบครัวเห็นลิงก์ใหม่ในหน้าตรวจของตัวเอง ทีมงานจึงไม่ต้องรู้ลิงก์ใหม่
+ */
+export async function adminRevokeShareToken(admin: Admin, token: string): Promise<boolean> {
+  const c = adminDb(admin);
+  if (!c) {
+    const ch = mem.chapters.find((x) => x.shareToken === token);
+    if (!ch) return false;
+    ch.shareToken = newToken();
+    return true;
+  }
+  const { data, error } = await c
+    .from("chapters")
+    .update({ share_token: newToken() })
+    .eq("share_token", token)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data?.length ?? 0) > 0;
+}
+
+/* ── ความเห็นผู้ใช้ ── */
+
+export async function adminFeedbackList(admin: Admin, since: string | null): Promise<Feedback[]> {
+  const c = adminDb(admin);
+  if (!c) return mem.feedback.filter((f) => !since || f.createdAt >= since).reverse();
+  return (await readAll(c, "feedback", "*", since)).map(toFeedback).reverse();
+}
+
+export async function adminMarkFeedback(admin: Admin, id: string, read: boolean): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) {
+    const f = mem.feedback.find((x) => x.id === id);
+    if (f) f.read = read;
+    return;
+  }
+  const { error } = await c.from("feedback").update({ read }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/* ── สุขภาพระบบ ── */
+
+/** พื้นที่ที่ไฟล์เสียงใช้ (ไบต์) — null ถ้าอ่านไม่ได้ */
+export async function adminStorageBytes(admin: Admin): Promise<number | null> {
+  const c = adminDb(admin);
+  if (!c) {
+    // โหมด memory เก็บเสียงเป็น data URL ขนาดจริงประมาณ 3/4 ของความยาว base64
+    const urls = [...mem.clips.map((x) => x.audioUrl), ...mem.sessions.map((s) => s.consentAudioUrl ?? "")];
+    return Math.round(urls.reduce((n, u) => n + u.length * 0.75, 0));
+  }
+  try {
+    let total = 0;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await c.storage.from(AUDIO_BUCKET).list("", { limit: 1000, offset });
+      if (error) return null;
+      total += (data ?? []).reduce((n, f) => n + (Number(f.metadata?.size) || 0), 0);
+      if ((data?.length ?? 0) < 1000) return total;
+    }
+  } catch {
+    return null;
+  }
 }

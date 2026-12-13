@@ -29,10 +29,13 @@ export default function BottomTabs({
   signedIn,
   name,
   avatar,
+  admin = false,
 }: {
   signedIn: boolean;
   name: string;
   avatar?: string;
+  /** บัญชีนี้อยู่ใน ADMIN_EMAILS — โชว์ลิงก์ดูแลระบบในเมนูบัญชี */
+  admin?: boolean;
 }) {
   const pathname = usePathname();
   const [accountOpen, setAccountOpen] = useState(false);
@@ -112,6 +115,7 @@ export default function BottomTabs({
         onClose={() => setAccountOpen(false)}
         name={name}
         avatar={avatar}
+        admin={admin}
       />
     </>
   );

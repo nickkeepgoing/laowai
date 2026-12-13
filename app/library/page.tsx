@@ -16,6 +16,7 @@ import { Suspense } from "react";
 import clsx from "clsx";
 import { Progress } from "@/components/ui";
 import { Page } from "@/components/layout";
+import FeedbackBox from "@/components/FeedbackBox";
 import Logo from "@/components/Logo";
 import { HomeBodySkeleton } from "@/components/skeletons";
 import { currentUser } from "@/lib/supabase/server";
@@ -142,6 +143,11 @@ export default async function DashboardPage() {
       <Suspense fallback={<HomeBodySkeleton />}>
         <LibraryBody userId={user.id} sessions={sessions} />
       </Suspense>
+
+      {/* เฉพาะคนที่ใช้ไปแล้วอย่างน้อยหนึ่งเรื่อง คนที่ยังไม่เคยใช้ไม่มีอะไรให้ติ */}
+      <div className="mt-10">
+        <FeedbackBox page="library" />
+      </div>
     </Page>
   );
 }

@@ -41,7 +41,28 @@ export type AnalyzeResult = {
   transcript: string;
   claims: Claim[];
   nextQuestions: string[];
+  /** ข้อมูลการเรียกโมเดล ใช้ในหน้า /admin/ai (optional — ไม่มีก็ไม่พัง) */
+  meta?: AiMeta;
 };
+
+/**
+ * โมเดลไหนตอบจริง และใช้ token เท่าไร
+ *
+ * ต้องรู้เพราะ callModel สลับไปโมเดลสำรองเองเงียบ ๆ ตอน Google ไม่ว่าง
+ * ถ้าไม่บันทึก เราจะเทียบคุณภาพก่อน/หลังแก้ prompt ไม่ได้ เพราะไม่รู้ว่าวัดจากโมเดลตัวไหน
+ */
+export type AiMeta = {
+  model: string;
+  promptTokens: number | null;
+  outputTokens: number | null;
+};
+
+type Usage = { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+const usage = (res: Usage, model: string): AiMeta => ({
+  model,
+  promptTokens: res.usageMetadata?.promptTokenCount ?? null,
+  outputTokens: res.usageMetadata?.candidatesTokenCount ?? null,
+});
 
 /* ──────────────── ลองซ้ำเมื่อฝั่ง Google ไม่ว่าง ────────────────
  *
@@ -102,7 +123,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * เรียกโมเดลโดยลองซ้ำและสลับโมเดลให้อัตโนมัติ
  * คืน error ตัวสุดท้ายถ้าหมดทุกทางแล้วยังไม่ผ่าน
  */
-async function callModel<T>(run: (c: Candidate) => Promise<T>): Promise<T> {
+async function callModel<T>(
+  run: (c: Candidate) => Promise<T>
+): Promise<{ value: T; model: string }> {
   let last: unknown;
 
   for (const cand of MODEL_CHAIN) {
@@ -111,7 +134,7 @@ async function callModel<T>(run: (c: Candidate) => Promise<T>): Promise<T> {
 
     for (let i = 0; i < tries; i++) {
       try {
-        return await run(cand);
+        return { value: await run(cand), model: cand.model };
       } catch (e) {
         last = e;
 
@@ -144,7 +167,7 @@ export async function analyzeAudio(
   if (!hasGemini()) return mockAnalyze();
 
   const base64 = Buffer.from(await audio.arrayBuffer()).toString("base64");
-  const res = await callModel((c) =>
+  const { value: res, model } = await callModel((c) =>
     ai().models.generateContent({
     model: c.model,
     contents: [
@@ -187,6 +210,7 @@ export async function analyzeAudio(
     transcript,
     claims: verifyClaims(transcript, claims), // ← ตรวจด้วยโค้ด ไม่เชื่อ AI
     nextQuestions: (raw.nextQuestions ?? []).slice(0, 3).map(String),
+    meta: usage(res, model),
   };
 }
 
@@ -195,11 +219,16 @@ export async function analyzeAudio(
 export async function composeChapter(
   title: string,
   elderName: string,
-  claims: Claim[]
+  claims: Claim[],
+  /** รับข้อมูลการเรียกโมเดลไปบันทึก (optional) — ไม่เปลี่ยน return type เดิม */
+  onMeta?: (m: AiMeta) => void
 ): Promise<Paragraph[]> {
-  if (!hasGemini()) return mockCompose(claims);
+  if (!hasGemini()) {
+    onMeta?.({ model: "mock", promptTokens: null, outputTokens: null });
+    return mockCompose(claims);
+  }
 
-  const res = await callModel((c) =>
+  const { value: res, model } = await callModel((c) =>
     ai().models.generateContent({
     model: c.model,
     contents: COMPOSE_PROMPT(title, elderName, claims),
@@ -211,6 +240,7 @@ export async function composeChapter(
     })
   );
 
+  onMeta?.(usage(res, model));
   const raw = JSON.parse(res.text ?? "{}");
   const valid = new Set(claims.map((c) => c.id));
 
@@ -236,6 +266,7 @@ function mockAnalyze(): AnalyzeResult {
     transcript: src.transcript,
     claims: src.claims,
     nextQuestions: src.nextQuestions,
+    meta: { model: "mock", promptTokens: null, outputTokens: null },
   };
 }
 

@@ -1,4 +1,4 @@
-import { getChapterByToken, getSession, listClips } from "@/lib/store";
+import { getChapterByToken, getSession, listClips, track } from "@/lib/store";
 import { demoChapter, demoClips, demoSession } from "@/lib/demo";
 import ClipPlayer from "./ClipPlayer";
 
@@ -40,6 +40,8 @@ export default async function ClipPage({
   }
 
   const chapter = await getChapterByToken(token);
+  // คนที่มาถึงหน้านี้คือคนที่สแกน QR ในหนังสือ — บอกว่าหนังสือถูกส่งต่อจริงหรือไม่
+  if (chapter?.approved) track("qr_opened", { sessionId: chapter.sessionId });
   if (!chapter || !chapter.approved) {
     return (
       <main className="grid min-h-screen place-items-center px-6 text-center">

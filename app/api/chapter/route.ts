@@ -9,7 +9,9 @@
  */
 
 import { NextResponse } from "next/server";
-import { getChapter, updateChapter } from "@/lib/store";
+import { getChapter, getSession, saveParagraphEdit, track, updateChapter } from "@/lib/store";
+import { editDistance } from "@/lib/analytics";
+import type { Paragraph } from "@/lib/types";
 import { SITE_URL } from "@/lib/env";
 
 export async function PATCH(req: Request) {
@@ -37,11 +39,20 @@ export async function PATCH(req: Request) {
       }
     }
 
+    if (paragraphs) await recordEdits(current.id, current.sessionId, current.paragraphs, paragraphs);
+
     const chapter = await updateChapter(String(chapterId), {
       ...(paragraphs ? { paragraphs } : {}),
       ...(approved !== undefined ? { approved: Boolean(approved) } : {}),
       ...(title ? { title: String(title) } : {}),
     });
+
+    if (approved === true && !current.approved) {
+      track("chapter_approved", {
+        sessionId: current.sessionId,
+        meta: { paragraphs: (chapter ?? current).paragraphs.length },
+      });
+    }
 
     return NextResponse.json({
       chapter,
@@ -51,5 +62,51 @@ export async function PATCH(req: Request) {
     const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
     console.error("[/api/chapter]", msg);
     return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}
+
+/**
+ * เทียบย่อหน้าก่อน/หลัง แล้วบันทึกว่าครอบครัวแก้อะไร
+ *
+ * นี่คือสัญญาณที่ดีที่สุดว่า prompt เรียบเรียงพลาดตรงไหน
+ * แต่ข้อความเก็บเฉพาะ session ที่ยอมให้วิจัย ที่เหลือเก็บแค่ "แก้ไปกี่ตัวอักษร"
+ */
+async function recordEdits(
+  chapterId: string,
+  sessionId: string,
+  before: Paragraph[],
+  after: { id?: string; text?: string; flags?: string[] }[]
+) {
+  const changed = after
+    .map((p) => ({ next: p, prev: before.find((b) => b.id === p.id) }))
+    .filter(({ next, prev }) => prev && typeof next.text === "string" && next.text !== prev.text);
+  const resolved = after.filter((p) => {
+    const prev = before.find((b) => b.id === p.id);
+    return prev && prev.flags.length > 0 && (p.flags?.length ?? 0) === 0;
+  });
+  if (changed.length === 0 && resolved.length === 0) return;
+
+  const consent = (await getSession(sessionId))?.researchConsent === true;
+  for (const { next, prev } of changed) {
+    const a = prev!.text;
+    const b = String(next.text);
+    saveParagraphEdit({
+      chapterId,
+      paragraphId: prev!.id,
+      aiText: consent ? a : null,
+      finalText: consent ? b : null,
+      editDistance: editDistance(a, b),
+      lenDelta: b.length - a.length,
+    });
+    track("paragraph_edited", {
+      sessionId,
+      meta: { edit_distance: editDistance(a, b), len_before: a.length, len_after: b.length },
+    });
+  }
+  for (const p of resolved) {
+    track("flag_resolved", {
+      sessionId,
+      meta: { flags: before.find((b) => b.id === p.id)?.flags.length ?? 0 },
+    });
   }
 }

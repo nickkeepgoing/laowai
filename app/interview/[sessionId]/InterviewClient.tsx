@@ -62,6 +62,23 @@ export default function InterviewClient({
   const [clips, setClips] = useState<Clip[]>([]);
   const [dropped, setDropped] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
+  /** คำถามจากชุดที่ตอบไปแล้ว — ใช้แยก "ข้าม" ออกจาก "ตอบแล้วไปข้อต่อไป" */
+  const answered = useRef(new Set<string>());
+
+  /**
+   * หลานกดไปข้ออื่นทั้งที่ยังไม่ได้อัดข้อนี้ = ข้ามคำถาม
+   * ข้อที่ถูกข้ามบ่อยคือข้อที่ถามยากหรือไม่เข้ากับท่าน ทีมจะเห็นที่ /admin/questions
+   * ยิงแล้วลืม ถ้าส่งไม่ถึงก็ไม่กระทบการสัมภาษณ์
+   */
+  function noteSkip(fromIndex: number) {
+    const id = topic.questions[fromIndex]?.id;
+    if (!id || answered.current.has(id)) return;
+    void fetch("/api/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "question_skipped", sessionId: session.id, questionId: id }),
+    }).catch(() => {});
+  }
 
   /**
    * พาสายตาผู้ใช้ไปยังสิ่งที่เพิ่งเปลี่ยน
@@ -121,6 +138,13 @@ export default function InterviewClient({
         fd.set("question", q);
         fd.set("sessionId", session.id);
         fd.set("durationMs", String(durationMs));
+        // ใช้ทำสถิติคำถามที่ /admin/questions — ส่งแค่ที่มาและ id ไม่ได้ส่งอะไรเพิ่มจากเดิม
+        const bankQ = topic.questions.find((x) => x.text === q);
+        fd.set(
+          "questionSource",
+          bankQ ? "bank" : clips.some((c) => c.nextQuestions.includes(q)) ? "ai_suggested" : "custom"
+        );
+        if (bankQ?.id) fd.set("questionId", bankQ.id);
 
         const json = await postJson<{ clip: Clip; droppedClaims?: number }>("/api/analyze", {
           method: "POST",
@@ -128,6 +152,7 @@ export default function InterviewClient({
         });
 
         setClips((c) => [...c, json.clip]);
+        if (bankQ?.id) answered.current.add(bankQ.id);
         setDropped((d) => d + (json.droppedClaims ?? 0));
         rec.reset();
         // เลื่อนไปคำถามถัดไปให้เอง เพื่อให้หลานไม่ต้องคิดว่าจะกดอะไรต่อ
@@ -163,7 +188,7 @@ export default function InterviewClient({
         setAnalyzing(false);
       }
     },
-    [session.id, topic.questions.length, rec, refreshQueue]
+    [session.id, topic.questions, clips, rec, refreshQueue]
   );
 
   async function flushQueue() {
@@ -256,6 +281,7 @@ export default function InterviewClient({
               key={i}
               type="button"
               onClick={() => {
+                if (i !== qIndex && !customQ) noteSkip(qIndex);
                 setQIndex(i);
                 setCustomQ(null);
               }}

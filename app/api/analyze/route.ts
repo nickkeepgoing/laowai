@@ -8,6 +8,8 @@
  *   question    string   คำถามที่หลานถามก่อนกดอัด
  *   sessionId   string
  *   durationMs  string   ความยาวคลิป (วัดจากฝั่ง browser)
+ *   questionSource  bank|ai_suggested|custom  (ใช้ทำสถิติเท่านั้น)
+ *   questionId      id จาก question_bank เมื่อมาจากชุดคำถาม
  *
  * คืน: { clip, droppedClaims, mode }
  *   droppedClaims = จำนวน claim ที่ AI สร้างมาแต่ตรวจไม่ผ่าน → เอาไปโชว์บน UI ได้เลย
@@ -15,19 +17,29 @@
 
 import { NextResponse } from "next/server";
 import { analyzeAudio } from "@/lib/gemini";
-import { putAudio, saveClip } from "@/lib/store";
+import { putAudio, saveClip, track } from "@/lib/store";
+import { errorCode } from "@/lib/analytics";
 import { keepVerified } from "@/lib/verify";
-import { runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
+import { GEMINI_MODEL, hasGemini, runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
 
 export const maxDuration = 60; // เสียง 3 นาทีใช้เวลาประมวลผลสักพัก
 
 export async function POST(req: Request) {
+  const started = Date.now();
+  let sessionId = "";
+  let audioS = 0;
   try {
     const form = await req.formData();
     const audio = form.get("audio");
     const question = String(form.get("question") ?? "").trim();
-    const sessionId = String(form.get("sessionId") ?? "").trim();
+    sessionId = String(form.get("sessionId") ?? "").trim();
     const durationMs = Number(form.get("durationMs") ?? 0);
+    audioS = Math.round(durationMs / 1000);
+    const SOURCES = ["bank", "ai_suggested", "custom"];
+    const rawSource = String(form.get("questionSource") ?? "");
+    const source = SOURCES.includes(rawSource) ? rawSource : "custom";
+    // เก็บ id เฉพาะคำถามจากชุด ข้อความคำถามที่หลานพิมพ์เองไม่เก็บ เพราะอาจมีชื่อคน
+    const questionId = source === "bank" ? String(form.get("questionId") ?? "").slice(0, 64) || null : null;
 
     if (!(audio instanceof Blob)) {
       return NextResponse.json({ error: "ไม่พบไฟล์เสียง" }, { status: 400 });
@@ -45,6 +57,9 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+
+    track("clip_submitted", { sessionId, meta: { audio_s: audioS } });
+    track("question_asked", { sessionId, meta: { source, question_id: questionId } });
 
     const audioUrl = await putAudio(audio, `clip-${Date.now()}.webm`);
     // ตัดจบเองที่ 45 วินาที ก่อนที่ Vercel จะตัดแล้วตอบเป็น HTML แทน JSON
@@ -80,10 +95,35 @@ export async function POST(req: Request) {
       nextQuestions: result.nextQuestions,
     });
 
+    track("analyze_ok", {
+      sessionId,
+      meta: {
+        latency_ms: Date.now() - started,
+        model: result.meta?.model ?? null,
+        prompt_tokens: result.meta?.promptTokens ?? null,
+        output_tokens: result.meta?.outputTokens ?? null,
+        audio_s: audioS,
+        claims_total: scoped.length,
+        claims_verified: kept.length,
+        source,
+        question_id: questionId,
+      },
+    });
+
     return NextResponse.json({ clip, droppedClaims: dropped, mode: runtimeMode() });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
     console.error("[/api/analyze]", msg);
+    track("analyze_fail", {
+      sessionId: sessionId || null,
+      meta: {
+        latency_ms: Date.now() - started,
+        error_code: errorCode(e),
+        audio_s: audioS,
+        // ล้มแล้วไม่รู้ว่าตกที่โมเดลตัวไหนในห่วงโซ่ จึงบันทึกตัวหลักที่ตั้งไว้
+        model: hasGemini() ? GEMINI_MODEL : "mock",
+      },
+    });
     if (e instanceof TimeoutError) {
       return NextResponse.json(
         { error: msg + " — คลิปนี้ยาวเกินไปสำหรับการประมวลผลครั้งเดียว ลองอัดสั้นลงเหลือ 1–2 นาทีแล้วส่งใหม่ เสียงเดิมยังอยู่ในเครื่อง" },
