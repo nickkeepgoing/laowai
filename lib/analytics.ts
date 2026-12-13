@@ -198,7 +198,7 @@ export function funnel(s: AdminSnapshot, since: string | null): FunnelStep[] {
   );
   const counts = [
     { key: "started", label: "เริ่มกรอกข้อมูลผู้เล่า", count: cohort.length },
-    { key: "consent", label: "อัดเสียงยินยอมแล้ว", count: cohort.filter((x) => x.hasVoiceConsent).length },
+    { key: "consent", label: "ได้รับความยินยอมแล้ว", count: cohort.filter((x) => x.hasConsent).length },
     { key: "clip", label: "อัดเรื่องแรกแล้ว", count: [...ids].filter((id) => withClip.has(id)).length },
     { key: "composed", label: "เรียบเรียงเป็นบทแล้ว", count: [...ids].filter((id) => withChapter.has(id)).length },
     { key: "approved", label: "ครอบครัวยืนยันบทแล้ว", count: [...ids].filter((id) => approved.has(id)).length },

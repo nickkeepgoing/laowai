@@ -29,7 +29,9 @@ const toUrl = (root: string, p: string) =>
 const PAGES = walk(join("app", "admin"), "page.tsx").map((p) => toUrl("page.tsx", p));
 const API = walk(join("app", "api", "admin"), "route.ts").map((p) => toUrl("route.ts", p));
 
-const as = (email: string | null) => ({ headers: email ? { cookie: `laowai_dev_email=${email}` } : {} });
+const as = (email: string | null) => ({
+  headers: (email ? { cookie: `laowai_dev_email=${email}` } : {}) as Record<string, string>,
+});
 
 test("พบหน้าและ route ของแอดมินครบ", () => {
   expect(PAGES).toContain("/admin");

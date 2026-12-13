@@ -1,4 +1,6 @@
 import { listTopics } from "@/lib/store";
+import { hasSupabase } from "@/lib/env";
+import { currentUser } from "@/lib/supabase/server";
 import NewInterviewClient from "./NewInterviewClient";
 
 // อ่านชุดคำถามทุกครั้ง ไม่งั้น build จะอบหน้านี้เป็นไฟล์นิ่ง แล้วคำถามที่ทีมแก้จะไม่ขึ้นจนกว่าจะ deploy ใหม่
@@ -10,5 +12,7 @@ export const dynamic = "force-dynamic";
  * ส่วนฟอร์มกับการอัดเสียงยังต้องอยู่ฝั่ง browser เหมือนเดิม
  */
 export default async function NewInterviewPage() {
-  return <NewInterviewClient topics={await listTopics()} />;
+  // บอกตั้งแต่บนสุดถ้ายังไม่ล็อกอิน กันอัดไปแล้วหาเรื่องในคลังไม่เจอ (โหมด demo ไม่มีระบบล็อกอิน จึงไม่เตือน)
+  const needsLogin = hasSupabase() && !(await currentUser());
+  return <NewInterviewClient topics={await listTopics()} needsLogin={needsLogin} />;
 }
