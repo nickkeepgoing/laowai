@@ -12,7 +12,7 @@ import {
   countCorrections,
   listChaptersOfUser,
   listClipsOfSessions,
-  listSessionsOfUser,
+  listSessionsOfUser, myProfile,
 } from "@/lib/store";
 import { topics } from "@/lib/demo";
 import { DEMO_BOOK } from "@/lib/chrome";
@@ -54,10 +54,7 @@ export default async function DashboardPage() {
    */
   const sessions = await listSessionsOfUser(user.id);
 
-  const firstName =
-    ((user.user_metadata?.full_name as string | undefined) ?? user.email ?? "คุณ")
-      .split(" ")[0]
-      .split("@")[0];
+  const firstName = ((await myProfile())?.name ?? "คุณ").split(" ")[0];
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? "สวัสดีตอนเช้า" : hour < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";

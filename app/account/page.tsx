@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { BookOpen, ChevronRight, LayoutDashboard, LogOut, Settings, Shield, UserPlus } from "lucide-react";
+import { myProfile } from "@/lib/store";
+import { currentAdmin } from "@/lib/admin";
+import ProfileForm from "./ProfileForm";
+
+export const metadata = { title: "บัญชีของฉัน — เล่าไว้", robots: { index: false } };
+export const dynamic = "force-dynamic";
+
+/**
+ * หน้าบัญชี — ที่เดียวที่รวมทุกอย่างเกี่ยวกับตัวผู้ใช้ เปิดจากรูปโปรไฟล์มุมขวาบน
+ * เรียงแบบหน้าตั้งค่าของ Facebook/LINE: การ์ดโปรไฟล์ก่อน แล้วเป็นรายการลิงก์เป็นกลุ่ม
+ */
+export default async function AccountPage() {
+  const me = await myProfile();
+  if (!me) redirect("/login?next=/account");
+  const admin = await currentAdmin();
+
+  return (
+    <main className="mx-auto w-full max-w-2xl px-4 pt-24 pb-16 sm:px-6">
+      <h1 className="font-serif text-3xl text-earth-900">บัญชีของฉัน</h1>
+
+      <ProfileForm name={me.name} email={me.email} avatar={me.avatar} />
+
+      <Group title="ครอบครัวของฉัน">
+        <Row href="/library" icon={<BookOpen size={18} />} label="คลังความทรงจำ" sub="ผู้เล่าเรื่องและคลิปทั้งหมด" />
+        <Row href="/library#books" icon={<BookOpen size={18} />} label="หนังสือของครอบครัว" />
+      </Group>
+
+      {admin && (
+        <Group title={admin.owner ? "ทีมดูแลระบบ · เจ้าของ" : "ทีมดูแลระบบ"}>
+          <Row href="/admin/team" icon={<UserPlus size={18} />} label="เชิญทีมงาน" sub="ส่งลิงก์เชิญให้คนในทีมทาง LINE" />
+          <Row href="/admin" icon={<LayoutDashboard size={18} />} label="หน้าดูแลระบบ" />
+          <Row href="/admin/settings" icon={<Settings size={18} />} label="ตั้งค่าเว็บ" sub="ช่องทางติดต่อ ฯลฯ" />
+        </Group>
+      )}
+
+      <Group title="ความเป็นส่วนตัว">
+        <Row href="/privacy" icon={<Shield size={18} />} label="ข้อมูลของคุณและสิทธิ์ตาม PDPA" />
+      </Group>
+
+      <form action="/auth/signout" method="post" className="mt-6">
+        <button
+          type="submit"
+          className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl border border-paper-300 bg-paper-50 font-medium text-red-600 transition hover:bg-red-50"
+        >
+          <LogOut size={18} /> ออกจากระบบ
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-8">
+      <h2 className="mb-2 px-1 text-sm font-medium text-earth-500">{title}</h2>
+      <div className="divide-y divide-paper-300 overflow-hidden rounded-2xl border border-paper-300 bg-paper-50">{children}</div>
+    </section>
+  );
+}
+
+function Row({ href, icon, label, sub }: { href: string; icon: React.ReactNode; label: string; sub?: string }) {
+  return (
+    <Link href={href} className="flex min-h-15 items-center gap-3 px-4 py-3 transition hover:bg-paper-100">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-200 text-ink-900">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-earth-900">{label}</span>
+        {sub && <span className="block text-sm text-earth-500">{sub}</span>}
+      </span>
+      <ChevronRight size={18} className="text-earth-400" />
+    </Link>
+  );
+}

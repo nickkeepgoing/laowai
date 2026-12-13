@@ -1,4 +1,4 @@
-import { currentUser } from "@/lib/supabase/server";
+import { myProfile } from "@/lib/store";
 import NavBar from "./NavBar";
 import BottomTabs from "./BottomTabs";
 import { isAdmin } from "@/lib/admin";
@@ -11,19 +11,14 @@ import { isAdmin } from "@/lib/admin";
  * อ่านสถานะครั้งเดียวแล้วส่งให้ทั้งคู่ จะได้ไม่ยิง Supabase ซ้ำ
  */
 export default async function SiteHeader() {
-  const user = await currentUser();
-  const name =
-    (user?.user_metadata?.full_name as string | undefined) ??
-    user?.email?.split("@")[0] ??
-    "";
-  const signedIn = Boolean(user);
-  const avatar = user?.user_metadata?.avatar_url as string | undefined;
+  const me = await myProfile();
+  const signedIn = Boolean(me);
   // ลิงก์ดูแลระบบเป็นความสะดวกเท่านั้น ด่านจริงอยู่ที่ requireAdmin() ในทุกหน้า /admin
   const admin = signedIn && (await isAdmin());
 
   return (
     <>
-      <NavBar signedIn={signedIn} name={name} email={user?.email ?? ""} avatar={avatar} admin={admin} />
+      <NavBar signedIn={signedIn} name={me?.name ?? ""} email={me?.email ?? ""} avatar={me?.avatar ?? undefined} admin={admin} />
       <BottomTabs signedIn={signedIn} />
     </>
   );

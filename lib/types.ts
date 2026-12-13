@@ -277,3 +277,10 @@ export type TeamMember = {
   addedBy: string;
   createdAt: string;
 };
+
+/** ชื่อและรูปที่ผู้ใช้ตั้งเองในหน้า /account (ชนะชื่อ/รูปจาก Google) */
+export type Profile = {
+  email: string;
+  name: string;
+  avatar: string | null;
+};

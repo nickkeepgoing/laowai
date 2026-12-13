@@ -12,6 +12,7 @@ import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   TeamMember,
+  Profile,
   AdminAccessLog,
   AppEvent,
   BankQuestion,
@@ -57,6 +58,8 @@ type Mem = {
   accessLog: AdminAccessLog[];
   team: TeamMember[];
   contactUrl: string;
+  /** ชื่อ/รูปที่ตั้งเองในโหมด memory — key = อีเมล */
+  profiles: Record<string, { name?: string; avatar?: string }>;
   /** null = ยังไม่เคยแก้ → อ่านจาก data/questions.json */
   bank: BankQuestion[] | null;
 };
@@ -74,6 +77,7 @@ mem.feedback ??= [];
 mem.accessLog ??= [];
 mem.team ??= [];
 mem.contactUrl ??= "";
+mem.profiles ??= {};
 mem.bank ??= null;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -1321,4 +1325,73 @@ export async function adminSetContactUrl(admin: Admin, url: string): Promise<voi
     if (error) throw new Error(`site_settings: ${error.message} (รัน SQL ส่วน v6 ใน supabase/schema.sql แล้วหรือยัง)`);
   }
   await logAccess(admin, null, url ? `ตั้งลิงก์ติดต่อทีมเป็น ${url}` : "ลบลิงก์ติดต่อทีม");
+}
+
+/* ── โปรไฟล์ของผู้ใช้เอง ──
+ * เก็บใน user_metadata ของ Supabase Auth ไม่ต้องมีตารางใหม่
+ * ⚠️ ใช้คีย์ display_name / photo_url แยกจาก full_name / avatar_url
+ *    เพราะ Supabase เขียนทับสองคีย์หลังด้วยข้อมูลจาก Google ทุกครั้งที่ล็อกอิน ชื่อที่ผู้ใช้ตั้งจะหายเงียบ ๆ
+ */
+
+export const AVATAR_BUCKET = "avatars";
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+export async function myProfile(): Promise<Profile | null> {
+  const u = await currentUser();
+  if (!u?.email) return null;
+  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  const local = hasSupabase() ? {} : (mem.profiles[u.email] ?? {});
+  const str = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+  return {
+    email: u.email,
+    name: local.name ?? str(meta.display_name) ?? str(meta.full_name) ?? u.email.split("@")[0],
+    avatar: local.avatar ?? str(meta.photo_url) ?? str(meta.avatar_url) ?? null,
+  };
+}
+
+/**
+ * แก้ชื่อ/รูปของตัวเอง — แก้ได้เฉพาะของคนที่ล็อกอินอยู่ ไม่มีพารามิเตอร์ระบุผู้ใช้ จึงแก้ของคนอื่นไม่ได้
+ * photo ต้องผ่านการตรวจชนิดไฟล์จาก byte จริงมาแล้ว (ดู sniffImage ใน /api/account)
+ */
+export async function updateMyProfile(input: {
+  name?: string;
+  photo?: { bytes: Uint8Array; type: "image/png" | "image/jpeg" | "image/webp" };
+  removePhoto?: boolean;
+}): Promise<Profile> {
+  const u = await currentUser();
+  if (!u?.email) throw new Error("ต้องเข้าสู่ระบบก่อน");
+
+  if (!hasSupabase()) {
+    const p = (mem.profiles[u.email] ??= {});
+    if (input.name !== undefined) p.name = input.name;
+    if (input.removePhoto) p.avatar = "";
+    if (input.photo) p.avatar = `data:${input.photo.type};base64,${Buffer.from(input.photo.bytes).toString("base64")}`;
+    return (await myProfile())!;
+  }
+
+  const data: Record<string, string> = {};
+  if (input.name !== undefined) data.display_name = input.name;
+  if (input.removePhoto) data.photo_url = "";
+
+  if (input.photo) {
+    const svc = supabaseAdmin();
+    if (!svc) throw new Error("เซิร์ฟเวอร์ยังไม่ได้ตั้ง SUPABASE_SERVICE_ROLE_KEY จึงอัปโหลดรูปไม่ได้");
+    // ชื่อไฟล์สุ่มใต้โฟลเดอร์ของ user.id เดาไม่ได้ และไม่ทับรูปของคนอื่น
+    const ext = input.photo.type.split("/")[1];
+    const path = `${u.id}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await svc.storage
+      .from(AVATAR_BUCKET)
+      .upload(path, input.photo.bytes, { contentType: input.photo.type, upsert: false });
+    if (error) throw new Error(`อัปโหลดรูปไม่สำเร็จ: ${error.message} (รัน SQL ส่วน v7 แล้วหรือยัง)`);
+    data.photo_url = svc.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
+    // ลบรูปเก่าของคนนี้ทิ้ง ไม่เก็บค้างไว้ในที่สาธารณะ
+    const { data: old } = await svc.storage.from(AVATAR_BUCKET).list(u.id);
+    const stale = (old ?? []).map((f) => `${u.id}/${f.name}`).filter((p) => p !== path);
+    if (stale.length) await svc.storage.from(AVATAR_BUCKET).remove(stale);
+  }
+
+  const client = await sb();
+  const { error } = await client!.auth.updateUser({ data });
+  if (error) throw new Error(error.message);
+  return (await myProfile())!;
 }
