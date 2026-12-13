@@ -1,7 +1,7 @@
 import Link from "next/link";
 import QRBox from "@/components/QRBox";
 import { SITE_URL } from "@/lib/env";
-import { getChapterByToken, getSession, listClips } from "@/lib/store";
+import { getChapterByToken, getSession, listClips, track } from "@/lib/store";
 import { demoChapter, demoClips, demoSession } from "@/lib/demo";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
 import BookReader from "./BookReader";
@@ -60,6 +60,9 @@ export default async function BookPage({
       </main>
     );
   }
+
+  // ขั้นสุดท้ายของ funnel — ไม่นับหนังสือตัวอย่าง เพราะไม่ใช่ครอบครัวจริง
+  if (!isDemo) track("book_opened", { sessionId: chapter.sessionId });
 
   const [clips, session] = isDemo
     ? [demoClips, demoSession]

@@ -28,6 +28,7 @@ import Highlight from "@/components/Highlight";
 import StatPill from "@/components/StatPill";
 import { Button, Card, Notice, inputClass } from "@/components/ui";
 import Sheet from "@/components/Sheet";
+import FeedbackBox from "@/components/FeedbackBox";
 import { Page } from "@/components/layout";
 import { useToast } from "@/components/toast";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
@@ -371,6 +372,12 @@ export default function ReviewClient({
           </div>
         )}
       </Card>
+      {/* ช่วงที่เพิ่งผ่านทั้งเส้นทางมาคือช่วงที่จำได้ชัดที่สุดว่าตรงไหนติดขัด */}
+      {approved && (
+        <div className="mt-6">
+          <FeedbackBox page="review" sessionId={chapter.sessionId} />
+        </div>
+      )}
       {/*
        * ยืนยันการลบ — แทน window.confirm() ที่แสดงได้แค่ข้อความเปล่า
        * การลบนี้ลบพร้อมกัน 4 ชั้นและกู้คืนไม่ได้ ครอบครัวควรเห็นเป็นรายการว่าจะเสียอะไรบ้าง

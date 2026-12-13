@@ -172,3 +172,305 @@ create policy read_all   on chapters for select using (true);
 create policy insert_own on chapters for insert with check (user_id is null or auth.uid() = user_id);
 create policy update_own on chapters for update using (user_id is null or auth.uid() = user_id);
 create policy delete_own on chapters for delete using (user_id is null or auth.uid() = user_id);
+
+-- ═════════════════════════════════════════════════════════════
+-- v3: admin + analytics
+--
+-- ทำไมต้องมี: หน้า /admin มีไว้เปลี่ยน "การใช้งานจริง" ให้เป็น "การตัดสินใจ"
+--   จะแก้ UX ตรงไหน · จะปรับ prompt อย่างไร · คำถามข้อไหนอ่อน · ข้อมูลไหนเอาไปฝึก AI ภาษาถิ่นได้
+-- ก่อนหน้านี้แอปไม่ได้บันทึกอะไรพวกนี้เลย ทุกอย่างในส่วนนี้จึงเป็นของใหม่
+--
+-- หลักความเป็นส่วนตัวที่ยึดทั้งส่วน:
+--   - ตารางใหม่ทุกตาราง "อ่านไม่ได้" จาก anon/authenticated
+--     อ่านได้เฉพาะโค้ดฝั่ง server ของหน้าแอดมินที่ใช้ service role key เท่านั้น
+--   - ตารางที่แอปต้องเขียน (events, feedback ฯลฯ) เปิดให้ "เพิ่มแถว" อย่างเดียว
+--     เพื่อให้การบันทึกทำงานได้โดยไม่ต้องเอา service role key ไปใช้ในทุก route
+--   - ไม่มีตารางไหนเก็บชื่อผู้สูงอายุ ความสัมพันธ์ หรือเสียง
+--
+-- รันซ้ำได้ (if not exists / drop policy if exists) เหมือนส่วนก่อนหน้า
+-- ═════════════════════════════════════════════════════════════
+
+-- ── ความยินยอม 2 ข้อที่แยกจากเสียงยินยอม ──
+-- เสียงยินยอมเดิม = ยอมให้อัดและทำหนังสือ (ยังบังคับเหมือนเดิม)
+-- research_consent = ยอมให้ทีมวิจัยอ่านเนื้อหาจริง (บทถอดเสียง ย่อหน้า) ได้
+-- audio_training_consent = ยอมให้ผูกคู่คำถิ่นกลับไปที่เสียงเพื่อฝึก AI
+-- แยกกันเพราะคนที่ยอมข้อหนึ่งไม่จำเป็นต้องยอมอีกข้อ และค่าเริ่มต้นต้องเป็น "ไม่ยอม"
+alter table sessions add column if not exists research_consent       boolean not null default false;
+alter table sessions add column if not exists audio_training_consent boolean not null default false;
+-- เก็บว่ายอมตามข้อความฉบับไหน เผื่อวันหน้าเราแก้ถ้อยคำ จะได้รู้ว่าใครยอมอะไรไว้
+alter table sessions add column if not exists consent_version        text;
+
+-- ── สถานะการตรวจคู่คำถิ่น ──
+-- ครอบครัวแก้ผิดก็ได้ (พิมพ์ผิด แก้ทั้งประโยค) ก่อนเอาไปฝึก AI ต้องมีคนในทีมกดรับก่อน
+alter table corrections add column if not exists status      text not null default 'pending';
+alter table corrections add column if not exists reviewed_by text;
+alter table corrections add column if not exists reviewed_at timestamptz;
+alter table corrections drop constraint if exists corrections_status_chk;
+alter table corrections add constraint corrections_status_chk
+  check (status in ('pending', 'accepted', 'rejected'));
+create index if not exists corrections_status_idx on corrections(status);
+
+-- ── events: สิ่งที่เกิดขึ้นในแอป ไม่มีข้อมูลส่วนตัว ──
+-- ใช้วัด funnel (เริ่ม → ยินยอม → อัด → เรียบเรียง → ยืนยัน → เปิดอ่าน)
+-- และคุณภาพ AI (เวลา โมเดล ความล้มเหลว จำนวน token) แยกเป็นรายสัปดาห์
+-- ⚠️ meta ห้ามใส่ข้อความที่ผู้ใช้พิมพ์หรือพูด เก็บได้แค่ตัวเลขและรหัส
+-- ไม่ผูก foreign key กับ sessions โดยตั้งใจ: ปุ่มลืมลบ session แล้ว ตัวเลขสถิติยังต้องอยู่
+create table if not exists events (
+  id         uuid primary key default gen_random_uuid(),
+  type       text not null,
+  session_id uuid,
+  region     text,
+  meta       jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists events_type_time_idx on events(type, created_at);
+create index if not exists events_session_idx   on events(session_id);
+
+-- ── paragraph_edits: ครอบครัวแก้ย่อหน้าที่ AI เขียนอย่างไร ──
+-- นี่คือสัญญาณที่ดีที่สุดว่า prompt เรียบเรียงควรปรับตรงไหน
+-- เก็บข้อความเฉพาะ session ที่ยอมให้วิจัย ที่เหลือเก็บแค่ขนาดของการแก้
+create table if not exists paragraph_edits (
+  id            uuid primary key default gen_random_uuid(),
+  chapter_id    uuid,
+  paragraph_id  text not null,
+  -- ข้อความก่อนการแก้ครั้งนี้ — การแก้ครั้งแรกของย่อหน้าคือข้อความจาก AI
+  ai_text       text,
+  final_text    text,
+  edit_distance integer not null default 0,
+  len_delta     integer not null default 0,
+  created_at    timestamptz not null default now()
+);
+create index if not exists paragraph_edits_chapter_idx on paragraph_edits(chapter_id);
+
+-- ── deletion_log: หลักฐานว่า "ลบจริง" ตาม PDPA ──
+-- เก็บแค่จำนวนของที่ถูกลบ ห้ามเก็บเนื้อหาที่ถูกลบ ไม่งั้นก็ไม่ได้ลบจริง
+create table if not exists deletion_log (
+  id                  uuid primary key default gen_random_uuid(),
+  session_id          uuid,
+  user_id             uuid,
+  clips_removed       integer not null default 0,
+  claims_removed      integer not null default 0,
+  paragraphs_removed  integer not null default 0,
+  corrections_removed integer not null default 0,
+  created_at          timestamptz not null default now()
+);
+
+-- ── feedback: กล่อง "อยากให้ปรับปรุงอะไร" ──
+create table if not exists feedback (
+  id         uuid primary key default gen_random_uuid(),
+  session_id uuid,
+  rating     integer check (rating between 1 and 5),
+  text       text not null default '',
+  page       text not null default '',
+  read       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- ── admin_access_log: ใครในทีมเปิดดูเนื้อหาจริงของครอบครัวไหน ──
+-- เปิดได้เฉพาะ session ที่ยอมให้วิจัย และทุกครั้งต้องทิ้งร่องรอยไว้ตรวจย้อนได้
+create table if not exists admin_access_log (
+  id          uuid primary key default gen_random_uuid(),
+  admin_email text not null,
+  session_id  uuid,
+  viewed      text not null,
+  created_at  timestamptz not null default now()
+);
+
+-- ── question_bank: ชุดคำถามที่ทีมงานแก้เองได้โดยไม่ต้องแก้โค้ด ──
+-- id เป็น text ("childhood-1") เพื่อให้สถิติของคำถามตรงกันทั้งโหมด memory และ Supabase
+create table if not exists question_bank (
+  id          text primary key default encode(gen_random_bytes(6), 'hex'),
+  topic       text not null,
+  text        text not null,
+  sort_order  integer not null default 0,
+  hidden      boolean not null default false,
+  sensitive   boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index if not exists question_bank_topic_idx on question_bank(topic, sort_order);
+
+-- ข้อมูลตั้งต้นจาก data/questions.json (on conflict = รันซ้ำแล้วไม่ทับที่ทีมแก้ไว้)
+insert into question_bank (id, topic, text, sort_order, sensitive)
+select t->>'id' || '-' || q.ord, t->>'id', q.val->>'text', q.ord::int,
+       coalesce((q.val->>'sensitive')::boolean, false)
+from jsonb_array_elements($json$
+[
+ {
+  "id": "childhood",
+  "title": "วัยเด็ก",
+  "icon": "🏡",
+  "description": "บ้านเกิด ครอบครัว และวันที่ยังเป็นเด็ก",
+  "questions": [
+   {
+    "text": "บ้านตอนเด็ก ๆ อยู่แถวไหนคะ หน้าตาบ้านเป็นยังไง"
+   },
+   {
+    "text": "พ่อกับแม่ทำงานอะไรคะ"
+   },
+   {
+    "text": "มีพี่น้องกี่คน เป็นคนที่เท่าไหร่คะ"
+   },
+   {
+    "text": "ตอนเด็ก ๆ ตื่นมาทำอะไรเป็นอย่างแรกคะ"
+   },
+   {
+    "text": "เล่นอะไรกับเพื่อนบ้างคะ จำชื่อเพื่อนได้ไหม"
+   },
+   {
+    "text": "ไปโรงเรียนยังไงคะ ไกลไหม"
+   },
+   {
+    "text": "มีเรื่องไหนตอนเด็กที่ยังจำได้ชัดจนถึงทุกวันนี้ไหมคะ"
+   },
+   {
+    "text": "มีเรื่องที่โดนดุแล้วยังจำได้ไหมคะ"
+   }
+  ]
+ },
+ {
+  "id": "work",
+  "title": "การทำงาน",
+  "icon": "🛠️",
+  "description": "งานแรก ความภูมิใจ และวันที่ยากที่สุด",
+  "questions": [
+   {
+    "text": "งานแรกในชีวิตคืองานอะไรคะ"
+   },
+   {
+    "text": "ได้เงินเดือนแรกเท่าไหร่ เอาไปทำอะไรคะ"
+   },
+   {
+    "text": "วันทำงานปกติของตอนนั้นเป็นยังไงคะ ตั้งแต่เช้าถึงเย็น"
+   },
+   {
+    "text": "งานที่ภูมิใจที่สุดคืออะไรคะ"
+   },
+   {
+    "text": "เคยเจอช่วงที่ลำบากที่สุดตอนไหนคะ ผ่านมาได้ยังไง"
+   },
+   {
+    "text": "มีใครที่สอนงานแล้วยังจำได้จนทุกวันนี้ไหมคะ"
+   },
+   {
+    "text": "ถ้าย้อนกลับไปได้ อยากทำงานอะไรคะ"
+   }
+  ]
+ },
+ {
+  "id": "love",
+  "title": "ความรัก",
+  "icon": "💞",
+  "description": "การพบกัน การสร้างครอบครัว",
+  "questions": [
+   {
+    "text": "เจอกับคุณตา/คุณยายครั้งแรกที่ไหนคะ"
+   },
+   {
+    "text": "ตอนนั้นเขาเป็นคนยังไงคะ"
+   },
+   {
+    "text": "ใครจีบใครก่อนคะ"
+   },
+   {
+    "text": "วันแต่งงานเป็นยังไงคะ ใครมาบ้าง"
+   },
+   {
+    "text": "มีเรื่องที่ทะเลาะกันแล้วตอนนี้นึกถึงทีไรก็ขำไหมคะ"
+   },
+   {
+    "text": "พอมีลูกคนแรก รู้สึกยังไงคะ"
+   },
+   {
+    "text": "สิ่งที่ทำให้อยู่ด้วยกันมาได้นานคืออะไรคะ",
+    "sensitive": true
+   }
+  ]
+ },
+ {
+  "id": "recipe",
+  "title": "สูตรอาหารและภูมิปัญญา",
+  "icon": "🍲",
+  "description": "สิ่งที่ทำเป็นแต่ไม่เคยมีใครจดไว้",
+  "questions": [
+   {
+    "text": "อาหารจานไหนที่คนในบ้านชอบให้ทำที่สุดคะ"
+   },
+   {
+    "text": "สูตรทำยังไงคะ เริ่มจากอะไรก่อน"
+   },
+   {
+    "text": "เคล็ดลับที่คนอื่นทำแล้วไม่เหมือนคืออะไรคะ"
+   },
+   {
+    "text": "เรียนทำจากใครคะ"
+   },
+   {
+    "text": "มีของกินที่ทำเฉพาะเทศกาลไหมคะ"
+   },
+   {
+    "text": "มีวิธีรักษาโรคหรือสมุนไพรที่ใช้กันในบ้านไหมคะ"
+   },
+   {
+    "text": "มีอะไรที่อยากสอนหลานทำให้เป็นก่อนไหมคะ"
+   }
+  ]
+ },
+ {
+  "id": "wisdom",
+  "title": "คำสอน",
+  "icon": "🕯️",
+  "description": "สิ่งที่อยากให้หลานจำไว้",
+  "questions": [
+   {
+    "text": "เรื่องไหนในชีวิตที่ภูมิใจที่สุดคะ"
+   },
+   {
+    "text": "เคยเสียใจกับอะไรมากที่สุดคะ",
+    "sensitive": true
+   },
+   {
+    "text": "ถ้าให้เลือกช่วงที่มีความสุขที่สุดในชีวิต จะเลือกช่วงไหนคะ"
+   },
+   {
+    "text": "มีคำสอนของพ่อแม่ที่ยังใช้มาจนทุกวันนี้ไหมคะ"
+   },
+   {
+    "text": "อยากให้หลานจำอะไรเกี่ยวกับตัวเองมากที่สุดคะ"
+   },
+   {
+    "text": "อยากฝากอะไรถึงหลานไหมคะ"
+   }
+  ]
+ }
+]
+$json$::jsonb) as t,
+     jsonb_array_elements(t->'questions') with ordinality as q(val, ord)
+on conflict (id) do nothing;
+
+-- ── RLS ของตารางใหม่ ──
+alter table events           enable row level security;
+alter table paragraph_edits  enable row level security;
+alter table deletion_log     enable row level security;
+alter table feedback         enable row level security;
+alter table admin_access_log enable row level security;
+alter table question_bank    enable row level security;
+
+drop policy if exists insert_only on events;
+drop policy if exists insert_only on paragraph_edits;
+drop policy if exists insert_only on deletion_log;
+drop policy if exists insert_only on feedback;
+drop policy if exists read_visible on question_bank;
+
+-- เพิ่มแถวได้ แต่ไม่มี policy select → anon/authenticated อ่านไม่ได้แม้แต่แถวเดียว
+create policy insert_only on events          for insert with check (true);
+create policy insert_only on paragraph_edits for insert with check (true);
+create policy insert_only on deletion_log    for insert with check (true);
+create policy insert_only on feedback        for insert with check (true);
+-- แอปต้องอ่านชุดคำถามมาแสดง แต่เห็นเฉพาะข้อที่ไม่ได้ซ่อน
+create policy read_visible on question_bank  for select using (hidden = false);
+-- admin_access_log ไม่มี policy เลย → เขียน/อ่านได้เฉพาะ service role
+
+revoke all on events, paragraph_edits, deletion_log, feedback, admin_access_log, question_bank
+  from anon, authenticated;
+grant insert on events, paragraph_edits, deletion_log, feedback to anon, authenticated;
+grant select on question_bank to anon, authenticated;

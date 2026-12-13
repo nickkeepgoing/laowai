@@ -22,7 +22,10 @@ import {
   deleteClip,
   deleteCorrectionsOfClip,
   getChapter,
+  currentUserId,
   listClips,
+  saveDeletionLog,
+  track,
   updateChapter,
 } from "@/lib/store";
 
@@ -59,6 +62,20 @@ export async function POST(req: Request) {
         chapter = await updateChapter(ch.id, { paragraphs: kept });
       }
     }
+
+    // หลักฐานว่าลบจริง (PDPA) — มีแค่จำนวน ห้ามใส่เนื้อหาที่เพิ่งลบเข้าไปเด็ดขาด
+    saveDeletionLog({
+      sessionId: String(sessionId),
+      userId: await currentUserId(),
+      clipsRemoved: 1,
+      claimsRemoved: removedClaimIds.length,
+      paragraphsRemoved: removedParagraphs,
+      correctionsRemoved: removedCorrections,
+    });
+    track("forget_used", {
+      sessionId: String(sessionId),
+      meta: { paragraphs_removed: removedParagraphs },
+    });
 
     return NextResponse.json({
       removedClaimIds,

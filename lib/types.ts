@@ -99,6 +99,16 @@ export type Session = {
   /** ข้อมูล persona (optional — session เก่าไม่มี) */
   region?: Region;
   visitFrequency?: VisitFrequency;
+  /**
+   * ความยินยอมแยก 2 ข้อ (optional — session เก่าไม่มี = ถือว่าไม่ยอม)
+   * เสียงยินยอมด้านบนยังบังคับเหมือนเดิม สองข้อนี้เป็นเรื่องการใช้ข้อมูลต่อ
+   */
+  /** ยอมให้ทีมวิจัยเปิดอ่านเนื้อหาจริงได้ (บทถอดเสียง ย่อหน้า) */
+  researchConsent?: boolean;
+  /** ยอมให้ผูกคู่คำถิ่นกลับไปที่เสียงเพื่อฝึก AI */
+  audioTrainingConsent?: boolean;
+  /** ถ้อยคำความยินยอมฉบับที่ครอบครัวเห็นตอนติ๊ก */
+  consentVersion?: string;
 };
 
 /**
@@ -124,7 +134,13 @@ export type Correction = {
   clipId?: string | null;
   spanStartMs?: number | null;
   createdAt: string;
+  /** ทีมงานตรวจแล้วหรือยัง — ต้อง accepted ก่อนถึงจะเข้า dataset ฝึก AI */
+  status?: CorrectionStatus;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
 };
+
+export type CorrectionStatus = "pending" | "accepted" | "rejected";
 
 /** ---- รูปแบบ response ของ API (สาย Face เรียกผ่าน fetch) ---- */
 
@@ -151,8 +167,97 @@ export type Topic = {
   icon: string;
   description: string;
   questions: {
+    /** id คงที่จาก question_bank ("childhood-1") — ใช้ผูกสถิติของคำถาม (optional) */
+    id?: string;
     text: string;
     /** true = หัวข้อที่อาจกระทบใจ ต้องให้หลานเลือกเองว่าจะถามไหม */
     sensitive?: boolean;
   }[];
+};
+
+/* ───────────── v3: admin + analytics (เพิ่มใหม่ ไม่กระทบของเดิม) ───────────── */
+
+/**
+ * ชนิดของเหตุการณ์ที่บันทึก — ไม่มีข้อมูลส่วนตัว
+ * ⚠️ meta เก็บได้แค่ตัวเลขและรหัส ห้ามใส่ข้อความที่ผู้ใช้พิมพ์หรือพูด
+ */
+export type EventType =
+  | "session_started"
+  | "consent_recorded"
+  | "clip_submitted"
+  | "analyze_ok"
+  | "analyze_fail"
+  | "compose_ok"
+  | "compose_fail"
+  | "chapter_approved"
+  | "paragraph_edited"
+  | "flag_resolved"
+  | "question_asked"
+  | "question_skipped"
+  | "book_opened"
+  | "qr_opened"
+  | "forget_used";
+
+export type AppEvent = {
+  id: string;
+  type: EventType;
+  sessionId: string | null;
+  region: Region | null;
+  meta: Record<string, string | number | boolean | null>;
+  createdAt: string;
+};
+
+/** ที่มาของคำถามที่ถาม — ใช้ดูว่าคำถามต่อที่ AI เสนอถูกใช้จริงแค่ไหน */
+export type QuestionSource = "bank" | "ai_suggested" | "custom";
+
+export type ParagraphEdit = {
+  id: string;
+  chapterId: string;
+  paragraphId: string;
+  /** null เมื่อ session ไม่ได้ยอมให้วิจัย */
+  aiText: string | null;
+  finalText: string | null;
+  editDistance: number;
+  lenDelta: number;
+  createdAt: string;
+};
+
+/** หลักฐานการลบ (PDPA) — มีแค่จำนวน ไม่มีเนื้อหาที่ถูกลบ */
+export type DeletionLog = {
+  id: string;
+  sessionId: string | null;
+  userId: string | null;
+  clipsRemoved: number;
+  claimsRemoved: number;
+  paragraphsRemoved: number;
+  correctionsRemoved: number;
+  createdAt: string;
+};
+
+export type Feedback = {
+  id: string;
+  sessionId: string | null;
+  rating: number | null;
+  text: string;
+  page: string;
+  read: boolean;
+  createdAt: string;
+};
+
+export type AdminAccessLog = {
+  id: string;
+  adminEmail: string;
+  sessionId: string | null;
+  viewed: string;
+  createdAt: string;
+};
+
+/** 1 แถวใน question_bank */
+export type BankQuestion = {
+  id: string;
+  topic: string;
+  text: string;
+  order: number;
+  hidden: boolean;
+  sensitive: boolean;
 };
