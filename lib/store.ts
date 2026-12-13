@@ -105,6 +105,9 @@ export async function createSession(
     researchConsent?: boolean;
     audioTrainingConsent?: boolean;
     consentVersion?: string;
+    consentMethod?: Session["consentMethod"];
+    consentText?: string;
+    province?: string;
   }
 ): Promise<Session> {
   const row: Session = {
@@ -119,6 +122,9 @@ export async function createSession(
     researchConsent: input.researchConsent === true,
     audioTrainingConsent: input.audioTrainingConsent === true,
     consentVersion: input.consentVersion,
+    consentMethod: input.consentMethod,
+    consentText: input.consentText,
+    province: input.province,
   };
   const client = await sb();
   if (!client) {
@@ -137,6 +143,9 @@ export async function createSession(
       research_consent: row.researchConsent,
       audio_training_consent: row.audioTrainingConsent,
       consent_version: row.consentVersion ?? null,
+      consent_method: row.consentMethod ?? null,
+      consent_text: row.consentText ?? null,
+      province: row.province ?? null,
       // ผูกกับบัญชีที่ล็อกอินอยู่ ถ้าไม่ล็อกอินจะเป็น null (โหมดลองใช้)
       user_id: await currentUserId(),
     })
@@ -149,7 +158,12 @@ export async function createSession(
 /** รายการ session ทั้งหมดของผู้ใช้ที่ล็อกอินอยู่ — ใช้ในหน้า /library */
 export async function listSessionsOfUser(userId: string): Promise<Session[]> {
   const client = await sb();
-  if (!client) return [];
+  if (!client) {
+    return mem.sessions
+      .filter((s) => s.userId === userId)
+      .map(({ userId: _u, ...s }) => s) // eslint-disable-line @typescript-eslint/no-unused-vars
+      .reverse();
+  }
   const { data } = await client
     .from("sessions")
     .select()
@@ -170,12 +184,18 @@ const toSession = (d: Record<string, unknown>): Session => ({
   researchConsent: d.research_consent === true,
   audioTrainingConsent: d.audio_training_consent === true,
   consentVersion: (d.consent_version as string | null) ?? undefined,
+  consentMethod: (d.consent_method as Session["consentMethod"] | null) ?? undefined,
+  consentText: (d.consent_text as string | null) ?? undefined,
+  province: (d.province as string | null) ?? undefined,
 });
 
 /** บททั้งหมดของผู้ใช้ พร้อม token สำหรับเปิดหนังสือ */
 export async function listChaptersOfUser(userId: string): Promise<Chapter[]> {
   const client = await sb();
-  if (!client) return [];
+  if (!client) {
+    const mine = new Set(mem.sessions.filter((s) => s.userId === userId).map((s) => s.id));
+    return mem.chapters.filter((c) => mine.has(c.sessionId)).reverse();
+  }
   const { data } = await client
     .from("chapters")
     .select()
@@ -651,7 +671,9 @@ export type AdminSession = {
   visitFrequency: Session["visitFrequency"] | null;
   relationCategory: RelationCategory;
   topic: string;
-  hasVoiceConsent: boolean;
+  /** มีความยินยอมแล้ว (อัดเสียง หรือยืนยันเป็นลายลักษณ์อักษร) */
+  hasConsent: boolean;
+  consentMethod: "voice" | "written" | null;
   researchConsent: boolean;
   audioTrainingConsent: boolean;
   createdAt: string;
@@ -693,6 +715,7 @@ const toAdminSession = (s: {
   relation: string;
   topic: string;
   consentAudioUrl: string | null;
+  consentMethod?: Session["consentMethod"] | null;
   researchConsent?: boolean;
   audioTrainingConsent?: boolean;
   createdAt: string;
@@ -703,7 +726,8 @@ const toAdminSession = (s: {
   visitFrequency: s.visitFrequency ?? null,
   relationCategory: relationCategory(s.relation),
   topic: s.topic,
-  hasVoiceConsent: Boolean(s.consentAudioUrl),
+  hasConsent: Boolean(s.consentAudioUrl) || s.consentMethod === "written",
+  consentMethod: s.consentAudioUrl ? "voice" : s.consentMethod === "written" ? "written" : null,
   researchConsent: s.researchConsent === true,
   audioTrainingConsent: s.audioTrainingConsent === true,
   createdAt: s.createdAt,
@@ -788,7 +812,7 @@ export async function adminSnapshot(admin: Admin, since: string | null): Promise
   const [sessions, clips, chapters, corrections, events, edits, feedback, accounts] =
     await Promise.all([
       // sessions อ่านทั้งหมดเสมอ เพราะต้องใช้หาภาคของคลิป/บทในช่วงที่เลือก (หน้าเว็บกรองตามวันเอง)
-      readAll(c, "sessions", "id,user_id,region,visit_frequency,relation,topic,consent_audio_url,research_consent,audio_training_consent,created_at"),
+      readAll(c, "sessions", "id,user_id,region,visit_frequency,relation,topic,consent_audio_url,consent_method,research_consent,audio_training_consent,created_at"),
       readAll(c, "clips", "id,session_id,duration_ms,claims,created_at", since),
       readAll(c, "chapters", "id,session_id,approved,paragraphs,created_at", since),
       readAll(c, "corrections", "*", since),
@@ -809,6 +833,7 @@ export async function adminSnapshot(admin: Admin, since: string | null): Promise
         relation: (d.relation as string) ?? "",
         topic: (d.topic as string) ?? "",
         consentAudioUrl: (d.consent_audio_url as string | null) ?? null,
+        consentMethod: (d.consent_method as Session["consentMethod"] | null) ?? null,
         researchConsent: d.research_consent === true,
         audioTrainingConsent: d.audio_training_consent === true,
         createdAt: d.created_at as string,

@@ -34,6 +34,7 @@ export default async function ClipPage({
         elderName={demoSession.elderName}
         relation={demoSession.relation}
         chapterTitle={demoChapter.title}
+        bookHref={`/book/${token}`}
         startMs={t ? Number(t) : undefined}
       />
     );
@@ -68,6 +69,7 @@ export default async function ClipPage({
       elderName={session?.elderName ?? "ท่าน"}
       relation={session?.relation ?? ""}
       chapterTitle={chapter.title}
+      bookHref={`/book/${token}`}
       startMs={t ? Number(t) : undefined}
     />
   );

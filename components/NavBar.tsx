@@ -56,12 +56,15 @@ export default function NavBar({
   avatar?: string;
 }) {
   const [scrolled, setScrolled] = useState(false);
+  // เลื่อนลง = ซ่อนแถบ (ไม่บังชื่อผู้เล่าหรือหัวข้อ) · เลื่อนขึ้นนิดเดียว = โผล่กลับมา
+  const [hiddenBar, setHiddenBar] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
   const links = signedIn ? APP_LINKS : PUBLIC_LINKS;
   /** อยู่ในตัวแอป — แถบล่าง/แถบซ้ายรับหน้าที่นำทาง แถบนี้เหลือแค่บอกแบรนด์ */
   const inApp = signedIn && isAppRoute(pathname);
+  const onLogin = pathname === "/login";
   /** ลิงก์แบบ hash บนหน้าแรกไม่มีสถานะ "กำลังอยู่" จึงไฮไลต์เฉพาะลิงก์ของแอป */
   const isActive = (href: string) =>
     signedIn && (href === "/library" ? pathname === "/library" : pathname.startsWith(href));
@@ -70,7 +73,15 @@ export default function NavBar({
   useEffect(() => setOpen(false), [pathname]);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      if (Math.abs(y - last) > 6) {
+        setHiddenBar(y > last && y > 96);
+        last = y;
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -79,7 +90,8 @@ export default function NavBar({
   return (
     <header
       className={clsx(
-        "no-print pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4",
+        "no-print pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 transition-transform duration-300 sm:px-5 sm:pt-4",
+        hiddenBar && !open && "-translate-y-[130%]",
         // ในตัวแอปบนเดสก์ท็อป แถบไอคอนซ้ายรับหน้าที่แทน จึงไม่ต้องมีแถบบนซ้อน
         signedIn && isAppRoute(pathname) && "lg:hidden"
       )}
@@ -102,104 +114,116 @@ export default function NavBar({
           <Logo size={scrolled ? 28 : 31} withWordmark />
         </Link>
 
-        {/* ลิงก์กลาง — ซ่อนบนจอเล็กเพื่อไม่ให้แถบแน่นเกิน */}
-        <div className="hidden items-center gap-1 lg:flex">
-          {links.map((l) => {
-            const active = isActive(l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                aria-current={active ? "page" : undefined}
-                className={clsx(
-                  "rounded-full px-3.5 py-1.5 text-sm transition",
-                  active
-                    ? "bg-gold-200/70 font-medium text-earth-900"
-                    : "text-earth-700 hover:bg-paper-200 hover:text-earth-900"
-                )}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
-        </div>
+        {/* หน้า login: เหลือแค่โลโก้กับทางกลับ ปุ่ม "เข้าสู่ระบบ"/"เริ่มเก็บเรื่อง" บนหน้านี้พาวนกลับมาที่เดิมและแย่งความสนใจ */}
+        {onLogin ? (
+          <Link
+            href="/"
+            className="inline-flex min-h-11 items-center rounded-full px-3 text-sm text-earth-700 transition hover:bg-paper-200"
+          >
+            กลับหน้าแรก
+          </Link>
+        ) : (
+          <>
+          {/* ลิงก์กลาง — ซ่อนบนจอเล็กเพื่อไม่ให้แถบแน่นเกิน */}
+          <div className="hidden items-center gap-1 lg:flex">
+            {links.map((l) => {
+              const active = isActive(l.href);
+              return (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={clsx(
+                    "rounded-full px-3.5 py-1.5 text-sm transition",
+                    active
+                      ? "bg-gold-200/70 font-medium text-earth-900"
+                      : "text-earth-700 hover:bg-paper-200 hover:text-earth-900"
+                  )}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
+          </div>
 
-        <div className="flex items-center gap-2">
-          {signedIn ? (
-            /*
-             * ล็อกอินแล้วบนมือถือ แถบล่างรับหน้าที่นำทางทั้งหมด
-             * แถบบนจึงเหลือแค่โลโก้ ไม่มีอะไรซ้ำกับแถบล่าง
-             * ชุดนี้จึงโผล่เฉพาะ lg ขึ้นไปที่ไม่มีแถบล่าง
-             */
-            <div className="hidden items-center gap-2 lg:flex">
-              <Link
-                href="/library"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm text-earth-700 transition hover:bg-paper-200"
-              >
-                <LayoutDashboard size={15} />
-                หน้าหลัก
-              </Link>
-              <Link
-                href="/interview/new"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-4 text-sm font-medium text-paper-50 transition hover:bg-ink-700"
-              >
-                <Mic size={15} />
-                เริ่มสัมภาษณ์
-              </Link>
-              <span className="flex items-center gap-1">
-                {avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={avatar}
-                    alt=""
-                    className="h-9 w-9 rounded-full border border-paper-300 object-cover"
-                  />
-                ) : (
-                  <span className="grid h-9 w-9 place-items-center rounded-full border border-paper-300 bg-gold-200 font-medium text-earth-800">
-                    {name.slice(0, 1).toUpperCase() || "?"}
-                  </span>
-                )}
-                <form action="/auth/signout" method="post">
-                  <button
-                    type="submit"
-                    title="ออกจากระบบ"
-                    aria-label="ออกจากระบบ"
-                    className="grid h-11 w-11 place-items-center rounded-full text-earth-500 transition hover:bg-paper-200 hover:text-earth-900"
-                  >
-                    <LogOut size={17} />
-                  </button>
-                </form>
-              </span>
-            </div>
-          ) : (
-            /* ยังไม่ล็อกอิน ไม่มีแถบล่าง จึงต้องมีทางเข้าครบบนแถบบน */
-            <>
-              <Link
-                href="/login"
-                className="hidden min-h-11 items-center rounded-full px-3 text-sm text-earth-700 transition hover:bg-paper-200 sm:inline-flex"
-              >
-                เข้าสู่ระบบ
-              </Link>
-              <Link
-                href="/interview/new"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-4 text-sm font-medium text-paper-50 transition hover:bg-ink-700"
-              >
-                <Mic size={15} />
-                เริ่มเลย
-              </Link>
+          <div className="flex items-center gap-2">
+            {signedIn ? (
+              /*
+               * ล็อกอินแล้วบนมือถือ แถบล่างรับหน้าที่นำทางทั้งหมด
+               * แถบบนจึงเหลือแค่โลโก้ ไม่มีอะไรซ้ำกับแถบล่าง
+               * ชุดนี้จึงโผล่เฉพาะ lg ขึ้นไปที่ไม่มีแถบล่าง
+               */
+              <div className="hidden items-center gap-2 lg:flex">
+                <Link
+                  href="/library"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm text-earth-700 transition hover:bg-paper-200"
+                >
+                  <LayoutDashboard size={15} />
+                  หน้าหลัก
+                </Link>
+                <Link
+                  href="/interview/new"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-4 text-sm font-medium text-paper-50 transition hover:bg-ink-700"
+                >
+                  <Mic size={15} />
+                  เริ่มสัมภาษณ์
+                </Link>
+                <span className="flex items-center gap-1">
+                  {avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatar}
+                      alt=""
+                      className="h-9 w-9 rounded-full border border-paper-300 object-cover"
+                    />
+                  ) : (
+                    <span className="grid h-9 w-9 place-items-center rounded-full border border-paper-300 bg-gold-200 font-medium text-earth-800">
+                      {name.slice(0, 1).toUpperCase() || "?"}
+                    </span>
+                  )}
+                  <form action="/auth/signout" method="post">
+                    <button
+                      type="submit"
+                      title="ออกจากระบบ"
+                      aria-label="ออกจากระบบ"
+                      className="grid h-11 w-11 place-items-center rounded-full text-earth-500 transition hover:bg-paper-200 hover:text-earth-900"
+                    >
+                      <LogOut size={17} />
+                    </button>
+                  </form>
+                </span>
+              </div>
+            ) : (
+              /* ยังไม่ล็อกอิน ไม่มีแถบล่าง จึงต้องมีทางเข้าครบบนแถบบน */
+              <>
+                <Link
+                  href="/login"
+                  className="hidden min-h-11 items-center rounded-full px-3 text-sm text-earth-700 transition hover:bg-paper-200 sm:inline-flex"
+                >
+                  เข้าสู่ระบบ
+                </Link>
+                <Link
+                  href="/interview/new"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-4 text-sm font-medium text-paper-50 transition hover:bg-ink-700"
+                >
+                  <Mic size={15} />
+                  เริ่มเก็บเรื่อง
+                </Link>
 
-              <button
-                type="button"
-                onClick={() => setOpen((o) => !o)}
-                aria-label={open ? "ปิดเมนู" : "เปิดเมนู"}
-                aria-expanded={open}
-                className="grid h-11 w-11 place-items-center rounded-full text-earth-700 transition hover:bg-paper-200 lg:hidden"
-              >
-                {open ? <X size={20} /> : <Menu size={20} />}
-              </button>
-            </>
-          )}
-        </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen((o) => !o)}
+                  aria-label={open ? "ปิดเมนู" : "เปิดเมนู"}
+                  aria-expanded={open}
+                  className="grid h-11 w-11 place-items-center rounded-full text-earth-700 transition hover:bg-paper-200 lg:hidden"
+                >
+                  {open ? <X size={20} /> : <Menu size={20} />}
+                </button>
+              </>
+            )}
+          </div>
+          </>
+        )}
       </nav>
 
       {/*

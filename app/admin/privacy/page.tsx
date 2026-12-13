@@ -21,7 +21,8 @@ export default async function PrivacyPage() {
   }
   const [snap, deletions, access] = data;
   const n = snap.sessions.length;
-  const voice = snap.sessions.filter((s) => s.hasVoiceConsent).length;
+  const consented = snap.sessions.filter((s) => s.hasConsent).length;
+  const written = snap.sessions.filter((s) => s.consentMethod === "written").length;
   const research = snap.sessions.filter((s) => s.researchConsent).length;
   const audio = snap.sessions.filter((s) => s.audioTrainingConsent).length;
 
@@ -33,7 +34,7 @@ export default async function PrivacyPage() {
       />
 
       <StatGrid>
-        <Stat label="ยินยอมด้วยเสียง" value={`${fmtNum(voice)} / ${fmtNum(n)}`} use="ต้องครบทุกครอบครัวเสมอ ถ้าไม่ครบแปลว่ามีช่องโหว่ต้องแจ้งคนดูแลเว็บ" tone={voice === n ? "good" : "warn"} />
+        <Stat label="ได้รับความยินยอมแล้ว" value={`${fmtNum(consented)} / ${fmtNum(n)}`} use={`ต้องครบทุกครอบครัวเสมอ ถ้าไม่ครบแปลว่ามีช่องโหว่ · ${fmtNum(n - written)} อัดเสียง · ${fmtNum(written)} ยืนยันเป็นลายลักษณ์อักษร`} tone={consented === n ? "good" : "warn"} />
         <Stat label="ยอมให้ทีมอ่านเพื่อวิจัย" value={fmtPct(ratio(research, n))} use={`${fmtNum(research)} ครอบครัว · ขนาดกลุ่มตัวอย่างที่อ่านเนื้อหาได้`} />
         <Stat label="ยอมให้ใช้เสียงฝึก AI" value={fmtPct(ratio(audio, n))} use={`${fmtNum(audio)} ครอบครัว · คู่คำถิ่นจากครอบครัวเหล่านี้เท่านั้นที่ผูกกับเสียงได้`} />
         <Stat label="คำขอลบที่ทำไปแล้ว" value={fmtNum(deletions.length)} use="หลักฐานว่าปุ่มลืมทำงานจริง (แสดงล่าสุด 100 รายการ)" />

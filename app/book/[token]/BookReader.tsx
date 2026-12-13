@@ -21,7 +21,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { ChevronLeft, ChevronRight, Pause, Play, Printer, Volume2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, ChevronLeft, ChevronRight, Headphones, Pause, Play, Printer, Share2, Volume2 } from "lucide-react";
 import QRBox from "@/components/QRBox";
 import "../book.css";
 
@@ -40,6 +41,8 @@ export type BookReaderProps = {
   paragraphs: ReaderParagraph[];
   /** ลิงก์ฟังเสียงทั้งบท ใช้ทำ QR หน้าสุดท้าย */
   chapterUrl: string;
+  /** ปุ่มกลับ — คนในครอบครัวกลับไปคลัง คนที่ได้ลิงก์มากลับหน้าแรก */
+  backHref?: string;
 };
 
 /** ชนิดของหน้าในเล่ม */
@@ -49,7 +52,7 @@ type Page =
   | { kind: "chapter" }
   | { kind: "text"; items: ReaderParagraph[]; first: boolean }
   | { kind: "end" }
-  | { kind: "blank" };
+  | { kind: "colophon" };
 
 export default function BookReader({
   elderName,
@@ -57,7 +60,10 @@ export default function BookReader({
   chapterTitle,
   paragraphs,
   chapterUrl,
+  backHref = "/",
 }: BookReaderProps) {
+  /** ขนาดตัวอักษรที่ผู้อ่านเลือก — ผู้สูงอายุอ่านเองบ่อย ต้องขยายได้ */
+  const [zoom, setZoom] = useState(1);
   const [twoUp, setTwoUp] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [pageSize, setPageSize] = useState({ w: 420, h: 594 });
@@ -107,7 +113,7 @@ export default function BookReader({
     const { w, h } = pageSize;
     // ขั้นต่ำ 15px ไม่ใช่ 13 — หนังสือเล่มนี้มีผู้สูงอายุเป็นคนอ่านด้วย
     // ยอมให้พลิกหน้าบ่อยขึ้น ดีกว่าให้ท่านต้องเพ่ง
-    const fs = Math.round(Math.min(17, Math.max(15, w * 0.034)) * 10) / 10;
+    const fs = Math.round(Math.min(17, Math.max(15, w * 0.034)) * zoom * 10) / 10;
     const padX = Math.round(Math.min(58, Math.max(24, w * 0.112)));
     const padTop = Math.round(padX * 1.12);
     const padBottom = Math.round(padX * 1.55); // เผื่อที่ให้เลขหน้า
@@ -130,7 +136,7 @@ export default function BookReader({
       /** ความสูงของหัวบทบนหน้าแรกของเนื้อเรื่อง */
       headH: Math.round(fs * 1.4 + fs * 1.6),
     };
-  }, [pageSize]);
+  }, [pageSize, zoom]);
 
   /* ─────────── แบ่งหน้าโดย "วัดความสูงจริง" ───────────
    * ไม่ใช้การเดาจากจำนวนตัวอักษร เพราะภาษาไทยตัดบรรทัดไม่เท่ากัน
@@ -171,8 +177,8 @@ export default function BookReader({
       ...body,
       { kind: "end" },
     ];
-    // เปิดคู่ต้องมีจำนวนหน้าเป็นเลขคู่ ไม่งั้นแผ่นสุดท้ายจะมีหลังว่างโหว่
-    if (twoUp && list.length % 2 !== 0) list.push({ kind: "blank" });
+    // เปิดคู่ต้องมีจำนวนหน้าเป็นเลขคู่ — เติมหน้า "เกี่ยวกับเล่มนี้" ก่อนหน้าสุดท้าย แทนหน้าเปล่าที่ผู้ทดสอบงงว่าหน้าหาย
+    if (twoUp && list.length % 2 !== 0) list.splice(list.length - 1, 0, { kind: "colophon" });
     return list;
   }, [textPages, twoUp]);
 
@@ -256,6 +262,22 @@ export default function BookReader({
     audioRef.current?.pause();
   }, [sheet]);
 
+  const tool =
+    "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-[#53432e] px-3 text-[12px] text-[#e2d3b4] transition hover:bg-[#2e241a]";
+
+  const [shared, setShared] = useState(false);
+  const share = async () => {
+    const url = window.location.href;
+    // มือถือส่วนใหญ่มีแผ่นแชร์ของระบบ (LINE, Messenger) ใช้อันนั้นก่อน ไม่มีค่อยคัดลอกลิงก์
+    if (navigator.share) {
+      await navigator.share({ title: `${elderName} — ${chapterTitle}`, url }).catch(() => {});
+      return;
+    }
+    await navigator.clipboard?.writeText(url);
+    setShared(true);
+    window.setTimeout(() => setShared(false), 2000);
+  };
+
   /* ขอบกระดาษ — ต้องมาจาก type ชุดเดียวกับที่ใช้ตอนวัดความสูง */
   const pageStyle: React.CSSProperties = {
     paddingLeft: type.padX,
@@ -271,8 +293,11 @@ export default function BookReader({
       return (
         <div className="page cover items-center justify-center text-center" style={pageStyle}>
           <p className="text-[11px] tracking-[0.42em] text-gold-300/70 uppercase">เล่าไว้</p>
-          <div className="cover__rule mt-7 w-full" />
-          <h1 className="cover__title mt-9 font-serif text-[clamp(28px,6.4vw,44px)] leading-tight">
+          {/* ยังไม่มีระบบอัปโหลดรูป ใช้อักษรแรกของชื่อในกรอบวงกลมแทนรูปท่าน */}
+          <span className="mt-7 grid h-20 w-20 place-items-center rounded-full border-2 border-gold-300/60 font-serif text-4xl text-[#f0e4cc]">
+            {elderName.slice(0, 1)}
+          </span>
+          <h1 className="cover__title mt-6 font-serif text-[clamp(28px,6.4vw,44px)] leading-tight">
             {elderName}
           </h1>
           {relation && <p className="mt-3 text-sm text-[#c9b48c]">{relation}</p>}
@@ -349,7 +374,7 @@ export default function BookReader({
                       "font-serif text-[#241d14] transition-colors",
                       lead && "dropcap",
                       can && "cursor-pointer hover:text-[#5b4420]",
-                      on && "text-[#5b4420]"
+                      on && "rounded-md bg-[#f6e7c4] text-[#3d2c12] shadow-[0_0_0_4px_#f6e7c4]"
                     )}
                     style={{
                       fontSize: type.fs,
@@ -372,7 +397,8 @@ export default function BookReader({
                         "absolute grid place-items-center rounded-full transition",
                         on
                           ? "bg-[#e3b254] text-[#2c2110] opacity-100"
-                          : "bg-[#eadcc0] text-[#7d6c53] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          : // เห็นตลอดแบบจาง ๆ — ของเดิมโผล่เฉพาะตอนชี้เมาส์ บนมือถือจึงไม่มีใครรู้ว่าย่อหน้ากดฟังได้
+                            "bg-[#eadcc0] text-[#7d6c53] opacity-70 group-hover:opacity-100 focus-visible:opacity-100"
                       )}
                       style={{
                         left: -Math.round(type.padX * 0.62),
@@ -412,6 +438,19 @@ export default function BookReader({
             <br />
             ครอบครัวตรวจและยืนยันเนื้อหาทุกย่อหน้าแล้ว
           </p>
+          <span className="page__no">{no}</span>
+        </div>
+      );
+    }
+
+    if (page.kind === "colophon") {
+      return (
+        <div className="page items-center justify-center text-center" style={pageStyle}>
+          <p className="text-[11px] tracking-[0.34em] text-[#a1917a] uppercase">เกี่ยวกับเล่มนี้</p>
+          <p className="mt-6 max-w-[80%] text-[13px] leading-[1.95] text-[#6b5c48]">
+            ทุกย่อหน้าเรียบเรียงจากถ้อยคำที่{elderName}พูดจริง และครอบครัวตรวจทานแล้วก่อนพิมพ์
+          </p>
+          <p className="mt-6 text-[12px] text-[#9a8a72]">{paragraphs.length} ย่อหน้า · กดย่อหน้าใดก็ได้เพื่อฟังเสียง</p>
           <span className="page__no">{no}</span>
         </div>
       );
@@ -461,18 +500,42 @@ export default function BookReader({
 
       {/* ── แถบบน ── */}
       <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-7">
-        <div className="min-w-0">
-          <p className="truncate font-serif text-[15px] text-[#f0e4cc]">{elderName}</p>
-          <p className="truncate text-[11px] text-[#9d8a6d]">{chapterTitle}</p>
+        <div className="flex min-w-0 items-center gap-2">
+          <Link
+            href={backHref}
+            aria-label="กลับ"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#53432e] text-[#e2d3b4] transition hover:bg-[#2e241a]"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div className="min-w-0">
+            <p className="truncate font-serif text-[15px] text-[#f0e4cc]">{elderName}</p>
+            <p className="truncate text-[11px] text-[#9d8a6d]">{chapterTitle}</p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#53432e] px-3.5 py-1.5 text-[12px] text-[#e2d3b4] transition hover:bg-[#2e241a]"
-        >
-          <Printer size={13} />
-          สั่งพิมพ์เล่มจริง
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => (z >= 1.3 ? 1 : Math.round((z + 0.15) * 100) / 100))}
+            aria-label="เปลี่ยนขนาดตัวอักษร"
+            className={tool}
+          >
+            <span className="font-serif text-[13px]">ก</span>
+            <span className="font-serif text-[17px]">ก</span>
+          </button>
+          <a href={chapterUrl} className={tool} aria-label="ฟังเสียงทั้งบทต่อเนื่อง">
+            <Headphones size={14} />
+            <span className="hidden sm:inline">ฟังทั้งบท</span>
+          </a>
+          <button type="button" onClick={share} className={tool} aria-label="แชร์หนังสือ">
+            <Share2 size={14} />
+            <span className="hidden sm:inline">{shared ? "คัดลอกลิงก์แล้ว" : "แชร์"}</span>
+          </button>
+          <button type="button" onClick={() => window.print()} className={tool} aria-label="สั่งพิมพ์เล่มจริง">
+            <Printer size={14} />
+            <span className="hidden sm:inline">พิมพ์</span>
+          </button>
+        </div>
       </div>
 
       {/* ── เวที ── */}
@@ -551,10 +614,20 @@ export default function BookReader({
           <p className="font-serif text-[13px] text-[#e2d3b4]">
             {shownLabel} / {pages.length}
           </p>
-          <p className="mt-0.5 flex items-center justify-center gap-1 text-[10.5px] text-[#8e7c62]">
-            <Volume2 size={10} />
-            กดย่อหน้าเพื่อฟังเสียง
-          </p>
+          {playing ? (
+            <button
+              type="button"
+              onClick={() => audioRef.current?.pause()}
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#e3b254] px-3 py-1 text-[12px] font-medium text-[#2c2110]"
+            >
+              <Pause size={11} /> กำลังเล่นเสียงของ{elderName} · หยุด
+            </button>
+          ) : (
+            <p className="mt-0.5 flex items-center justify-center gap-1 text-[11px] text-[#a8957a]">
+              <Volume2 size={11} />
+              กดย่อหน้าเพื่อฟังเสียง
+            </p>
+          )}
         </div>
 
         <button

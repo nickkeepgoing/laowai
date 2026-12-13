@@ -6,7 +6,7 @@
  * เพราะฉะนั้นต้องรู้ให้เร็วที่สุด และต้องวัดเป็นเปอร์เซ็นต์ได้
  *
  * ใช้งาน:
- *   npm run test:gemini public/demo/clip-1.wav
+ *   npm run test:gemini public/demo/clip-1.mp3
  *   npm run test:gemini "C:/path/to/เสียงยายจริง.m4a" "บ้านตอนเด็กอยู่แถวไหนคะ"
  *
  * ไม่ต้องมี Supabase ไม่ต้องรัน dev server

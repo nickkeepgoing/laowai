@@ -12,7 +12,7 @@ import { cookies } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ADMIN_EMAILS, hasSupabase } from "./env";
-import { currentUser } from "./supabase/server";
+import { DEV_EMAIL_COOKIE, currentUser } from "./supabase/server";
 
 /**
  * หลักฐานว่าผ่านด่านแล้ว — สร้างได้จากไฟล์นี้เท่านั้น
@@ -24,7 +24,7 @@ declare const adminBrand: unique symbol;
 export type Admin = { email: string; userId: string; readonly [adminBrand]: true };
 
 /** cookie ระบุตัวตนสำหรับโหมด memory เท่านั้น (ไม่มี Supabase ให้ล็อกอินจริง) */
-export const DEV_EMAIL_COOKIE = "laowai_dev_email";
+export { DEV_EMAIL_COOKIE };
 
 /**
  * โหมด memory เปิดให้ใช้ /admin ได้เฉพาะตอน dev/test
