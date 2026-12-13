@@ -871,3 +871,67 @@ export async function adminInbox(
   ]);
   return { pendingCorrections: a.count ?? 0, unreadFeedback: b.count ?? 0 };
 }
+
+/* ── ชุดคำถาม: ฝั่งแอดมิน (เห็นข้อที่ซ่อนด้วย) ── */
+
+export async function adminListBank(admin: Admin): Promise<BankQuestion[]> {
+  const c = adminDb(admin);
+  if (!c) return [...(mem.bank ?? seedBank())].sort((a, b) => a.order - b.order);
+  const { data, error } = await c.from("question_bank").select().order("sort_order");
+  if (error) throw new Error(`question_bank: ${error.message}`);
+  return (data ?? []).map(toBank);
+}
+
+/** เพิ่ม (ไม่มี id) หรือแก้ (มี id) คำถาม 1 ข้อ */
+export async function adminSaveQuestion(
+  admin: Admin,
+  q: { id?: string; topic: string; text: string; hidden: boolean; sensitive: boolean }
+): Promise<void> {
+  const c = adminDb(admin);
+  const all = await adminListBank(admin);
+  const nextOrder = Math.max(0, ...all.filter((x) => x.topic === q.topic).map((x) => x.order)) + 1;
+  if (!c) {
+    mem.bank ??= seedBank();
+    const cur = q.id ? mem.bank.find((x) => x.id === q.id) : undefined;
+    if (cur) Object.assign(cur, { text: q.text, hidden: q.hidden, sensitive: q.sensitive });
+    else mem.bank.push({ id: rid(), topic: q.topic, text: q.text, order: nextOrder, hidden: q.hidden, sensitive: q.sensitive });
+    return;
+  }
+  const { error } = q.id
+    ? await c.from("question_bank").update({ text: q.text, hidden: q.hidden, sensitive: q.sensitive }).eq("id", q.id)
+    : await c.from("question_bank").insert({
+        topic: q.topic,
+        text: q.text,
+        sort_order: nextOrder,
+        hidden: q.hidden,
+        sensitive: q.sensitive,
+      });
+  if (error) throw new Error(error.message);
+}
+
+/** เลื่อนคำถามขึ้น/ลง 1 ตำแหน่งภายในหัวข้อเดียวกัน (สลับลำดับกับข้อข้างเคียง) */
+export async function adminMoveQuestion(admin: Admin, id: string, dir: -1 | 1): Promise<void> {
+  const all = await adminListBank(admin);
+  const me = all.find((x) => x.id === id);
+  if (!me) return;
+  const siblings = all.filter((x) => x.topic === me.topic).sort((a, b) => a.order - b.order);
+  const i = siblings.findIndex((x) => x.id === id);
+  const other = siblings[i + dir];
+  if (!other) return;
+  // ลำดับเดิมอาจซ้ำกันได้ (seed กับข้อใหม่) จึงเขียนลำดับใหม่ทั้งหัวข้อแทนการสลับเลขสองตัว
+  [siblings[i], siblings[i + dir]] = [other, me];
+  const c = adminDb(admin);
+  if (!c) {
+    mem.bank ??= seedBank();
+    siblings.forEach((s, n) => {
+      const row = mem.bank!.find((x) => x.id === s.id);
+      if (row) row.order = n + 1;
+    });
+    return;
+  }
+  for (const [n, s] of siblings.entries()) {
+    if (s.order === n + 1) continue;
+    const { error } = await c.from("question_bank").update({ sort_order: n + 1 }).eq("id", s.id);
+    if (error) throw new Error(error.message);
+  }
+}
