@@ -7,7 +7,7 @@
 
 import { TimeoutError } from "./env";
 import type { AppEvent, Region } from "./types";
-import type { AdminSnapshot } from "./store";
+import type { AdminSnapshot, RelationCategory } from "./store";
 
 /**
  * ระยะการแก้ (Levenshtein) เป็นจำนวนตัวอักษร
@@ -278,3 +278,33 @@ export function failTable(events: AppEvent[]): FailRow[] {
   }
   return [...rows.values()].sort((a, b) => a.route.localeCompare(b.route) || b.ok + b.fail - (a.ok + a.fail));
 }
+
+/* ───────────── ไฟล์ส่งออก ───────────── */
+
+/**
+ * CSV ที่ Excel เปิดภาษาไทยได้ถูก (ใส่ BOM)
+ * กันสูตรแฝง: ช่องที่ขึ้นต้นด้วย = + - @ จะถูกเติม ' ข้างหน้า ไม่งั้นข้อความที่ครอบครัวพิมพ์
+ * อาจกลายเป็นสูตร Excel ตอนนักวิจัยเปิดไฟล์
+ */
+export function toCsv(
+  columns: string[],
+  rows: (string | number | boolean | null | undefined)[][]
+): string {
+  const cell = (v: string | number | boolean | null | undefined) => {
+    let s = v === null || v === undefined ? "" : String(v);
+    if (/^[=+\-@]/.test(s)) s = `'${s}`;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return "\uFEFF" + [columns, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+export const toJsonl = (rows: object[]): string => rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+
+/** ป้ายของหมวดความสัมพันธ์ (เก็บเป็นหมวด ไม่ใช่ข้อความเต็ม เพราะข้อความมีชื่อหลานอยู่) */
+export const RELATION_LABEL: Record<RelationCategory, string> = {
+  grandmother: "ยาย/ย่า",
+  grandfather: "ตา/ปู่",
+  parent: "พ่อ/แม่",
+  relative: "ญาติอื่น",
+  other: "อื่น ๆ",
+};

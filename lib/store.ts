@@ -935,3 +935,246 @@ export async function adminMoveQuestion(admin: Admin, id: string, dir: -1 | 1): 
     if (error) throw new Error(error.message);
   }
 }
+
+/* ── คลังคำถิ่น ── */
+
+/** คู่คำถิ่น + ธงว่าผูกกับเสียงได้ไหม (session ยอมให้ใช้เสียงฝึก AI) */
+export type AdminCorrection = Correction & { audioConsent: boolean };
+
+export async function adminCorrections(admin: Admin): Promise<AdminCorrection[]> {
+  const c = adminDb(admin);
+  if (!c) {
+    return mem.corrections.map((x) => {
+      const sid = mem.clips.find((cl) => cl.id === x.clipId)?.sessionId;
+      const s = mem.sessions.find((ss) => ss.id === sid);
+      return { ...x, status: x.status ?? "pending", audioConsent: s?.audioTrainingConsent === true };
+    });
+  }
+  const rows = (await readAll(c, "corrections", "*")).map(toCorrection);
+  const clipIds = [...new Set(rows.map((r) => r.clipId).filter((x): x is string => Boolean(x)))];
+  const consentOfClip = new Map<string, boolean>();
+  // ponytail: in() ทีละ 200 id ถ้าคู่ที่ผูกเสียงมีเป็นหมื่น ค่อยย้ายไปทำเป็น SQL view
+  for (let i = 0; i < clipIds.length; i += 200) {
+    const { data, error } = await c
+      .from("clips")
+      .select("id, sessions(audio_training_consent)")
+      .in("id", clipIds.slice(i, i + 200));
+    if (error) throw new Error(error.message);
+    for (const d of (data ?? []) as unknown as { id: string; sessions: { audio_training_consent: boolean } | null }[]) {
+      consentOfClip.set(d.id, d.sessions?.audio_training_consent === true);
+    }
+  }
+  return rows.map((r) => ({ ...r, audioConsent: r.clipId ? consentOfClip.get(r.clipId) === true : false }));
+}
+
+export async function adminReviewCorrection(
+  admin: Admin,
+  id: string,
+  status: CorrectionStatus
+): Promise<void> {
+  const reviewedBy = status === "pending" ? null : admin.email;
+  const reviewedAt = status === "pending" ? null : new Date().toISOString();
+  const c = adminDb(admin);
+  if (!c) {
+    const x = mem.corrections.find((r) => r.id === id);
+    if (x) Object.assign(x, { status, reviewedBy, reviewedAt });
+    return;
+  }
+  const { error } = await c
+    .from("corrections")
+    .update({ status, reviewed_by: reviewedBy, reviewed_at: reviewedAt })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/* ── ข้อมูลวิจัย ── */
+
+/** บันทึกว่าทีมงานคนไหนเปิดดูเนื้อหาจริงอะไร — ต้องรอให้บันทึกสำเร็จก่อนแสดงเนื้อหา */
+async function logAccess(admin: Admin, sessionId: string | null, viewed: string): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) {
+    mem.accessLog.push({ id: rid(), adminEmail: admin.email, sessionId, viewed, createdAt: new Date().toISOString() });
+    return;
+  }
+  const { error } = await c.from("admin_access_log").insert({ admin_email: admin.email, session_id: sessionId, viewed });
+  // บันทึกไม่ได้ = ห้ามเปิดเนื้อหา ไม่งั้นการเปิดครั้งนี้จะไม่มีร่องรอย
+  if (error) throw new Error(`บันทึกการเข้าถึงไม่สำเร็จ จึงยังเปิดเนื้อหาไม่ได้: ${error.message}`);
+}
+
+export type SessionDetail = {
+  session: AdminSession;
+  clips: Pick<Clip, "id" | "question" | "audioUrl" | "durationMs" | "transcript" | "claims">[];
+  chapters: Pick<Chapter, "id" | "title" | "approved" | "paragraphs">[];
+};
+
+/**
+ * เนื้อหาจริงของ 1 ครอบครัว — เปิดได้เฉพาะ session ที่ยอมให้วิจัย และทุกครั้งถูกบันทึก
+ * คืน "forbidden" ถ้าไม่ได้ยินยอม (แม้คนเปิดจะเป็นแอดมินก็ตาม)
+ * ไม่ส่งชื่อผู้สูงอายุและความสัมพันธ์ออกไป เพราะงานวิจัยไม่จำเป็นต้องรู้
+ */
+export async function adminSessionDetail(
+  admin: Admin,
+  id: string
+): Promise<SessionDetail | "forbidden" | null> {
+  const c = adminDb(admin);
+  let raw: (Session & { userId?: string | null }) | null;
+  if (!c) raw = mem.sessions.find((s) => s.id === id) ?? null;
+  else {
+    const { data } = await c.from("sessions").select().eq("id", id).maybeSingle();
+    raw = data ? { ...toSession(data), userId: (data.user_id as string | null) ?? null } : null;
+  }
+  if (!raw) return null;
+  if (raw.researchConsent !== true) return "forbidden";
+
+  await logAccess(admin, id, "บทถอดเสียง เสียง และย่อหน้า");
+
+  let clips: Clip[];
+  let chapters: Chapter[];
+  if (!c) {
+    clips = mem.clips.filter((x) => x.sessionId === id);
+    chapters = mem.chapters.filter((x) => x.sessionId === id);
+  } else {
+    const [a, b] = await Promise.all([
+      c.from("clips").select().eq("session_id", id).order("created_at"),
+      c.from("chapters").select().eq("session_id", id).order("created_at"),
+    ]);
+    clips = (a.data ?? []).map(toClip);
+    chapters = (b.data ?? []).map(toChapter);
+  }
+  return {
+    session: toAdminSession(raw),
+    clips: clips.map(({ id, question, audioUrl, durationMs, transcript, claims }) => ({
+      id,
+      question,
+      audioUrl,
+      durationMs,
+      transcript,
+      claims,
+    })),
+    chapters: chapters.map(({ id, title, approved, paragraphs }) => ({ id, title, approved, paragraphs })),
+  };
+}
+
+/** บทถอดเสียงของ session ที่ยอมให้วิจัยเท่านั้น สำหรับไฟล์ส่งออก — บันทึกการเข้าถึงทุกครั้ง */
+export async function adminConsentedTranscripts(
+  admin: Admin
+): Promise<{ sessionId: string; topic: string; region: Region | null; question: string; transcript: string; durationMs: number }[]> {
+  const snap = await adminSnapshot(admin, null);
+  const ok = new Map(snap.sessions.filter((s) => s.researchConsent).map((s) => [s.id, s]));
+  await logAccess(admin, null, `ส่งออกบทถอดเสียง ${ok.size} ครอบครัว`);
+  const c = adminDb(admin);
+  let clips: Clip[] = [];
+  if (!c) clips = mem.clips.filter((x) => ok.has(x.sessionId));
+  else {
+    const ids = [...ok.keys()];
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data, error } = await c.from("clips").select().in("session_id", ids.slice(i, i + 200));
+      if (error) throw new Error(error.message);
+      clips.push(...(data ?? []).map(toClip));
+    }
+  }
+  return clips.map((x) => ({
+    sessionId: x.sessionId,
+    topic: ok.get(x.sessionId)?.topic ?? "",
+    region: ok.get(x.sessionId)?.region ?? null,
+    question: x.question,
+    transcript: x.transcript,
+    durationMs: x.durationMs,
+  }));
+}
+
+/* ── ความเป็นส่วนตัว ── */
+
+export async function adminDeletionLog(admin: Admin, limit = 100): Promise<DeletionLog[]> {
+  const c = adminDb(admin);
+  if (!c) return [...mem.deletionLog].reverse().slice(0, limit);
+  const { data, error } = await c.from("deletion_log").select().order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error(`deletion_log: ${error.message}`);
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    sessionId: d.session_id,
+    userId: d.user_id,
+    clipsRemoved: d.clips_removed,
+    claimsRemoved: d.claims_removed,
+    paragraphsRemoved: d.paragraphs_removed,
+    correctionsRemoved: d.corrections_removed,
+    createdAt: d.created_at,
+  }));
+}
+
+export async function adminAccessLog(admin: Admin, limit = 100): Promise<AdminAccessLog[]> {
+  const c = adminDb(admin);
+  if (!c) return [...mem.accessLog].reverse().slice(0, limit);
+  const { data, error } = await c.from("admin_access_log").select().order("created_at", { ascending: false }).limit(limit);
+  if (error) throw new Error(`admin_access_log: ${error.message}`);
+  return (data ?? []).map((d) => ({
+    id: d.id,
+    adminEmail: d.admin_email,
+    sessionId: d.session_id,
+    viewed: d.viewed,
+    createdAt: d.created_at,
+  }));
+}
+
+/**
+ * เพิกถอนลิงก์หนังสือ — ออก token ใหม่ ลิงก์และ QR เดิมใช้ไม่ได้ทันที
+ * ครอบครัวเห็นลิงก์ใหม่ในหน้าตรวจของตัวเอง ทีมงานจึงไม่ต้องรู้ลิงก์ใหม่
+ */
+export async function adminRevokeShareToken(admin: Admin, token: string): Promise<boolean> {
+  const c = adminDb(admin);
+  if (!c) {
+    const ch = mem.chapters.find((x) => x.shareToken === token);
+    if (!ch) return false;
+    ch.shareToken = newToken();
+    return true;
+  }
+  const { data, error } = await c
+    .from("chapters")
+    .update({ share_token: newToken() })
+    .eq("share_token", token)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data?.length ?? 0) > 0;
+}
+
+/* ── ความเห็นผู้ใช้ ── */
+
+export async function adminFeedbackList(admin: Admin, since: string | null): Promise<Feedback[]> {
+  const c = adminDb(admin);
+  if (!c) return mem.feedback.filter((f) => !since || f.createdAt >= since).reverse();
+  return (await readAll(c, "feedback", "*", since)).map(toFeedback).reverse();
+}
+
+export async function adminMarkFeedback(admin: Admin, id: string, read: boolean): Promise<void> {
+  const c = adminDb(admin);
+  if (!c) {
+    const f = mem.feedback.find((x) => x.id === id);
+    if (f) f.read = read;
+    return;
+  }
+  const { error } = await c.from("feedback").update({ read }).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+/* ── สุขภาพระบบ ── */
+
+/** พื้นที่ที่ไฟล์เสียงใช้ (ไบต์) — null ถ้าอ่านไม่ได้ */
+export async function adminStorageBytes(admin: Admin): Promise<number | null> {
+  const c = adminDb(admin);
+  if (!c) {
+    // โหมด memory เก็บเสียงเป็น data URL ขนาดจริงประมาณ 3/4 ของความยาว base64
+    const urls = [...mem.clips.map((x) => x.audioUrl), ...mem.sessions.map((s) => s.consentAudioUrl ?? "")];
+    return Math.round(urls.reduce((n, u) => n + u.length * 0.75, 0));
+  }
+  try {
+    let total = 0;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await c.storage.from(AUDIO_BUCKET).list("", { limit: 1000, offset });
+      if (error) return null;
+      total += (data ?? []).reduce((n, f) => n + (Number(f.metadata?.size) || 0), 0);
+      if ((data?.length ?? 0) < 1000) return total;
+    }
+  } catch {
+    return null;
+  }
+}
