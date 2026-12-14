@@ -321,7 +321,7 @@ export default function InterviewClient({
                 <Square size={18} /> หยุดอัด
               </Button>
             ) : (
-              <Button size="lg" onClick={rec.start} disabled={analyzing}>
+              <Button size="lg" variant="warm" onClick={rec.start} disabled={analyzing}>
                 <Mic size={18} /> กดอัดคำตอบ
               </Button>
             )}

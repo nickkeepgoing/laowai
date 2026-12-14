@@ -31,44 +31,52 @@ export default function BottomTabs({ signedIn }: { signedIn: boolean }) {
 
   // ซ่อนบนจอกว้าง (lg+) เพราะแถบบนมีลิงก์ครบแล้ว
   return (
-      <nav
-        className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 backdrop-blur-xl lg:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        aria-label="เมนูหลัก"
-      >
-        <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
-          <Tab
-            href="/library"
-            icon={LayoutGrid}
-            label="คลัง"
-            fullLabel="คลังความทรงจำ"
-            active={atLibrary}
-          />
+    <nav
+      className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 backdrop-blur-xl lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      aria-label="เมนูหลัก"
+    >
+      <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
+        <Tab
+          href="/library"
+          icon={LayoutGrid}
+          label="คลัง"
+          fullLabel="คลังความทรงจำ"
+          active={atLibrary}
+        />
 
-          {/* ปุ่มกลาง — งานหลักของแอป จึงยกสูงและใช้สีปุ่มหลัก */}
-          <Link
-            href="/interview/new"
-            aria-label="เริ่มสัมภาษณ์"
-            aria-current={pathname === "/interview/new" ? "page" : undefined}
-            className="group relative -mt-5 flex w-20 shrink-0 flex-col items-center"
+        {/* ปุ่มกลาง — งานหลักของแอป จึงยกสูงและใช้สีปุ่มหลัก */}
+        <Link
+          href="/interview/new"
+          aria-label="เริ่มสัมภาษณ์"
+          aria-current={pathname === "/interview/new" ? "page" : undefined}
+          className="group relative -mt-5 flex w-20 shrink-0 flex-col items-center"
+        >
+          <span
+            className={clsx(
+              "grid h-14 w-14 place-items-center rounded-full transition",
+              pathname === "/interview/new"
+                ? "btn-warm ring-4 ring-gold-200"
+                : "btn-warm",
+            )}
           >
-            <span
-              className={clsx(
-                "grid h-14 w-14 place-items-center rounded-full text-paper-50 shadow-[0_10px_26px_-8px_rgba(26,37,57,0.7)] transition",
-                pathname === "/interview/new"
-                  ? "bg-ink-900 ring-4 ring-gold-200"
-                  : "bg-ink-800 group-hover:bg-ink-700"
-              )}
-            >
-              <Mic size={24} />
-            </span>
-            <span className="mt-1 text-[12.5px] leading-tight text-earth-700">เริ่มเล่า</span>
-          </Link>
+            <Mic size={24} />
+          </span>
+          <span className="mt-1 text-[12.5px] leading-tight text-earth-700">
+            เริ่มเล่า
+          </span>
+        </Link>
 
-          {/* บัญชีย้ายไปเป็นรูปโปรไฟล์มุมขวาบน (เหมือน Facebook) แท็บนี้จึงเป็นหนังสือแทน */}
-          <Tab href="/library#books" icon={BookOpen} label="หนังสือ" fullLabel="หนังสือของครอบครัว" active={false} />
-        </div>
-      </nav>
+        {/* บัญชีย้ายไปเป็นรูปโปรไฟล์มุมขวาบน (เหมือน Facebook) แท็บนี้จึงเป็นหนังสือแทน */}
+        <Tab
+          href="/library#books"
+          icon={BookOpen}
+          label="หนังสือ"
+          fullLabel="หนังสือของครอบครัว"
+          active={false}
+        />
+      </div>
+    </nav>
   );
 }
 
@@ -96,7 +104,7 @@ function Tab({
       className={clsx(
         // min-h-15 = 60px ใหญ่กว่าเกณฑ์ 44px เพราะเป็นปลายทางหลักที่ถูกกดบ่อยที่สุด
         "flex min-h-15 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl transition",
-        active ? "text-earth-900" : "text-earth-700 hover:bg-paper-200"
+        active ? "text-earth-900" : "text-earth-700 hover:bg-paper-200",
       )}
     >
       <Icon size={22} />
@@ -105,7 +113,7 @@ function Tab({
       <span
         className={clsx(
           "h-0.5 w-6 rounded-full transition",
-          active ? "bg-gold-400" : "bg-transparent"
+          active ? "bg-gold-400" : "bg-transparent",
         )}
         aria-hidden
       />

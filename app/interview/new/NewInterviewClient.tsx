@@ -244,13 +244,15 @@ export default function NewInterviewClient({
 
           <div>
             <Label>อยากเริ่มจากหัวข้อไหน</Label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="หัวข้อ">
               {topics.map((t) => (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => setTopic(t.id)}
-                  className={choice(topic === t.id)}
+                  role="radio"
+                  aria-checked={topic === t.id}
+                  className={`${choice(topic === t.id)} whitespace-nowrap !rounded-full`}
                 >
                   {t.icon} {t.title}
                 </button>

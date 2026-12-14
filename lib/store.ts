@@ -108,12 +108,10 @@ export async function putAudio(file: Blob, name: string): Promise<string> {
     return `data:${file.type || "audio/webm"};base64,${b64}`;
   }
   const path = `${Date.now()}-${name}`;
-  const { error } = await client.storage
-    .from(AUDIO_BUCKET)
-    .upload(path, file, {
-      contentType: file.type || "audio/webm",
-      upsert: false,
-    });
+  const { error } = await client.storage.from(AUDIO_BUCKET).upload(path, file, {
+    contentType: file.type || "audio/webm",
+    upsert: false,
+  });
   if (error) throw new Error(`อัปโหลดเสียงไม่สำเร็จ: ${error.message}`);
   return client.storage.from(AUDIO_BUCKET).getPublicUrl(path).data.publicUrl;
 }
@@ -662,27 +660,30 @@ const toBank = (d: Record<string, unknown>): BankQuestion => ({
 });
 
 function topicsFromBank(rows: BankQuestion[]): Topic[] {
-  return jsonTopics.map((t) => ({
-    ...t,
-    questions: rows
-      .filter((q) => q.topic === t.id && !q.hidden)
-      .sort((a, b) => a.order - b.order)
-      .map((q) => ({
-        id: q.id,
-        text: q.text,
-        ...(q.sensitive ? { sensitive: true } : {}),
-      })),
-  }));
+  const seed = seedBank();
+  return jsonTopics.map((t) => {
+    // หัวข้อที่เพิ่มใน questions.json ทีหลัง และยังไม่ได้รัน SQL ใส่ฐานข้อมูล → ใช้คำถามจากไฟล์ไปก่อน
+    const own = rows.some((q) => q.topic === t.id) ? rows : seed;
+    return {
+      ...t,
+      questions: own
+        .filter((q) => q.topic === t.id && !q.hidden)
+        .sort((a, b) => a.order - b.order)
+        .map((q) => ({
+          id: q.id,
+          text: q.text,
+          ...(q.sensitive ? { sensitive: true } : {}),
+        })),
+    };
+  });
 }
 
 /** หัวข้อทั้งหมดพร้อมคำถามที่ไม่ได้ซ่อน — ใช้แทน `topics` จาก lib/demo ในหน้าจริง */
 export async function listTopics(): Promise<Topic[]> {
   const client = plain();
   if (!client) return topicsFromBank(mem.bank ?? seedBank());
-  const { data, error } = await client
-    .from("question_bank")
-    .select()
-    .eq("hidden", false);
+  // อ่านรวมข้อที่ซ่อน เพื่อแยกให้ออกว่าหัวข้อไหน "ยังไม่ได้ seed" กับหัวข้อไหน "ซ่อนหมดทุกข้อ"
+  const { data, error } = await client.from("question_bank").select();
   // ตารางยังไม่ได้สร้าง หรือว่าง = ยังไม่ได้รัน schema v3 → ใช้ไฟล์เดิมไปก่อน แอปต้องไม่พัง
   if (error || !data?.length) return topicsFromBank(seedBank());
   return topicsFromBank(data.map(toBank));
@@ -1300,9 +1301,7 @@ export async function adminSessionDetail(
 }
 
 /** บทถอดเสียงของ session ที่ยอมให้วิจัยเท่านั้น สำหรับไฟล์ส่งออก — บันทึกการเข้าถึงทุกครั้ง */
-export async function adminConsentedTranscripts(
-  admin: Admin,
-): Promise<
+export async function adminConsentedTranscripts(admin: Admin): Promise<
   {
     sessionId: string;
     topic: string;
@@ -1647,14 +1646,12 @@ export async function adminInviteCreate(
       expiresAt,
     });
   } else {
-    const { error } = await c
-      .from("admin_invites")
-      .insert({
-        token_hash: tokenHash,
-        role,
-        created_by: admin.email,
-        expires_at: expiresAt,
-      });
+    const { error } = await c.from("admin_invites").insert({
+      token_hash: tokenHash,
+      role,
+      created_by: admin.email,
+      expires_at: expiresAt,
+    });
     if (error)
       throw new Error(
         `admin_invites: ${error.message} (รัน SQL ส่วน v7 แล้วหรือยัง)`,
@@ -1763,13 +1760,11 @@ export async function acceptInvite(
   const current = await teamRole(email);
   const role: AdminRole = current === "owner" ? "owner" : data.role;
   await upsertMember(c, email, role, `ลิงก์เชิญจาก ${data.created_by}`);
-  await c
-    .from("admin_access_log")
-    .insert({
-      admin_email: email,
-      session_id: null,
-      viewed: `รับคำเชิญเข้าทีม (${role}) จาก ${data.created_by}`,
-    });
+  await c.from("admin_access_log").insert({
+    admin_email: email,
+    session_id: null,
+    viewed: `รับคำเชิญเข้าทีม (${role}) จาก ${data.created_by}`,
+  });
   return role;
 }
 
@@ -1830,14 +1825,12 @@ export async function adminSetContactUrl(
   const c = adminDb(admin);
   if (!c) mem.contactUrl = url;
   else {
-    const { error } = await c
-      .from("site_settings")
-      .upsert({
-        key: "contact_url",
-        value: url,
-        updated_by: admin.email,
-        updated_at: new Date().toISOString(),
-      });
+    const { error } = await c.from("site_settings").upsert({
+      key: "contact_url",
+      value: url,
+      updated_by: admin.email,
+      updated_at: new Date().toISOString(),
+    });
     if (error)
       throw new Error(
         `site_settings: ${error.message} (รัน SQL ส่วน v6 ใน supabase/schema.sql แล้วหรือยัง)`,

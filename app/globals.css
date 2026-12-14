@@ -178,6 +178,16 @@ body {
   font-weight: 600;
 }
 
+/*
+ * หัวเรื่องทุกตัวในแอปใช้ฟอนต์หัวเรื่องเดียวกัน — ของเดิมบางหัว (เช่น "ท่านคือใคร" ในหน้าเริ่มสัมภาษณ์)
+ * ไม่ได้ใส่ font-serif จึงเป็นฟอนต์เนื้อหาบางเฉียบ ปนกับหัวอื่นที่หนา ดูไม่เป็นชุดเดียวกัน
+ * ยกเว้นหน้าหนังสือ ซึ่งใช้ตัวมีเชิงของตัวเอง
+ */
+body:not(:has(.book-reader)) :where(h1, h2, h3) {
+  font-family: var(--font-serif);
+  font-weight: 600;
+}
+
 h1 {
   line-height: 1.18;
 }
@@ -256,6 +266,20 @@ body:has(.app-shell) {
 }
 
 /* ป้ายเล็กหัวหมวด — ยืมจากหน้า landing แนว fintech ที่ใช้ป้าย "Key Features" */
+/* ปุ่มเริ่มอัด/เล่าเรื่อง — ทองอุ่น ตัวอักษรเข้ม
+ * ของเดิมเป็นกรมท่าเข้มจัด เจ้าของโปรเจกต์บอกว่าหนักและไม่เข้ากับโทนกระดาษทอง
+ * ปุ่มหลักทั่วไป (บันทึก ยืนยัน) ยังเป็นกรมท่า ทองใช้เฉพาะ "งานหลัก" ของแอป จะได้เด่นกว่าปุ่มอื่น */
+.btn-warm {
+  background: linear-gradient(180deg, #f4d68c 0%, #e3b254 100%);
+  color: var(--color-earth-900);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 10px 24px -12px rgba(140, 104, 58, 0.75);
+}
+.btn-warm:hover {
+  background: linear-gradient(180deg, #f7df9f 0%, #e9bd63 100%);
+}
+
 .pill-badge {
   display: inline-flex;
   align-items: center;

@@ -140,7 +140,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
             >
               <Link
                 href="/interview/new"
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-ink-800 px-5 py-2.5 font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(33,26,18,0.65)] transition hover:bg-ink-700"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl btn-warm px-5 py-2.5 font-medium transition"
               >
                 <Mic size={19} /> เริ่มเก็บเรื่อง
               </Link>
@@ -302,7 +302,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
               n: "01",
               icon: Mic,
               t: "เปิดคำถามแล้วกดอัด",
-              d: "เรามีชุดคำถามตามช่วงชีวิต 5 หัวข้อ 36 คำถาม อ่านให้ท่านฟังแล้วกดปุ่มเดียว อัดทีละ 1–3 นาที ไม่ต้องเปิดแอปทิ้งไว้",
+              d: "เรามีชุดคำถามตามช่วงชีวิต 11 หัวข้อ 71 คำถาม อ่านให้ท่านฟังแล้วกดปุ่มเดียว อัดทีละ 1–3 นาที ไม่ต้องเปิดแอปทิ้งไว้",
               art: <StepRecord />,
             },
             {
@@ -785,7 +785,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
           </p>
           <Link
             href="/interview/new"
-            className="mt-9 inline-flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink-800 px-8 text-lg font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(33,26,18,0.65)] transition hover:bg-ink-700"
+            className="mt-9 inline-flex min-h-14 items-center gap-2.5 rounded-2xl btn-warm px-8 text-lg font-medium transition"
           >
             เริ่มเก็บเรื่อง <ArrowRight size={19} />
           </Link>
@@ -800,7 +800,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
       <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-paper-50/95 px-4 py-3 backdrop-blur-xl md:hidden">
         <Link
           href="/interview/new"
-          className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink-800 font-medium text-paper-50"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-full btn-warm font-medium"
         >
           <Mic size={18} /> เริ่มเก็บเรื่อง
         </Link>
