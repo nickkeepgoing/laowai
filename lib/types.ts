@@ -276,6 +276,19 @@ export type TeamMember = {
   email: string;
   addedBy: string;
   createdAt: string;
+  /** owner = เพิ่ม/เอาออก/เปลี่ยนสิทธิ์คนอื่นได้ เท่ากับคนใน ADMIN_EMAILS · ไม่มีค่า = admin (แถวเก่าก่อน v7) */
+  role?: AdminRole;
+};
+
+export type AdminRole = "owner" | "admin";
+
+/** ลิงก์เชิญเข้าทีม — เก็บแค่ hash ของ token ตัวจริงไม่อยู่ในฐานข้อมูล */
+export type AdminInvite = {
+  id: string;
+  role: AdminRole;
+  createdBy: string;
+  createdAt: string;
+  expiresAt: string;
 };
 
 /** ชื่อและรูปที่ผู้ใช้ตั้งเองในหน้า /account (ชนะชื่อ/รูปจาก Google) */

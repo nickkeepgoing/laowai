@@ -523,3 +523,36 @@ create table if not exists site_settings (
 alter table site_settings enable row level security;
 -- ไม่มี policy → อ่าน/เขียนได้เฉพาะ service role (หน้าเว็บอ่านผ่าน server แล้วส่งแค่ค่าที่ต้องใช้)
 revoke all on site_settings from anon, authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v7: สิทธิ์ในทีม (เจ้าของ/แอดมิน) + ลิงก์เชิญ + ที่เก็บรูปโปรไฟล์
+-- เจ้าของเพิ่มเจ้าของคนอื่นได้จากหน้าเว็บ ไม่ต้องแก้ ADMIN_EMAILS บน Vercel อีก
+-- (ADMIN_EMAILS ยังใช้ได้ เป็นทางสำรองตอนตั้งระบบครั้งแรกหรือกู้คืน)
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+alter table admin_members add column if not exists role text not null default 'admin';
+alter table admin_members drop constraint if exists admin_members_role_chk;
+alter table admin_members add constraint admin_members_role_chk check (role in ('owner', 'admin'));
+
+-- เก็บแค่ sha256 ของ token — ตัวลิงก์จริงอยู่ในแชตของคนที่ได้รับเท่านั้น
+create table if not exists admin_invites (
+  id          uuid primary key default gen_random_uuid(),
+  token_hash  text not null unique,
+  role        text not null check (role in ('owner', 'admin')),
+  created_by  text not null,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null,
+  used_at     timestamptz,
+  used_by     text
+);
+alter table admin_invites enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะ service role บนเซิร์ฟเวอร์
+revoke all on admin_invites from anon, authenticated;
+
+-- รูปโปรไฟล์: อ่านได้สาธารณะ (แสดงในเมนู) แต่ไม่มี policy ให้เขียน
+-- → อัปโหลดได้ทางเซิร์ฟเวอร์ (service role) เท่านั้น ซึ่งตรวจชนิดไฟล์และขนาดก่อนแล้ว
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
