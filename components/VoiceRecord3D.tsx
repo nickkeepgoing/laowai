@@ -48,7 +48,7 @@ function Record() {
           <mesh key={i} position={[0, 0, 0.002]}>
             <ringGeometry args={[g.r, g.r + 0.012, 96]} />
             <meshBasicMaterial
-              color="#6d4cf0"
+              color="#c9953a"
               transparent
               opacity={g.op}
               side={THREE.DoubleSide}
@@ -59,23 +59,23 @@ function Record() {
         {/* ป้ายกลางแผ่น */}
         <mesh position={[0, 0, 0.004]}>
           <circleGeometry args={[0.42, 48]} />
-          <meshBasicMaterial color="#8b6cff" side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#e3b254" side={THREE.DoubleSide} />
         </mesh>
         <mesh position={[0, 0, 0.006]}>
           <ringGeometry args={[0.3, 0.315, 48]} />
-          <meshBasicMaterial color="#f7f7fc" transparent opacity={0.7} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#fdf8ef" transparent opacity={0.7} side={THREE.DoubleSide} />
         </mesh>
 
         {/* รูตรงกลาง */}
         <mesh position={[0, 0, 0.008]}>
           <circleGeometry args={[0.055, 24]} />
-          <meshBasicMaterial color="#f7f7fc" side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#fdf8ef" side={THREE.DoubleSide} />
         </mesh>
 
         {/* แสงสะท้อนพาดแผ่น ทำให้ไม่แบน */}
         <mesh position={[0, 0, 0.003]} rotation={[0, 0, 0.6]}>
           <planeGeometry args={[3.4, 0.5]} />
-          <meshBasicMaterial color="#ede9fe" transparent opacity={0.07} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#f8e3ad" transparent opacity={0.07} side={THREE.DoubleSide} />
         </mesh>
       </group>
 
@@ -103,7 +103,7 @@ function FloatingRings() {
       {[0, 1, 2].map((i) => (
         <mesh key={i}>
           <ringGeometry args={[1.72, 1.745, 96]} />
-          <meshBasicMaterial color="#6d4cf0" transparent opacity={0.4} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#c9953a" transparent opacity={0.4} side={THREE.DoubleSide} />
         </mesh>
       ))}
     </group>

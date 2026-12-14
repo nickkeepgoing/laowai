@@ -56,7 +56,7 @@ function WaveMesh() {
       </bufferGeometry>
       <pointsMaterial
         size={0.035}
-        color="#6d4cf0"
+        color="#c9953a"
         transparent
         opacity={0.75}
         sizeAttenuation

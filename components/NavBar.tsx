@@ -108,7 +108,7 @@ export default function NavBar({
             {/* มือถือใช้ปุ่มไมค์กลางแท็บล่างแทน — ไม่ให้มีปุ่มเริ่มซ้ำกันในจอเดียว */}
             <Link
               href="/interview/new"
-              className="hidden min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-5 font-medium text-paper-50 shadow-[0_10px_24px_-10px_rgba(91,70,220,0.7)] transition hover:bg-ink-700 md:inline-flex"
+              className="hidden min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-5 font-medium text-paper-50 shadow-[0_10px_24px_-10px_rgba(26,37,57,0.7)] transition hover:bg-ink-700 md:inline-flex"
             >
               <Plus size={18} /> เล่าเรื่องใหม่
             </Link>
@@ -130,7 +130,7 @@ export default function NavBar({
       <nav
         className={clsx(
           "pointer-events-auto mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-full border border-paper-300 bg-paper-50/90 px-3 py-2 backdrop-blur-xl transition-shadow sm:px-4",
-          scrolled && "shadow-[0_12px_32px_-16px_rgba(30,27,75,0.35)]"
+          scrolled && "shadow-[0_12px_32px_-16px_rgba(60,45,28,0.35)]"
         )}
       >
         <Link href="/" aria-label="เล่าไว้ — หน้าหลัก" className="flex min-h-11 items-center">
@@ -157,7 +157,7 @@ export default function NavBar({
               </Link>
               <Link
                 href="/interview/new"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-5 text-sm font-medium text-paper-50 shadow-[0_10px_24px_-10px_rgba(91,70,220,0.7)] transition hover:bg-ink-700"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-800 px-5 text-sm font-medium text-paper-50 shadow-[0_10px_24px_-10px_rgba(26,37,57,0.7)] transition hover:bg-ink-700"
               >
                 <Mic size={15} /> เริ่มเก็บเรื่อง
               </Link>
@@ -176,7 +176,7 @@ export default function NavBar({
       </nav>
 
       {open && (
-        <div className="pointer-events-auto mx-auto mt-2 max-w-5xl rounded-3xl border border-paper-300 bg-paper-50 p-2 shadow-[0_18px_40px_-18px_rgba(30,27,75,0.45)] lg:hidden">
+        <div className="pointer-events-auto mx-auto mt-2 max-w-5xl rounded-3xl border border-paper-300 bg-paper-50 p-2 shadow-[0_18px_40px_-18px_rgba(60,45,28,0.45)] lg:hidden">
           {PUBLIC_LINKS.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-2xl px-5 text-earth-800 hover:bg-paper-100">
               {l.label}

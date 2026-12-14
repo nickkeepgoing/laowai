@@ -90,7 +90,7 @@ export default function Sheet({
     >
       <div
         className={clsx(
-          "relative bg-paper-50 p-6 pb-8 text-earth-800 shadow-[0_-12px_48px_-16px_rgba(20,18,48,0.4)]",
+          "relative bg-paper-50 p-6 pb-8 text-earth-800 shadow-[0_-12px_48px_-16px_rgba(33,26,18,0.4)]",
           "rounded-t-3xl sm:rounded-3xl"
         )}
       >

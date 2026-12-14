@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, ClipboardCheck, Mic, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Mic } from "lucide-react";
 import { Suspense } from "react";
 import clsx from "clsx";
 import { Progress } from "@/components/ui";
@@ -59,61 +59,21 @@ export default async function DashboardPage() {
   const hour = new Date().getHours();
   const greet = hour < 12 ? "สวัสดีตอนเช้า" : hour < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
 
-  /* ───────── ยังไม่มีข้อมูล: สอนให้เริ่ม ไม่ใช่โชว์หน้าว่าง ───────── */
+  /* ───────── ยังไม่มีข้อมูล: ปุ่มเริ่มอัดใหญ่ ๆ ปุ่มเดียว ─────────
+   * ของเดิมมีการ์ดสอน 3 ขั้น ("บอกเราว่าท่านคือใคร / ขอความยินยอม / ตรวจแล้วได้หนังสือ")
+   * แต่คนที่ล็อกอินแล้วอ่านหน้าแรกมาแล้ว รู้แล้วว่าแอปทำอะไร การ์ดสอนจึงแค่ขวางทาง
+   */
   if (sessions.length === 0) {
     return (
       <Page width="app">
-        <Greeting
-          muted={`${greet} คุณ${firstName}`}
-          strong="มาเก็บเรื่องแรกของท่านกัน"
-          sub="ไม่ต้องเตรียมอะไรเลย แค่นั่งข้างท่าน แล้วอ่านคำถามให้ท่านฟัง ที่เหลือเราจัดการให้"
-        />
-
-        <CardRow>
-          {[
-            {
-              n: 1,
-              icon: Users,
-              t: "บอกเราว่าท่านคือใคร",
-              d: "ชื่อที่ใช้เรียก ภาค และความถี่ที่คุณได้กลับไปเจอท่าน",
-              tag: "ไม่ถึงนาที",
-            },
-            {
-              n: 2,
-              icon: Mic,
-              t: "ขอความยินยอมแล้วกดอัด",
-              d: "อ่าน 4 ประโยคให้ท่านฟัง แล้วถามทีละคำถาม",
-              tag: "ท่านเป็นคนตัดสิน",
-            },
-            {
-              n: 3,
-              icon: BookOpen,
-              t: "ตรวจแล้วได้หนังสือ",
-              d: "AI เรียบเรียงให้ คุณตรวจ แล้วได้หนังสือพร้อม QR ฟังเสียงจริง",
-              tag: "ทุกย่อหน้ามีหลักฐาน",
-            },
-          ].map((s) => (
-            <div key={s.n} className="app-card relative p-5">
-              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-ink-800 text-paper-50">
-                <s.icon size={20} />
-              </span>
-              <h2 className="mt-5 text-xl leading-snug font-medium text-earth-900">{s.t}</h2>
-              <p className="mt-2 leading-relaxed text-earth-700">{s.d}</p>
-              <p className="mt-4 text-sm text-earth-500">
-                ขั้นที่ {s.n} · {s.tag}
-              </p>
-            </div>
-          ))}
-        </CardRow>
-
-        <TopicComposer />
-
+        <Greeting muted={`${greet} คุณ${firstName}`} strong="เริ่มเก็บเรื่องแรกของท่าน" />
+        <StartCard />
         <p className="mt-6 text-center">
           <Link
             href={DEMO_BOOK}
             className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-earth-700 underline-offset-4 transition hover:text-earth-900 hover:underline"
           >
-            <BookOpen size={18} /> ยังไม่แน่ใจ? ดูตัวอย่างหนังสือก่อน
+            <BookOpen size={18} /> ดูตัวอย่างหนังสือ
           </Link>
         </p>
       </Page>
@@ -164,27 +124,40 @@ function CardRow({ children, cols = 3 }: { children: React.ReactNode; cols?: 2 |
   );
 }
 
-/** หน้าว่าง: ชิปหัวข้อพาไปเริ่มผู้เล่าคนแรกโดยเลือกหัวข้อให้แล้ว (ห่อบรรทัด ไม่หลุดขอบ) */
-function TopicComposer() {
+/**
+ * การ์ดเริ่มอัด — ปุ่มไมค์ใหญ่ทางซ้าย หัวข้อชีวิตทางขวา อยู่ในการ์ดเดียว
+ * กดไมค์ = เริ่มเลยโดยไม่ต้องเลือก · กดหัวข้อ = เริ่มโดยเปิดคำถามหัวข้อนั้นไว้ให้
+ */
+function StartCard() {
   return (
-    <section className="app-card mt-6 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-earth-700">
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <Sparkles size={15} className="text-gold-500" /> เริ่มจากหัวข้อชีวิต
+    <section className="app-card mt-6 grid gap-6 p-5 sm:p-7 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
+      <Link
+        href="/interview/new"
+        className="group flex items-center gap-4 md:flex-col md:gap-3 md:text-center"
+      >
+        <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-ink-800 text-gold-300 shadow-[0_16px_34px_-12px_rgba(26,37,57,0.7)] ring-8 ring-gold-200/60 transition group-hover:scale-105 group-hover:bg-ink-700 md:h-28 md:w-28">
+          <Mic size={36} />
         </span>
-        <span className="text-earth-500">ไม่ต้องเตรียมคำถามเอง เรามีให้ครบ</span>
-      </div>
+        <span>
+          <span className="block text-xl font-semibold text-earth-900">เริ่มอัดเสียงเลย</span>
+          <span className="block text-earth-500">ใช้เวลาไม่ถึงนาทีก็เริ่มได้</span>
+        </span>
+      </Link>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {topics.map((t) => (
-          <Link
-            key={t.id}
-            href={`/interview/new?topic=${t.id}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink-800 px-4 text-paper-50 transition hover:bg-ink-700"
-          >
-            <span aria-hidden>{t.icon}</span> {t.title}
-          </Link>
-        ))}
+      <div className="md:border-l md:border-paper-300 md:pl-10">
+        <p className="font-medium text-earth-900">หรือเลือกหัวข้อที่อยากฟัง</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {topics.map((t) => (
+            <Link
+              key={t.id}
+              href={`/interview/new?topic=${t.id}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60"
+            >
+              <span aria-hidden>{t.icon}</span> {t.title}
+            </Link>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-earth-500">ทุกหัวข้อมีคำถามเตรียมไว้ให้แล้ว</p>
       </div>
     </section>
   );

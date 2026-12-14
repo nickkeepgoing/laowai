@@ -28,7 +28,7 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
   };
 
   return (
-    <section className="mt-6 rounded-3xl border border-paper-300 bg-paper-50 p-6 shadow-[0_14px_34px_-22px_rgba(30,27,75,0.3)]">
+    <section className="mt-6 rounded-3xl border border-paper-300 bg-paper-50 p-6 shadow-[0_14px_34px_-22px_rgba(60,45,28,0.3)]">
       <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:text-left">
         <button
           type="button"

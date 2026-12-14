@@ -156,26 +156,26 @@ export function ReviewMockup() {
 export function BookMockup() {
   return (
     <div className="paper p-5 text-[11px] leading-[1.9]">
-      <p className="text-center text-[8px] tracking-[0.3em] text-[#6e6d88] uppercase">
+      <p className="text-center text-[8px] tracking-[0.3em] text-[#8a7a63] uppercase">
         เล่าไว้
       </p>
-      <p className="mt-3 text-center font-serif text-[17px] text-[#15142b]">ยายสมจิต</p>
+      <p className="mt-3 text-center font-serif text-[17px] text-[#231c14]">ยายสมจิต</p>
       <div className="mx-auto my-2 h-px w-8 bg-[#c9b89c]" />
       <p className="text-center font-serif text-[#3d3124]">วัยเด็กริมคลองบางปะกง</p>
 
       <div className="mt-4 flex gap-3">
-        <p className="flex-1 font-serif text-[#15142b]">
+        <p className="flex-1 font-serif text-[#231c14]">
           บ้านหลังแรกในความทรงจำของยายสมจิตอยู่ริมคลองแถวบางปะกง จังหวัดฉะเชิงเทรา
           เป็นเรือนไม้ใต้ถุนสูงแบบที่คนริมน้ำสมัยนั้นปลูกกัน
         </p>
         <span className="grid h-10 w-10 shrink-0 grid-cols-4 gap-px rounded bg-white p-1" aria-hidden>
           {Array.from({ length: 16 }).map((_, i) => (
-            <span key={i} className={i % 3 === 0 ? "bg-[#15142b]" : "bg-transparent"} />
+            <span key={i} className={i % 3 === 0 ? "bg-[#231c14]" : "bg-transparent"} />
           ))}
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-center gap-2 border-t border-[#cdcde0] pt-3 text-[#6b5c48]">
+      <div className="mt-3 flex items-center justify-center gap-2 border-t border-[#d9c7ab] pt-3 text-[#6b5c48]">
         <BookOpen size={11} /> สแกนเพื่อฟังเสียงจริงของท่าน
       </div>
     </div>

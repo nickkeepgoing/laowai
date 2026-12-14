@@ -1,20 +1,17 @@
 @import "tailwindcss";
 
 /**
- * เล่าไว้ — Design System (รอบ 3, ธ.ค. 2026)
+ * เล่าไว้ — Design System
  *
- * ทิศทาง: เว็บแอปสะอาดแบบ SaaS สมัยใหม่ พื้นขาว ม่วงคราม (violet) เป็นสีหลัก ไล่ฟ้าอ่อน ๆ เป็นแสงพื้นหลัง
- * หัวเรื่องเป็นตัวหนาไม่มีหัว (Anuphan) เนื้อหาเป็น IBM Plex Sans Thai
+ * ทิศทาง: navy ลึกระดับ premium AI product + "ทอง" เป็นสีประจำแบรนด์
  *
- * ทำไมเปลี่ยนจากกระดาษ+ทอง:
- * คนที่ใช้จริงคือลูกหลานวัย Gen X/Y ที่ใช้ Facebook, LINE, แอปธนาคารทุกวัน ไม่ใช่ผู้สูงอายุ
- * โทนน้ำตาล/ทอง + ตัวมีเชิงทำให้ดูเก่าและต่างจากแอปที่เขาคุ้น จนรู้สึกว่าใช้ยาก
- * (อิงจากภาพตัวอย่าง 20 ภาพที่เจ้าของโปรเจกต์ส่งมา)
+ * ทำไมไม่ใช้น้ำเงินล้วนแบบ AI SaaS ทั่วไป:
+ * ในงานแข่งจะมีทีมใช้โทนน้ำเงิน-ม่วงกันเกือบหมด ถ้าเราใช้ด้วยจะจำไม่ได้
+ * เราเก็บความเนี๊ยบระดับเดียวกันไว้ แต่ใช้ทองเป็นลายเซ็น
+ * ทองยังเข้ากับเนื้อหาเรื่องความทรงจำและการส่งต่อระหว่างรุ่น มากกว่าสีฟ้าเย็น
  *
- * ⚠️ ชื่อ token เดิม (paper/earth/gold/ink) ยังอยู่ แต่ค่าเปลี่ยนแล้ว เพื่อไม่ต้องไล่แก้คลาสเป็นร้อยจุด
- *   paper = พื้นขาว/เทาอมม่วง · earth = ตัวอักษรเทาคราม · ink = ปุ่มหลักสีม่วง · gold = ม่วง (accent)
- * ⚠️ amber (warn) ยังสงวนไว้สำหรับ "ประโยคที่ AI เขียนเกินต้นฉบับ" เท่านั้น
- * หน้าหนังสือ /book ใช้สีของตัวเองใน book.css (โทนกระดาษ) โดยเจตนา
+ * ⚠️ amber (warn) สงวนไว้สำหรับ "ประโยคที่ AI เขียนเกินต้นฉบับ" เท่านั้น
+ * แยกจากทองด้วยพื้นหลังทึบ + เส้นใต้หยัก เพื่อไม่ให้สับสนกับสีแบรนด์
  */
 
 @theme {
@@ -29,18 +26,18 @@
    * เราจึงใช้โทนกระดาษอบอุ่น + ทอง ซึ่งนอกจากอ่านง่ายแล้ว
    * ยังเข้ากับเนื้อหาเรื่องหนังสือและความทรงจำ และต่างจากทุกทีมในงานที่ใช้พื้นดำ
    */
-  --color-paper-50: #ffffff;
-  --color-paper-100: #f7f7fc;
-  --color-paper-200: #efeff8;
-  --color-paper-300: #e4e4f0;
-  --color-paper-400: #cdcde0;
+  --color-paper-50: #fffdf9;
+  --color-paper-100: #fdf8ef;
+  --color-paper-200: #f6eee0;
+  --color-paper-300: #ebdfcb;
+  --color-paper-400: #d9c7ab;
 
   /* ตัวอักษรบนพื้นสว่าง — น้ำตาลเข้มอ่านสบายกว่าดำสนิท */
-  --color-earth-900: #15142b;
-  --color-earth-800: #2a2945;
-  --color-earth-700: #4d4c68;
-  --color-earth-500: #6e6d88;
-  --color-earth-400: #9b9ab2;
+  --color-earth-900: #211a12;
+  --color-earth-800: #3a2e20;
+  --color-earth-700: #574634;
+  --color-earth-500: #83705a;
+  --color-earth-400: #a08d76;
 
   /* ── พื้น ── */
   --color-night-950: #05070f;
@@ -64,10 +61,10 @@
   --color-beam-600: #2449c4;
 
   /* ── ทอง = สีประจำแบรนด์ ใช้ให้น้อยแต่ใช้ให้จำได้ ── */
-  --color-gold-200: #ede9fe;
-  --color-gold-300: #c4b5fd;
-  --color-gold-400: #8b6cff;
-  --color-gold-500: #6d4cf0;
+  --color-gold-200: #f8e3ad;
+  --color-gold-300: #f0cd7c;
+  --color-gold-400: #e3b254;
+  --color-gold-500: #c9953a;
 
   /**
    * ── สีสำหรับปุ่มหลัก ──
@@ -78,13 +75,13 @@
    *
    * ทอง = สีประจำแบรนด์ · น้ำเงินหมึก = สีของการกระทำ
    */
-  --color-ink-700: #7c5cff;
-  --color-ink-800: #6a48f5;
-  --color-ink-900: #5332e0;
+  --color-ink-700: #27354f;
+  --color-ink-800: #1a2539;
+  --color-ink-900: #121a2a;
 
   /* ── ตรวจผ่าน ── */
   --color-verified-400: #5fd6a4;
-  --color-verified-600: #12805a;
+  --color-verified-600: #1f8a63;
 
   /* ── สงวนสำหรับไฮไลต์ที่ต้องตรวจ ── */
   --color-warn-200: #fde68a;
@@ -92,8 +89,8 @@
   --color-warn-900: #5c3703;
 
   --font-sans: var(--font-plex-thai), system-ui, sans-serif;
+  /* หัวเรื่องในแอปใช้ Anuphan (ตัวหนาไม่มีหัว อ่านง่าย ดูทันสมัย) · หนังสือ /book ยังใช้ Trirong ตัวมีเชิง */
   --font-serif: var(--font-display), var(--font-plex-thai), system-ui, sans-serif;
-  /* หนังสือยังใช้ตัวมีเชิง เพราะเป็นของที่ระลึก ไม่ใช่หน้าแอป */
   --font-book: var(--font-trirong), Georgia, serif;
 
   /* ── ขั้นตัวอักษรเล็ก — ยกขึ้นจากค่าเริ่มต้นของ Tailwind ──
@@ -106,9 +103,9 @@
    * การยกค่าที่นี่จึงแก้ได้ทั้งแอปในที่เดียว ไม่ต้องไล่แก้ทีละไฟล์
    * และไม่กระทบสไลด์ (ใช้ px ตายตัว ไม่ได้ใช้คลาสพวกนี้เลย)
    */
-  --text-sm: 0.9rem; /* ~14.4px */
+  --text-sm: 0.95rem; /* ~16.2px */
   --text-sm--line-height: 1.6;
-  --text-xs: 0.8rem; /* ~12.8px */
+  --text-xs: 0.86rem; /* ~14.6px */
   --text-xs--line-height: 1.55;
 }
 
@@ -134,7 +131,7 @@ html {
    * ผู้ใช้ปลายทางคือคนอายุ 65+ ที่สายตายาว ขยับขึ้นหนึ่งขั้นทั้งเว็บ
    * ถูกกว่าการไล่ปรับทีละหน้าและทำให้ไม่มีมุมไหนหลุด
    */
-  font-size: 16px;
+  font-size: 17px;
 }
 
 body {
@@ -167,10 +164,16 @@ body {
  * (Latin บีบได้ถึง -0.03em แต่ไทยทำแบบนั้นไม่ได้)
  */
 :where(h1, h2, h3) {
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
+  /* ตัดบรรทัดให้สมดุล ไม่ให้เหลือคำเดียวโดด ๆ บรรทัดล่าง */
+  text-wrap: balance;
 }
 
-/* หัวเรื่องเดิมใช้ font-serif ทั้งแอป ตอนนี้ชี้ไปที่ตัวหนาไม่มีหัว จึงต้องหนาพอให้ดูเป็นหัวเรื่อง */
+/* ย่อหน้าสั้น ๆ: ไม่ให้คำสุดท้ายตกไปอยู่บรรทัดใหม่คำเดียว */
+:where(p) {
+  text-wrap: pretty;
+}
+
 .font-serif {
   font-weight: 600;
 }
@@ -222,13 +225,35 @@ body:has(.bottom-tabs) {
  */
 body:has(.app-shell) {
   background:
-    radial-gradient(56rem 38rem at 105% -8%, rgba(196, 181, 253, 0.3), transparent 62%),
-    radial-gradient(40rem 30rem at -8% 2%, rgba(221, 214, 254, 0.42), transparent 58%),
-    radial-gradient(52rem 36rem at -12% 108%, rgba(59, 130, 246, 0.1), transparent 62%),
+    radial-gradient(56rem 38rem at 105% -8%, rgba(240, 205, 124, 0.3), transparent 62%),
+    radial-gradient(40rem 30rem at -8% 2%, rgba(248, 227, 173, 0.42), transparent 58%),
+    radial-gradient(52rem 36rem at -12% 108%, rgba(39, 53, 79, 0.1), transparent 62%),
     var(--color-paper-100);
   background-attachment: fixed;
 }
 
+/*
+ * เดสก์ท็อป: เนื้อหาอยู่บนแผงขาวลอยขนาดใหญ่ข้างแถบไอคอน แบบหน้าแอปของ Nixtio
+ * แผงนี้แยก "ตัวแอป" ออกจากพื้นหลังชัดเจน และให้ทุกหน้าในแอปมีกรอบเดียวกัน
+ */
+@media (min-width: 1024px) {
+  body:has(.app-rail) {
+    /* ไม่มีแถบบนในตัวแอป จึงไม่ต้องเว้นด้านบนให้มัน */
+    padding-top: 0;
+    padding-left: 5.75rem;
+  }
+  body:has(.app-rail) .app-shell {
+    margin: 1.25rem 1.25rem 1.25rem 0;
+    min-height: calc(100dvh - 2.5rem);
+    border-radius: 2rem;
+    border: 1px solid rgba(217, 199, 171, 0.55);
+    background: rgba(255, 253, 249, 0.86);
+    backdrop-filter: blur(18px);
+    box-shadow:
+      0 1px 2px rgba(60, 45, 28, 0.05),
+      0 30px 70px -40px rgba(60, 45, 28, 0.35);
+  }
+}
 
 /* ป้ายเล็กหัวหมวด — ยืมจากหน้า landing แนว fintech ที่ใช้ป้าย "Key Features" */
 .pill-badge {
@@ -236,8 +261,8 @@ body:has(.app-shell) {
   align-items: center;
   gap: 0.4rem;
   border-radius: 999px;
-  border: 1px solid rgba(124, 92, 255, 0.35);
-  background: rgba(221, 214, 254, 0.4);
+  border: 1px solid rgba(201, 149, 58, 0.35);
+  background: rgba(248, 227, 173, 0.4);
   padding: 0.3rem 0.85rem;
   font-size: 0.85rem;
   font-weight: 500;
@@ -247,11 +272,11 @@ body:has(.app-shell) {
 /* การ์ดขาวแบบแอป — ขอบมนกว่า card-soft และลอยขึ้นเล็กน้อยตอนชี้ */
 .app-card {
   border-radius: 1.75rem;
-  border: 1px solid rgba(226, 226, 240, 0.5);
-  background: #ffffff;
+  border: 1px solid rgba(217, 199, 171, 0.5);
+  background: #fffefb;
   box-shadow:
-    0 1px 2px rgba(30, 27, 75, 0.04),
-    0 14px 34px -22px rgba(30, 27, 75, 0.32);
+    0 1px 2px rgba(60, 45, 28, 0.04),
+    0 14px 34px -22px rgba(60, 45, 28, 0.32);
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease,
@@ -260,10 +285,10 @@ body:has(.app-shell) {
 a.app-card:hover,
 button.app-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(124, 92, 255, 0.55);
+  border-color: rgba(201, 149, 58, 0.55);
   box-shadow:
-    0 1px 2px rgba(30, 27, 75, 0.05),
-    0 22px 44px -24px rgba(30, 27, 75, 0.4);
+    0 1px 2px rgba(60, 45, 28, 0.05),
+    0 22px 44px -24px rgba(60, 45, 28, 0.4);
 }
 
 /* แถวเลื่อนแนวนอนบนมือถือ — แบบแถบเรื่องราวของ IG ซ่อนแถบเลื่อนแต่ยังเลื่อนด้วยนิ้วได้ */
@@ -317,9 +342,9 @@ body:has(dialog[open]) {
    */
   background: radial-gradient(
     135% 85% at 50% -12%,
-    rgba(196, 181, 253, 0.42) 0%,
-    rgba(139, 108, 255, 0.2) 28%,
-    rgba(139, 108, 255, 0.08) 48%,
+    rgba(240, 205, 124, 0.42) 0%,
+    rgba(227, 178, 84, 0.2) 28%,
+    rgba(227, 178, 84, 0.08) 48%,
     transparent 72%
   );
 }
@@ -355,9 +380,9 @@ body:has(dialog[open]) {
   border-radius: 0;
   background: radial-gradient(
     60% 70% at 50% 14%,
-    rgba(221, 214, 254, 0.78) 0%,
-    rgba(196, 181, 253, 0.42) 32%,
-    rgba(139, 108, 255, 0.16) 55%,
+    rgba(248, 227, 173, 0.78) 0%,
+    rgba(240, 205, 124, 0.42) 32%,
+    rgba(227, 178, 84, 0.16) 55%,
     transparent 76%
   );
   filter: blur(60px);
@@ -385,12 +410,12 @@ body:has(dialog[open]) {
   pointer-events: none;
   opacity: 0.55;
   background-image:
-    radial-gradient(2px 2px at 14% 22%, rgba(139, 108, 255, 0.55), transparent),
-    radial-gradient(1.5px 1.5px at 78% 16%, rgba(124, 92, 255, 0.4), transparent),
-    radial-gradient(1.5px 1.5px at 34% 48%, rgba(139, 108, 255, 0.35), transparent),
+    radial-gradient(2px 2px at 14% 22%, rgba(227, 178, 84, 0.55), transparent),
+    radial-gradient(1.5px 1.5px at 78% 16%, rgba(201, 149, 58, 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 34% 48%, rgba(227, 178, 84, 0.35), transparent),
     radial-gradient(2px 2px at 64% 36%, rgba(91, 141, 251, 0.3), transparent),
-    radial-gradient(1.5px 1.5px at 90% 44%, rgba(139, 108, 255, 0.3), transparent),
-    radial-gradient(1.5px 1.5px at 22% 64%, rgba(124, 92, 255, 0.28), transparent);
+    radial-gradient(1.5px 1.5px at 90% 44%, rgba(227, 178, 84, 0.3), transparent),
+    radial-gradient(1.5px 1.5px at 22% 64%, rgba(201, 149, 58, 0.28), transparent);
   mask-image: linear-gradient(180deg, #000 0%, transparent 75%);
 }
 
@@ -403,35 +428,35 @@ body:has(dialog[open]) {
  * แก้ด้วยการไล่ระดับ 4 ขั้นชัดเจน แทนที่จะใช้เงาเดียวทั้งเว็บ
  */
 .card-soft {
-  background: #ffffff;
-  border: 1px solid rgba(226, 226, 240, 0.5);
+  background: #fffdf9;
+  border: 1px solid rgba(217, 199, 171, 0.5);
   box-shadow:
-    0 1px 2px rgba(20, 18, 48, 0.04),
-    0 12px 32px -12px rgba(30, 27, 75, 0.18);
+    0 1px 2px rgba(33, 26, 18, 0.04),
+    0 12px 32px -12px rgba(87, 70, 52, 0.18);
 }
 
 /* ชั้น 2 — การ์ดที่ต้องเด่นกว่าเพื่อนในกลุ่มเดียวกัน */
 .elev-2 {
   box-shadow:
-    0 1px 2px rgba(20, 18, 48, 0.05),
-    0 8px 20px -8px rgba(30, 27, 75, 0.22),
-    0 28px 56px -24px rgba(30, 27, 75, 0.3);
+    0 1px 2px rgba(33, 26, 18, 0.05),
+    0 8px 20px -8px rgba(87, 70, 52, 0.22),
+    0 28px 56px -24px rgba(87, 70, 52, 0.3);
 }
 
 /* ชั้น 3 — ของชิ้นหลักของ section เช่น mockup โปรดักต์ */
 .elev-3 {
   box-shadow:
-    0 2px 4px rgba(20, 18, 48, 0.06),
-    0 18px 36px -12px rgba(30, 27, 75, 0.28),
-    0 48px 90px -36px rgba(30, 27, 75, 0.42);
+    0 2px 4px rgba(33, 26, 18, 0.06),
+    0 18px 36px -12px rgba(87, 70, 52, 0.28),
+    0 48px 90px -36px rgba(87, 70, 52, 0.42);
 }
 
 /* ชั้น 4 — ลอยที่สุด ใช้กับของที่ซ้อนทับ section อื่น */
 .elev-4 {
   box-shadow:
-    0 2px 6px rgba(20, 18, 48, 0.08),
-    0 24px 48px -16px rgba(30, 27, 75, 0.32),
-    0 70px 120px -48px rgba(30, 27, 75, 0.5);
+    0 2px 6px rgba(33, 26, 18, 0.08),
+    0 24px 48px -16px rgba(87, 70, 52, 0.32),
+    0 70px 120px -48px rgba(87, 70, 52, 0.5);
 }
 
 /* พื้นผิวกระดาษจาง ๆ กันไม่ให้พื้นที่ว่างดูเป็นสีแบน */
@@ -445,7 +470,7 @@ body:has(dialog[open]) {
   pointer-events: none;
   opacity: 0.4;
   background-image:
-    radial-gradient(circle at 20% 30%, rgba(124, 92, 255, 0.07) 0, transparent 45%),
+    radial-gradient(circle at 20% 30%, rgba(201, 149, 58, 0.07) 0, transparent 45%),
     radial-gradient(circle at 80% 70%, rgba(91, 141, 251, 0.06) 0, transparent 45%);
 }
 
@@ -465,13 +490,12 @@ body:has(dialog[open]) {
 
 .ring-glow {
   box-shadow:
-    0 1px 2px rgba(20, 18, 48, 0.05),
-    0 24px 60px -26px rgba(124, 92, 255, 0.55);
+    0 1px 2px rgba(33, 26, 18, 0.05),
+    0 24px 60px -26px rgba(201, 149, 58, 0.55);
 }
 
-/* คำเน้นในหัวเรื่อง — ม่วงไล่ฟ้าแบบภาพตัวอย่าง (ชื่อคลาสคงเดิมเพื่อไม่ต้องไล่แก้) */
 .text-gradient-gold {
-  background: linear-gradient(100deg, #6a48f5 0%, #8b6cff 45%, #4f8dff 100%);
+  background: linear-gradient(100deg, #f8e3ad 0%, #e3b254 45%, #f0cd7c 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -532,7 +556,7 @@ body:has(dialog[open]) {
 body:has(.admin-shell) {
   padding-top: 0;
   background:
-    radial-gradient(48rem 32rem at 105% -8%, rgba(196, 181, 253, 0.22), transparent 62%),
+    radial-gradient(48rem 32rem at 105% -8%, rgba(240, 205, 124, 0.22), transparent 62%),
     var(--color-paper-100);
 }
 body:has(.admin-shell) > header {

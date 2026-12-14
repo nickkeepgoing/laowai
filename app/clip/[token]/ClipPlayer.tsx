@@ -69,7 +69,7 @@ export default function ClipPlayer({
     <main className="mx-auto max-w-md px-5 pt-24 pb-12">
       <header className="text-center">
         {/* ยังไม่มีระบบอัปโหลดรูป จึงใช้อักษรแรกของชื่อในวงทองแทนรูปท่าน */}
-        <span className="mx-auto grid h-36 w-36 place-items-center rounded-full border-4 border-paper-50 bg-gradient-to-br from-gold-200 to-gold-400 font-serif text-6xl text-earth-900 shadow-[0_24px_48px_-24px_rgba(124,92,255,0.9)]">
+        <span className="mx-auto grid h-36 w-36 place-items-center rounded-full border-4 border-paper-50 bg-gradient-to-br from-gold-200 to-gold-400 font-serif text-6xl text-earth-900 shadow-[0_24px_48px_-24px_rgba(201,149,58,0.9)]">
           {elderName.slice(0, 1)}
         </span>
         <h1 className="mt-5 font-serif text-4xl text-earth-900">{elderName}</h1>

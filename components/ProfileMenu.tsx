@@ -66,7 +66,7 @@ export default function ProfileMenu({
       {open && (
         <div
           role="menu"
-          className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-paper-300 bg-paper-50 p-2 shadow-[0_24px_60px_-20px_rgba(30,27,75,0.35)]"
+          className="absolute top-[calc(100%+0.5rem)] right-0 z-50 w-[min(20rem,calc(100vw-1.5rem))] rounded-2xl border border-paper-300 bg-paper-50 p-2 shadow-[0_24px_60px_-20px_rgba(60,45,28,0.35)]"
         >
           {/* หัวเมนู = การ์ดโปรไฟล์ กดแล้วไปแก้ไขได้เลย */}
           <Link href="/account" role="menuitem" className="flex items-center gap-3 rounded-xl p-3 transition hover:bg-paper-100">

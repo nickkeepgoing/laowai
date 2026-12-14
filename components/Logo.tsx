@@ -20,8 +20,8 @@ export default function Logo({
   /** "light" = ใช้บนพื้นสว่าง · "dark" = ใช้บนพื้นเข้ม */
   tone?: "light" | "dark";
 }) {
-  const ink = tone === "dark" ? "#f7f7fc" : "#15142b";
-  const sub = tone === "dark" ? "rgba(250,250,255,0.55)" : "#6e6d88";
+  const ink = tone === "dark" ? "#fdf8ef" : "#211a12";
+  const sub = tone === "dark" ? "rgba(253,248,239,0.55)" : "#83705a";
 
   const mark = (
     <svg
@@ -35,9 +35,9 @@ export default function Logo({
     >
       <defs>
         <linearGradient id="lw-g" x1="12" y1="12" x2="36" y2="36">
-          <stop offset="0%" stopColor="#c4b5fd" />
-          <stop offset="55%" stopColor="#8b6cff" />
-          <stop offset="100%" stopColor="#6d4cf0" />
+          <stop offset="0%" stopColor="#f0cd7c" />
+          <stop offset="55%" stopColor="#e3b254" />
+          <stop offset="100%" stopColor="#c9953a" />
         </linearGradient>
       </defs>
 

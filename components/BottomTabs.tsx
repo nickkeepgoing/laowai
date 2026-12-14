@@ -54,7 +54,7 @@ export default function BottomTabs({ signedIn }: { signedIn: boolean }) {
           >
             <span
               className={clsx(
-                "grid h-14 w-14 place-items-center rounded-full text-paper-50 shadow-[0_10px_26px_-8px_rgba(91,70,220,0.7)] transition",
+                "grid h-14 w-14 place-items-center rounded-full text-paper-50 shadow-[0_10px_26px_-8px_rgba(26,37,57,0.7)] transition",
                 pathname === "/interview/new"
                   ? "bg-ink-900 ring-4 ring-gold-200"
                   : "bg-ink-800 group-hover:bg-ink-700"

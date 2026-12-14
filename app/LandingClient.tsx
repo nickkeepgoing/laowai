@@ -140,7 +140,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
             >
               <Link
                 href="/interview/new"
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-ink-800 px-5 py-2.5 font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(20,18,48,0.65)] transition hover:bg-ink-700"
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-ink-800 px-5 py-2.5 font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(33,26,18,0.65)] transition hover:bg-ink-700"
               >
                 <Mic size={19} /> เริ่มเก็บเรื่อง
               </Link>
@@ -199,7 +199,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                */}
 
               {/* ① กำลังอัด */}
-              <figcaption className="absolute -bottom-6 -left-6 flex items-center gap-3 rounded-2xl border border-paper-300 bg-paper-50/95 px-4 py-3 shadow-[0_16px_40px_-18px_rgba(30,27,75,0.5)] backdrop-blur">
+              <figcaption className="absolute -bottom-6 -left-6 flex items-center gap-3 rounded-2xl border border-paper-300 bg-paper-50/95 px-4 py-3 shadow-[0_16px_40px_-18px_rgba(87,70,52,0.5)] backdrop-blur">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold-400 text-earth-900">
                   <Mic size={18} />
                 </span>
@@ -230,7 +230,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                 initial={{ opacity: 0, x: -20, y: 10 }}
                 animate={{ opacity: 1, x: 0, y: 0 }}
                 transition={{ duration: 0.7, delay: 1.1 }}
-                className="absolute top-12 -left-10 hidden max-w-[15rem] rounded-2xl border border-paper-300 bg-paper-50/95 p-3.5 shadow-[0_16px_40px_-18px_rgba(30,27,75,0.45)] backdrop-blur xl:block"
+                className="absolute top-12 -left-10 hidden max-w-[15rem] rounded-2xl border border-paper-300 bg-paper-50/95 p-3.5 shadow-[0_16px_40px_-18px_rgba(87,70,52,0.45)] backdrop-blur xl:block"
               >
                 <p className="mb-2 flex items-center gap-1.5 text-xs text-earth-500">
                   <Sparkles size={12} className="text-gold-500" /> AI ถอดเสียง
@@ -245,7 +245,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5, delay: 1.9 }}
-                className="absolute top-1/2 -right-7 hidden items-center gap-2 rounded-full border border-verified-400/60 bg-paper-50/95 px-4 py-2.5 shadow-[0_14px_34px_-16px_rgba(30,27,75,0.5)] backdrop-blur lg:flex"
+                className="absolute top-1/2 -right-7 hidden items-center gap-2 rounded-full border border-verified-400/60 bg-paper-50/95 px-4 py-2.5 shadow-[0_14px_34px_-16px_rgba(87,70,52,0.5)] backdrop-blur lg:flex"
               >
                 <Check size={16} className="text-verified-600" />
                 <span className="text-sm font-medium text-earth-900">ตรวจแล้ว</span>
@@ -257,18 +257,18 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                 initial={{ opacity: 0, y: 24, rotate: 6 }}
                 animate={{ opacity: 1, y: 0, rotate: 4 }}
                 transition={{ duration: 0.8, delay: 2.5 }}
-                className="paper absolute -right-8 -bottom-10 hidden w-40 rounded-2xl border border-[#cdcde0] p-3 shadow-[0_20px_44px_-18px_rgba(30,27,75,0.55)] lg:block"
+                className="paper absolute -right-8 -bottom-10 hidden w-40 rounded-2xl border border-[#d9c7ab] p-3 shadow-[0_20px_44px_-18px_rgba(87,70,52,0.55)] lg:block"
               >
-                <p className="text-[9px] tracking-[0.25em] text-[#6e6d88] uppercase">เล่าไว้</p>
-                <p className="mt-2 font-serif text-[11px] leading-[1.8] text-[#15142b]">
+                <p className="text-[9px] tracking-[0.25em] text-[#8a7a63] uppercase">เล่าไว้</p>
+                <p className="mt-2 font-serif text-[11px] leading-[1.8] text-[#231c14]">
                   ยายตื่นตีห้าทุกวัน ไปช่วยแม่หาบขนมไปขาย
                 </p>
-                <div className="mt-2 flex items-center gap-2 border-t border-[#cdcde0] pt-2">
+                <div className="mt-2 flex items-center gap-2 border-t border-[#d9c7ab] pt-2">
                   <span className="grid h-7 w-7 grid-cols-3 gap-px" aria-hidden>
                     {Array.from({ length: 9 }).map((_, i) => (
                       <span
                         key={i}
-                        className={i % 3 === 0 ? "bg-[#15142b]" : "bg-transparent"}
+                        className={i % 3 === 0 ? "bg-[#231c14]" : "bg-transparent"}
                       />
                     ))}
                   </span>
@@ -342,7 +342,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
           className="pointer-events-none absolute inset-0 opacity-70"
           style={{
             background:
-              "radial-gradient(90% 60% at 50% 0%, rgba(124,92,255,0.3) 0%, transparent 60%)",
+              "radial-gradient(90% 60% at 50% 0%, rgba(201,149,58,0.3) 0%, transparent 60%)",
           }}
         />
         <div className="relative mx-auto max-w-6xl px-5 pt-20 pb-28 sm:px-6">
@@ -508,7 +508,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                   alt="ภาพคุณยายยิ้มในชุดพื้นบ้าน"
                   width={1000}
                   height={1500}
-                  className="h-[26rem] w-full rounded-[2rem] object-cover object-top shadow-[0_26px_60px_-28px_rgba(30,27,75,0.65)]"
+                  className="h-[26rem] w-full rounded-[2rem] object-cover object-top shadow-[0_26px_60px_-28px_rgba(87,70,52,0.65)]"
                 />
                 {/* หน้าจอตอนสัมภาษณ์ซ้อนมุมขวาล่าง — เห็นทั้งคนและของจริงพร้อมกัน */}
                 <div className="absolute -right-4 -bottom-10 w-60 sm:w-72">
@@ -583,7 +583,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
 
               {/* QR จริงที่สแกนได้ วางคู่กับหนังสือ 3D */}
               <div className="paper ring-glow mx-auto -mt-6 max-w-xs rounded-3xl p-6 text-center">
-                <p className="text-[10px] tracking-[0.3em] text-[#6e6d88] uppercase">
+                <p className="text-[10px] tracking-[0.3em] text-[#8a7a63] uppercase">
                   ลองสแกนด้วยมือถือตอนนี้
                 </p>
                 <div className="mt-4 flex justify-center">
@@ -785,7 +785,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
           </p>
           <Link
             href="/interview/new"
-            className="mt-9 inline-flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink-800 px-8 text-lg font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(20,18,48,0.65)] transition hover:bg-ink-700"
+            className="mt-9 inline-flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink-800 px-8 text-lg font-medium text-paper-50 shadow-[0_12px_32px_-12px_rgba(33,26,18,0.65)] transition hover:bg-ink-700"
           >
             เริ่มเก็บเรื่อง <ArrowRight size={19} />
           </Link>

@@ -72,7 +72,7 @@ function Particles({ reduced }: { reduced: boolean }) {
       </bufferGeometry>
       <pointsMaterial
         size={0.016}
-        color="#6d4cf0"
+        color="#c9953a"
         transparent
         opacity={0.92}
         sizeAttenuation

@@ -19,7 +19,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Mic, Square, Trash2 } from "lucide-react";
-import { Button, Card, Label, Notice, inputClass, LiveWaveform } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Label,
+  Notice,
+  inputClass,
+  LiveWaveform,
+} from "@/components/ui";
 import AudioPlayer from "@/components/AudioPlayer";
 import { fmtBytes, fmtDuration, useRecorder } from "@/lib/recorder";
 import { Page } from "@/components/layout";
@@ -63,15 +70,23 @@ function consentScript(who: string, sp: Speaker): string[] {
 
 const PROVINCES =
   "กรุงเทพมหานคร กระบี่ กาญจนบุรี กาฬสินธุ์ กำแพงเพชร ขอนแก่น จันทบุรี ฉะเชิงเทรา ชลบุรี ชัยนาท ชัยภูมิ ชุมพร เชียงราย เชียงใหม่ ตรัง ตราด ตาก นครนายก นครปฐม นครพนม นครราชสีมา นครศรีธรรมราช นครสวรรค์ นนทบุรี นราธิวาส น่าน บึงกาฬ บุรีรัมย์ ปทุมธานี ประจวบคีรีขันธ์ ปราจีนบุรี ปัตตานี พระนครศรีอยุธยา พะเยา พังงา พัทลุง พิจิตร พิษณุโลก เพชรบุรี เพชรบูรณ์ แพร่ ภูเก็ต มหาสารคาม มุกดาหาร แม่ฮ่องสอน ยโสธร ยะลา ร้อยเอ็ด ระนอง ระยอง ราชบุรี ลพบุรี ลำปาง ลำพูน เลย ศรีสะเกษ สกลนคร สงขลา สตูล สมุทรปราการ สมุทรสงคราม สมุทรสาคร สระแก้ว สระบุรี สิงห์บุรี สุโขทัย สุพรรณบุรี สุราษฎร์ธานี สุรินทร์ หนองคาย หนองบัวลำภู อ่างทอง อำนาจเจริญ อุดรธานี อุตรดิตถ์ อุทัยธานี อุบลราชธานี".split(
-    " "
+    " ",
   );
 
 const choice = (on: boolean) =>
   `inline-flex min-h-12 items-center justify-center rounded-xl border px-4 transition ${
-    on ? "border-gold-400 bg-gold-400/15 text-earth-900" : "border-paper-300 text-earth-700 hover:border-gold-400"
+    on
+      ? "border-gold-400 bg-gold-400/15 text-earth-900"
+      : "border-paper-300 text-earth-700 hover:border-gold-400"
   }`;
 
-export default function NewInterviewClient({ topics, needsLogin }: { topics: Topic[]; needsLogin: boolean }) {
+export default function NewInterviewClient({
+  topics,
+  needsLogin,
+}: {
+  topics: Topic[];
+  needsLogin: boolean;
+}) {
   const router = useRouter();
   const rec = useRecorder();
 
@@ -79,12 +94,13 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
   const [kin, setKin] = useState<string>("ยาย");
   const [otherKin, setOtherKin] = useState("");
   // null = อื่น ๆ / ไม่แน่ใจ (ไม่ส่งภาคไป ดีกว่าเดาผิดแล้วป้ายผิดในข้อมูลภาษาถิ่น)
-  const [region, setRegion] = useState<Region | null>("central");
+  const [region, setRegion] = useState<Region | null>(null);
   const [province, setProvince] = useState("");
   const [speaker, setSpeaker] = useState<Speaker>("nu");
   const [method, setMethod] = useState<"written" | "voice">("written");
   const [agreed, setAgreed] = useState(false);
-  const [visitFrequency, setVisitFrequency] = useState<VisitFrequency>("fewTimesAYear");
+  const [visitFrequency, setVisitFrequency] =
+    useState<VisitFrequency>("fewTimesAYear");
   const [topic, setTopic] = useState(topics[0]?.id ?? "childhood");
   /*
    * ความยินยอมเพิ่ม 2 ข้อ — แยกจากเสียงยินยอม และ "ไม่ติ๊กไว้ก่อน" โดยตั้งใจ
@@ -153,22 +169,23 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
   return (
     <Page width="form">
       <Link
-        href="/"
+        href={needsLogin ? "/" : "/library"}
         className="mb-8 inline-flex items-center gap-1.5 text-sm text-earth-700 hover:text-earth-900"
       >
-        <ArrowLeft size={15} /> กลับหน้าแรก
+        <ArrowLeft size={15} /> กลับ
       </Link>
 
       <h1 className="font-serif text-3xl text-earth-900">เริ่มเก็บเรื่องของท่าน</h1>
-      <p className="mt-2 text-earth-700">
-        นั่งข้างท่าน เปิดหน้านี้ แล้วทำตามทีละขั้น ใช้เวลาประมาณ 2 นาที
-      </p>
+      <p className="mt-2 text-earth-700">ใส่ชื่อท่าน ขอความยินยอม แล้วเริ่มได้เลย</p>
 
       {needsLogin && (
         <div className="mt-5">
           <Notice tone="warn">
             ยังไม่ได้เข้าสู่ระบบ — เรื่องที่อัดจะไม่อยู่ในคลังของคุณ{" "}
-            <Link href="/login?next=/interview/new" className="font-medium underline underline-offset-4">
+            <Link
+              href="/login?next=/interview/new"
+              className="font-medium underline underline-offset-4"
+            >
               เข้าสู่ระบบก่อน
             </Link>{" "}
             จะได้กลับมาฟังและทำหนังสือต่อได้
@@ -190,7 +207,12 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
             <Label>ท่านเป็นอะไรกับคุณ</Label>
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
               {[...KIN, OTHER].map((k) => (
-                <button key={k} type="button" onClick={() => setKin(k)} className={`${choice(kin === k)} whitespace-nowrap !px-2`}>
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKin(k)}
+                  className={`${choice(kin === k)} whitespace-nowrap !px-2`}
+                >
                   {k}
                 </button>
               ))}
@@ -215,56 +237,8 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
               onChange={(e) => setElderName(e.target.value)}
               placeholder={`${kin === OTHER ? otherKin || "ยาย" : kin}สมจิต`}
             />
-            <p className="mt-1.5 text-xs text-earth-500">ชื่อนี้ขึ้นบนปกหนังสือ และใช้ในประโยคขอความยินยอมข้างล่าง</p>
-          </div>
-
-          <div>
-            <Label>ท่านพูดสำเนียงภาคไหน</Label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {REGIONS.map((r) => (
-                <button key={r.id} type="button" onClick={() => setRegion(r.id)} className={choice(region === r.id)}>
-                  {r.label}
-                </button>
-              ))}
-              <button type="button" onClick={() => setRegion(null)} className={`${choice(region === null)} col-span-2 sm:col-span-1`}>
-                อื่น ๆ / ไม่แน่ใจ
-              </button>
-            </div>
-            <input
-              className={`${inputClass} mt-2`}
-              list="provinces"
-              value={province}
-              onChange={(e) => setProvince(e.target.value)}
-              placeholder="จังหวัดบ้านเกิดของท่าน (ไม่บังคับ)"
-              aria-label="จังหวัดบ้านเกิดของท่าน ไม่บังคับ"
-              maxLength={60}
-            />
-            <datalist id="provinces">
-              {PROVINCES.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
             <p className="mt-1.5 text-xs text-earth-500">
-              ช่วยให้ AI ถอดเสียงสำเนียงของท่านได้แม่นขึ้น ไม่แสดงในหนังสือ
-            </p>
-          </div>
-
-          <div>
-            <Label>ปกติได้กลับไปเจอท่านบ่อยแค่ไหน</Label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {FREQ.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setVisitFrequency(f.id)}
-                  className={choice(visitFrequency === f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1.5 text-xs text-earth-500">
-              ใช้ดูว่าเล่าไว้ช่วยครอบครัวที่อยู่ห่างกันได้แค่ไหน เพื่อปรับแอปให้เหมาะ ไม่แสดงในหนังสือ
+              ชื่อนี้ขึ้นบนปกหนังสือ และใช้ในประโยคขอความยินยอมข้างล่าง
             </p>
           </div>
 
@@ -283,6 +257,78 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
               ))}
             </div>
           </div>
+
+          {/*
+           * ข้อมูลเสริม — ไม่จำเป็นต่อการเริ่ม จึงพับไว้ ไม่ให้หน้าดูเหมือนแบบฟอร์มยาว
+           * (ผู้ใช้บอกว่าต้องเตรียมเยอะเกินไปก่อนจะได้อัด)
+           */}
+          <details className="group rounded-xl border border-paper-300 bg-paper-100 px-4 py-3">
+            <summary className="cursor-pointer list-none text-earth-700 marker:hidden">
+              <span className="font-medium text-earth-900">ข้อมูลเพิ่มเติม</span> ·
+              ไม่บังคับ — สำเนียง จังหวัด ความถี่ที่ได้เจอท่าน
+            </summary>
+            <div className="mt-4 space-y-5">
+              <div>
+                <Label>ท่านพูดสำเนียงภาคไหน</Label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {REGIONS.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => setRegion(r.id)}
+                      className={choice(region === r.id)}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setRegion(null)}
+                    className={`${choice(region === null)} col-span-2 sm:col-span-1`}
+                  >
+                    อื่น ๆ / ไม่แน่ใจ
+                  </button>
+                </div>
+                <input
+                  className={`${inputClass} mt-2`}
+                  list="provinces"
+                  value={province}
+                  onChange={(e) => setProvince(e.target.value)}
+                  placeholder="จังหวัดบ้านเกิดของท่าน (ไม่บังคับ)"
+                  aria-label="จังหวัดบ้านเกิดของท่าน ไม่บังคับ"
+                  maxLength={60}
+                />
+                <datalist id="provinces">
+                  {PROVINCES.map((p) => (
+                    <option key={p} value={p} />
+                  ))}
+                </datalist>
+                <p className="mt-1.5 text-xs text-earth-500">
+                  ช่วยให้ AI ถอดเสียงสำเนียงของท่านได้แม่นขึ้น ไม่แสดงในหนังสือ
+                </p>
+              </div>
+
+              <div>
+                <Label>ปกติได้กลับไปเจอท่านบ่อยแค่ไหน</Label>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {FREQ.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setVisitFrequency(f.id)}
+                      className={choice(visitFrequency === f.id)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 text-xs text-earth-500">
+                  ใช้ดูว่าเล่าไว้ช่วยครอบครัวที่อยู่ห่างกันได้แค่ไหน เพื่อปรับแอปให้เหมาะ
+                  ไม่แสดงในหนังสือ
+                </p>
+              </div>
+            </div>
+          </details>
         </div>
       </Card>
 
@@ -295,14 +341,24 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
           ขอความยินยอมจาก{who}
         </h2>
         <p className="mb-4 text-sm text-earth-700">
-          อ่าน 4 ประโยคนี้ให้{who}ฟัง — <strong className="text-earth-900">ข้ามขั้นนี้ไม่ได้</strong>{" "}
+          อ่าน 4 ประโยคนี้ให้{who}ฟัง —{" "}
+          <strong className="text-earth-900">ข้ามขั้นนี้ไม่ได้</strong>{" "}
           เพราะเรื่องของท่านต้องเริ่มจากการที่ท่านอนุญาตเอง
         </p>
 
-        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="คุณเรียกตัวเองว่า">
+        <div
+          className="mb-3 flex flex-wrap items-center gap-2"
+          role="group"
+          aria-label="คุณเรียกตัวเองว่า"
+        >
           <span className="text-sm text-earth-700">คุณเรียกตัวเองว่า</span>
           {(Object.keys(SPEAKER) as Speaker[]).map((k) => (
-            <button key={k} type="button" onClick={() => setSpeaker(k)} className={choice(speaker === k)}>
+            <button
+              key={k}
+              type="button"
+              onClick={() => setSpeaker(k)}
+              className={choice(speaker === k)}
+            >
               {SPEAKER[k].label}
             </button>
           ))}
@@ -312,21 +368,30 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
           {script.map((line, i) =>
             i === 3 ? (
               // ประโยคสำคัญที่สุด: ตัวหนาสีเข้มบนพื้นเด่น ไม่ใช่สีทองจาง ๆ ที่อ่านยาก
-              <li key={i} className="-mx-2 flex gap-3 rounded-lg bg-gold-200 px-2 py-2 text-lg font-semibold text-earth-900">
+              <li
+                key={i}
+                className="-mx-2 flex gap-3 rounded-lg bg-gold-200 px-2 py-2 text-lg font-semibold text-earth-900"
+              >
                 <span className="shrink-0 tabular-nums">{i + 1}.</span>
                 <span>{line}</span>
               </li>
             ) : (
               <li key={i} className="flex gap-3 text-earth-800">
-                <span className="shrink-0 tabular-nums text-earth-500">{i + 1}.</span>
+                <span className="shrink-0 tabular-nums text-earth-500">
+                  {i + 1}.
+                </span>
                 <span>{line}</span>
               </li>
-            )
+            ),
           )}
         </ol>
 
         <p className="mb-2 text-earth-800">{who}ตอบรับแบบไหน</p>
-        <div className="mb-5 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="วิธียืนยันความยินยอม">
+        <div
+          className="mb-5 grid gap-2 sm:grid-cols-2"
+          role="radiogroup"
+          aria-label="วิธียืนยันความยินยอม"
+        >
           {(
             [
               ["written", "ยืนยันเป็นข้อความ", "คุณติ๊กยืนยันแทน หลังท่านตอบตกลงแล้ว"],
@@ -357,15 +422,20 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
             />
             <span>
               {SPEAKER[speaker].me}อ่านข้อความข้างบนให้{who}ฟังครบแล้ว และ{who}ตอบตกลง
-              <span className="block text-sm text-earth-500">ระบบเก็บข้อความนี้ไว้เป็นหลักฐาน พร้อมวันและเวลา</span>
+              <span className="block text-sm text-earth-500">
+                ระบบเก็บข้อความนี้ไว้เป็นหลักฐาน พร้อมวันและเวลา
+              </span>
             </span>
           </label>
         ) : rec.state !== "done" ? (
           <div className="space-y-3">
-            {rec.state === "recording" && <LiveWaveform level={rec.level} active />}
+            {rec.state === "recording" && (
+              <LiveWaveform level={rec.level} active />
+            )}
             {rec.state === "recording" ? (
               <Button variant="danger" className="w-full" onClick={rec.stop}>
-                <Square size={16} /> หยุดอัด · <span className="tabular-nums">{fmtDuration(rec.ms)}</span>
+                <Square size={16} /> หยุดอัด ·{" "}
+                <span className="tabular-nums">{fmtDuration(rec.ms)}</span>
               </Button>
             ) : (
               <Button className="w-full" onClick={rec.start}>
@@ -378,13 +448,21 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
                 type="file"
                 accept="audio/*"
                 className="hidden"
-                onChange={(e) => e.target.files?.[0] && rec.useFile(e.target.files[0])}
+                onChange={(e) =>
+                  e.target.files?.[0] && rec.useFile(e.target.files[0])
+                }
               />
             </label>
           </div>
         ) : (
           <div className="space-y-3">
-            {consentUrl && <AudioPlayer src={consentUrl} clipId="consent" label={`คำยินยอมของ${who}`} />}
+            {consentUrl && (
+              <AudioPlayer
+                src={consentUrl}
+                clipId="consent"
+                label={`คำยินยอมของ${who}`}
+              />
+            )}
             <div className="flex items-center gap-3 text-sm text-earth-700">
               <span>{rec.blob ? fmtBytes(rec.blob.size) : ""}</span>
               <Button variant="quiet" size="sm" onClick={rec.reset}>
@@ -400,40 +478,42 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
           </div>
         )}
 
-        <fieldset className="mt-6 border-t border-paper-300 pt-5">
-          <legend className="sr-only">ความยินยอมเพิ่มเติม ไม่บังคับ</legend>
-          <p className="mb-3 text-earth-800">
-            สองข้อนี้ไม่บังคับ ไม่ติ๊กก็ทำหนังสือได้ครบเหมือนเดิม
-          </p>
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">
-            <input
-              type="checkbox"
-              className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
-              checked={researchConsent}
-              onChange={(e) => setResearchConsent(e.target.checked)}
-            />
-            <span>
-              ยอมให้ทีมงานเล่าไว้อ่านเรื่องที่ท่านเล่า เพื่อช่วยปรับปรุงแอปและงานวิจัย
-              <span className="block text-sm text-earth-500">
-                ทีมจะไม่เปิดเผยชื่อท่าน และทุกครั้งที่มีคนเปิดอ่านจะถูกบันทึกไว้
+        <details className="mt-6 border-t border-paper-300 pt-4">
+          <summary className="cursor-pointer text-earth-700">
+            ช่วยเราพัฒนาแอป · ไม่บังคับ ไม่ติ๊กก็ทำหนังสือได้ครบ
+          </summary>
+          <fieldset className="mt-3">
+            <legend className="sr-only">ความยินยอมเพิ่มเติม ไม่บังคับ</legend>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">
+              <input
+                type="checkbox"
+                className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
+                checked={researchConsent}
+                onChange={(e) => setResearchConsent(e.target.checked)}
+              />
+              <span>
+                ยอมให้ทีมงานเล่าไว้อ่านเรื่องที่ท่านเล่า เพื่อช่วยปรับปรุงแอปและงานวิจัย
+                <span className="block text-sm text-earth-500">
+                  ทีมจะไม่เปิดเผยชื่อท่าน และทุกครั้งที่มีคนเปิดอ่านจะถูกบันทึกไว้
+                </span>
               </span>
-            </span>
-          </label>
-          <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">
-            <input
-              type="checkbox"
-              className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
-              checked={audioTrainingConsent}
-              onChange={(e) => setAudioTrainingConsent(e.target.checked)}
-            />
-            <span>
-              ยอมให้ใช้เสียงของท่านช่วยสอน AI ให้ฟังภาษาถิ่นเข้าใจขึ้น
-              <span className="block text-sm text-earth-500">
-                ใช้เฉพาะคำที่ครอบครัวแก้ให้ถูก ถอนความยินยอมได้ด้วยการลบคลิป
+            </label>
+            <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">
+              <input
+                type="checkbox"
+                className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
+                checked={audioTrainingConsent}
+                onChange={(e) => setAudioTrainingConsent(e.target.checked)}
+              />
+              <span>
+                ยอมให้ใช้เสียงของท่านช่วยสอน AI ให้ฟังภาษาถิ่นเข้าใจขึ้น
+                <span className="block text-sm text-earth-500">
+                  ใช้เฉพาะคำที่ครอบครัวแก้ให้ถูก ถอนความยินยอมได้ด้วยการลบคลิป
+                </span>
               </span>
-            </span>
-          </label>
-        </fieldset>
+            </label>
+          </fieldset>
+        </details>
       </Card>
 
       {err && (
@@ -444,10 +524,19 @@ export default function NewInterviewClient({ topics, needsLogin }: { topics: Top
 
       {/* ปุ่มเต็มความกว้าง ข้อความบอกสิ่งที่ยังขาดอยู่ใต้ปุ่ม ไม่ใช่ข้าง ๆ ที่โดนบีบจนอ่านยากบนมือถือ */}
       <div className="mt-6">
-        <Button size="lg" className="w-full" disabled={!ready || busy} onClick={submit}>
+        <Button
+          size="lg"
+          className="w-full"
+          disabled={!ready || busy}
+          onClick={submit}
+        >
           {busy ? "กำลังเริ่ม…" : "เริ่มสัมภาษณ์"}
         </Button>
-        {!ready && <p className="mt-2 text-center text-sm text-earth-500">ยังต้อง{missing.join(" และ")}</p>}
+        {!ready && (
+          <p className="mt-2 text-center text-sm text-earth-500">
+            ยังต้อง{missing.join(" และ")}
+          </p>
+        )}
       </div>
     </Page>
   );

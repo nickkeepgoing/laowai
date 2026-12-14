@@ -18,7 +18,7 @@ function OrbFallback() {
   return (
     <div className="grid h-full w-full place-items-center" aria-hidden>
       <div className="relative h-56 w-56">
-        <div className="absolute inset-0 animate-pulse rounded-full bg-[radial-gradient(circle,rgba(139,108,255,0.45)_0%,transparent_70%)]" />
+        <div className="absolute inset-0 animate-pulse rounded-full bg-[radial-gradient(circle,rgba(227,178,84,0.45)_0%,transparent_70%)]" />
         <div className="absolute inset-8 rounded-full border border-gold-400/40" />
         <div className="absolute inset-16 rounded-full border border-gold-400/25" />
       </div>
