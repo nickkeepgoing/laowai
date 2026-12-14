@@ -17,7 +17,7 @@
 
 import { NextResponse } from "next/server";
 import { analyzeAudio } from "@/lib/gemini";
-import { putAudio, saveClip, track } from "@/lib/store";
+import { getSession, putAudio, saveClip, track } from "@/lib/store";
 import { errorCode } from "@/lib/analytics";
 import { keepVerified } from "@/lib/verify";
 import { GEMINI_MODEL, hasGemini, runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
@@ -49,6 +49,10 @@ export async function POST(req: Request) {
     }
     if (!sessionId) {
       return NextResponse.json({ error: "ต้องระบุ sessionId" }, { status: 400 });
+    }
+    // ตรวจสิทธิ์ก่อนอัปโหลดและก่อนเรียก AI — ไม่งั้นคนอื่นยิงไฟล์เข้าถังเสียงและเผาโควตา AI ได้ฟรี
+    if (!(await getSession(sessionId))) {
+      return NextResponse.json({ error: "ไม่พบ session นี้" }, { status: 404 });
     }
     // จำกัดความยาวเพื่อคุมเวลาประมวลผลและขนาดไฟล์ (ตามที่เขียนไว้ใน proposal)
     if (durationMs > 5 * 60_000) {

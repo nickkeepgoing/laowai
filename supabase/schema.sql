@@ -773,3 +773,41 @@ update storage.buckets
 
 -- ⚠️ ยังค้าง: sessions/clips/chapters ยัง "อ่าน" ได้ทุกแถวด้วย anon key (ชื่อผู้สูงอายุ บทถอดเสียง ลิงก์เสียง)
 -- ทางแก้ที่ถูกคือให้หน้า /book และ /clip อ่านผ่านเซิร์ฟเวอร์ด้วย share_token แล้วปิด select ของ anon
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v9: ปิดข้อมูลครอบครัวจาก anon key ทั้งหมด (อ่านด้วย)
+-- ก่อนหน้า: ใครเปิดหน้าเว็บก็ได้ anon key แล้วอ่านชื่อผู้สูงอายุ บทถอดเสียง และลิงก์เสียงของทุกบ้านได้ผ่าน REST
+-- ตอนนี้: เซิร์ฟเวอร์อ่าน/เขียนด้วย service role และตรวจความเป็นเจ้าของในโค้ด (lib/store.ts)
+--   หน้า /book และ /clip อ่านผ่านเซิร์ฟเวอร์ด้วย share_token ที่เดาไม่ได้
+-- ⚠️ ต้องตั้ง SUPABASE_SERVICE_ROLE_KEY บน Vercel ก่อนรันส่วนนี้ ไม่งั้นแอปอ่านข้อมูลไม่ได้
+-- รันซ้ำได้
+-- ═══════════════════════════════════════════════════════════════
+revoke all on sessions, clips, chapters, corrections from anon, authenticated;
+-- RLS ยังเปิดไว้และไม่มี policy ให้ anon/authenticated = ปิดสองชั้น เผื่อวันหน้ามีใคร grant กลับโดยไม่ตั้งใจ
+drop policy if exists read_all   on sessions;
+drop policy if exists insert_own on sessions;
+drop policy if exists update_own on sessions;
+drop policy if exists delete_own on sessions;
+drop policy if exists read_all   on chapters;
+drop policy if exists insert_own on chapters;
+drop policy if exists update_own on chapters;
+drop policy if exists delete_own on chapters;
+drop policy if exists read_all   on clips;
+drop policy if exists insert_own on clips;
+drop policy if exists update_own on clips;
+drop policy if exists delete_own on clips;
+drop policy if exists read_all   on corrections;
+drop policy if exists insert_any on corrections;
+drop policy if exists update_own on corrections;
+drop policy if exists delete_own on corrections;
+alter table sessions    enable row level security;
+alter table clips       enable row level security;
+alter table chapters    enable row level security;
+alter table corrections enable row level security;
+
+-- ถังเสียง: ยังเปิดฟังได้ด้วยลิงก์ตรง (QR ในหนังสือต้องใช้) แต่
+--   ห้าม "ไล่ดูรายชื่อไฟล์" (policy select เดิมทำให้ list ไฟล์ทั้งถังได้)
+--   ห้ามอัปโหลดตรงจาก anon — อัปผ่านเซิร์ฟเวอร์เท่านั้น
+drop policy if exists clips_public_read on storage.objects;
+drop policy if exists clips_anon_upload on storage.objects;

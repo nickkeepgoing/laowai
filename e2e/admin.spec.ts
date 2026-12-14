@@ -314,3 +314,51 @@ test.describe("โปรไฟล์", () => {
     expect((await request.post("/api/account", { ...as(USER), multipart: { name: "" } })).status()).toBe(400);
   });
 });
+
+test.describe("แยกข้อมูลแต่ละครอบครัว", () => {
+  test("บ้านอื่นเปิด สัมภาษณ์ต่อ หรือลบคลิปของเราไม่ได้ ส่วนหน้าแชร์ด้วย token ยังเปิดได้", async ({ request }) => {
+    const OWNER = "family-a@test.local";
+    const OTHER = "family-b@test.local";
+    const s = await (
+      await request.post("/api/session", {
+        ...as(OWNER),
+        multipart: {
+          elderName: "ยายลับเฉพาะ",
+          relation: "ยาย",
+          topic: "childhood",
+          consentMethod: "written",
+          consentAgreed: "1",
+          consentText: "ยินยอม",
+        },
+      })
+    ).json();
+    const id = s.session.id as string;
+
+    const clip = await (
+      await request.post("/api/analyze", {
+        ...as(OWNER),
+        multipart: {
+          audio: { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) },
+          question: "บ้านตอนเด็ก ๆ อยู่แถวไหนคะ",
+          sessionId: id,
+          durationMs: "60000",
+        },
+      })
+    ).json();
+
+    // เจ้าของเปิดได้ · บ้านอื่นและคนไม่ล็อกอินเห็นเหมือนไม่มีอยู่
+    expect(await (await request.get(`/interview/${id}`, as(OWNER))).text()).toContain("ยายลับเฉพาะ");
+    expect(await (await request.get(`/interview/${id}`, as(OTHER))).text()).not.toContain("ยายลับเฉพาะ");
+    expect(await (await request.get(`/interview/${id}`)).text()).not.toContain("ยายลับเฉพาะ");
+
+    // บ้านอื่นอัดคลิปใส่ session เรา หรือสั่งลืมคลิปของเราไม่ได้
+    const inject = await request.post("/api/analyze", {
+      ...as(OTHER),
+      multipart: { audio: { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) }, question: "x", sessionId: id, durationMs: "1000" },
+    });
+    expect(inject.status()).toBeGreaterThanOrEqual(400);
+    const forget = await request.post("/api/forget", { ...as(OTHER), data: { clipId: clip.clip.id, sessionId: id } });
+    expect(forget.status()).toBe(404);
+    expect(await (await request.get(`/interview/${id}`, as(OWNER))).text()).toContain("ยายลับเฉพาะ");
+  });
+});

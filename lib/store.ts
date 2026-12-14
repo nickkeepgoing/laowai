@@ -52,6 +52,23 @@ export async function currentUserId(): Promise<string | null> {
   return (await currentUser())?.id ?? null;
 }
 
+/**
+ * client สำหรับตารางของครอบครัว (sessions clips chapters corrections)
+ *
+ * ตั้งแต่ SQL v9 ตารางพวกนี้ปิดสนิทจาก anon key (key ที่อยู่ในหน้าเว็บ ใครก็เปิดดูได้)
+ * ทุกการอ่าน/เขียนจึงทำบนเซิร์ฟเวอร์ด้วย service role และตรวจความเป็นเจ้าของในไฟล์นี้แทน RLS
+ * ยังไม่ได้ตั้ง service key → ถอยไปใช้ client ของผู้ใช้ (ใช้ได้จนกว่าจะรัน v9)
+ */
+async function fam(): Promise<SupabaseClient | null> {
+  if (!hasSupabase()) return null;
+  return supabaseAdmin() ?? (await sb());
+}
+
+/** ใช้ข้อมูลแถวนี้ได้ไหม: เป็นของคนที่ล็อกอินอยู่ หรือเป็น session ทดลองที่ยังไม่มีเจ้าของ (ลิงก์ = กุญแจ) */
+async function canUse(ownerId: string | null | undefined): Promise<boolean> {
+  return !ownerId || ownerId === (await currentUserId());
+}
+
 /* ── in-memory fallback (ใช้ globalThis เพื่อให้รอด hot reload ของ dev server) ── */
 type Mem = {
   sessions: (Session & { userId?: string | null })[];
@@ -107,11 +124,20 @@ export async function putAudio(file: Blob, name: string): Promise<string> {
     const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
     return `data:${file.type || "audio/webm"};base64,${b64}`;
   }
-  const path = `${Date.now()}-${name}`;
-  const { error } = await client.storage.from(AUDIO_BUCKET).upload(path, file, {
-    contentType: file.type || "audio/webm",
-    upsert: false,
-  });
+  // ชื่อไฟล์สุ่ม: ถังนี้เปิดอ่านสาธารณะ ชื่อที่เดาได้ (เวลา) = ใครก็ไล่เดาไฟล์เสียงของบ้านอื่นได้
+  const ext =
+    name
+      .split(".")
+      .pop()
+      ?.replace(/[^a-z0-9]/gi, "")
+      .slice(0, 5) || "webm";
+  const path = `${crypto.randomUUID()}.${ext}`;
+  const { error } = await (supabaseAdmin() ?? client).storage
+    .from(AUDIO_BUCKET)
+    .upload(path, file, {
+      contentType: file.type || "audio/webm",
+      upsert: false,
+    });
   if (error) throw new Error(`อัปโหลดเสียงไม่สำเร็จ: ${error.message}`);
   return client.storage.from(AUDIO_BUCKET).getPublicUrl(path).data.publicUrl;
 }
@@ -147,7 +173,7 @@ export async function createSession(
     consentText: input.consentText,
     province: input.province,
   };
-  const client = await sb();
+  const client = await fam();
   if (!client) {
     mem.sessions.push({ ...row, userId: await currentUserId() });
     return row;
@@ -178,7 +204,8 @@ export async function createSession(
 
 /** รายการ session ทั้งหมดของผู้ใช้ที่ล็อกอินอยู่ — ใช้ในหน้า /library */
 export async function listSessionsOfUser(userId: string): Promise<Session[]> {
-  const client = await sb();
+  if (userId !== (await currentUserId())) return [];
+  const client = await fam();
   if (!client) {
     return mem.sessions
       .filter((s) => s.userId === userId)
@@ -214,7 +241,8 @@ const toSession = (d: Record<string, unknown>): Session => ({
 
 /** บททั้งหมดของผู้ใช้ พร้อม token สำหรับเปิดหนังสือ */
 export async function listChaptersOfUser(userId: string): Promise<Chapter[]> {
-  const client = await sb();
+  if (userId !== (await currentUserId())) return [];
+  const client = await fam();
   if (!client) {
     const mine = new Set(
       mem.sessions.filter((s) => s.userId === userId).map((s) => s.id),
@@ -229,15 +257,41 @@ export async function listChaptersOfUser(userId: string): Promise<Chapter[]> {
   return (data ?? []).map(toChapter);
 }
 
+/** session ที่คนนี้มีสิทธิ์ใช้ — ของคนอื่นคืน null เหมือนไม่มีอยู่ (ไม่บอกว่ามีแต่ห้ามเข้า) */
 export async function getSession(id: string): Promise<Session | null> {
-  const client = await sb();
-  if (!client) return mem.sessions.find((s) => s.id === id) ?? null;
+  const client = await fam();
+  if (!client) {
+    const s = mem.sessions.find((s) => s.id === id);
+    if (!s || !(await canUse(s.userId))) return null;
+    const { userId: _u, ...rest } = s; // eslint-disable-line @typescript-eslint/no-unused-vars
+    return rest;
+  }
+  if (!UUID.test(id)) return null;
   const { data } = await client
     .from("sessions")
     .select()
     .eq("id", id)
     .maybeSingle();
-  return data ? toSession(data) : null;
+  if (!data || !(await canUse(data.user_id as string | null))) return null;
+  return toSession(data);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** คลิปนี้อยู่ใน session ที่คนนี้ใช้ได้ไหม */
+async function clipAllowed(clipId: string): Promise<boolean> {
+  const client = await fam();
+  if (!client) {
+    const c = mem.clips.find((c) => c.id === clipId);
+    return Boolean(c && (await getSession(c.sessionId)));
+  }
+  if (!UUID.test(clipId)) return false;
+  const { data } = await client
+    .from("clips")
+    .select("session_id")
+    .eq("id", clipId)
+    .maybeSingle();
+  return Boolean(data && (await getSession(data.session_id as string)));
 }
 
 /* ── corrections (Dialect Correction Flywheel) ──
@@ -263,7 +317,10 @@ export async function saveCorrection(input: {
     createdAt: new Date().toISOString(),
     status: "pending",
   };
-  const client = await sb();
+  // ผูกคลิปได้เฉพาะคลิปของตัวเอง ไม่งั้นใครก็แปะคู่คำถิ่นไว้กับเสียงของบ้านอื่นได้
+  if (row.clipId && !(await clipAllowed(row.clipId)))
+    throw new Error("ไม่พบคลิปนี้");
+  const client = await fam();
   if (!client) {
     mem.corrections.push(row);
     return row;
@@ -285,7 +342,7 @@ export async function saveCorrection(input: {
 
 /** จำนวนคู่ข้อมูลใน dataset — ตัวเลขนี้เอาไปโชว์บนเวทีได้ว่า flywheel เริ่มหมุนแล้ว */
 export async function countCorrections(): Promise<number> {
-  const client = await sb();
+  const client = await fam();
   if (!client) return mem.corrections.length;
   const { count } = await client
     .from("corrections")
@@ -295,7 +352,8 @@ export async function countCorrections(): Promise<number> {
 
 /** ปุ่มลืมต้องลืมจริง — ในโหมด Supabase มี on delete cascade ให้แล้ว */
 export async function deleteCorrectionsOfClip(clipId: string): Promise<number> {
-  const client = await sb();
+  if (!(await clipAllowed(clipId))) return 0;
+  const client = await fam();
   if (!client) {
     const before = mem.corrections.length;
     mem.corrections = mem.corrections.filter((c) => c.clipId !== clipId);
@@ -315,7 +373,8 @@ export async function saveClip(
   clip: Omit<Clip, "id" | "createdAt">,
 ): Promise<Clip> {
   const row: Clip = { ...clip, id: rid(), createdAt: new Date().toISOString() };
-  const client = await sb();
+  if (!(await getSession(clip.sessionId))) throw new Error("ไม่พบ session นี้");
+  const client = await fam();
   if (!client) {
     mem.clips.push(row);
     return row;
@@ -350,7 +409,8 @@ const toClip = (d: Record<string, unknown>): Clip => ({
 });
 
 export async function listClips(sessionId: string): Promise<Clip[]> {
-  const client = await sb();
+  if (!(await getSession(sessionId))) return [];
+  const client = await fam();
   if (!client) return mem.clips.filter((c) => c.sessionId === sessionId);
   const { data } = await client
     .from("clips")
@@ -371,7 +431,13 @@ export async function listClipsOfSessions(
   sessionIds: string[],
 ): Promise<Clip[]> {
   if (sessionIds.length === 0) return [];
-  const client = await sb();
+  // เหลือเฉพาะ session ของคนที่ล็อกอินอยู่ — คนเรียกส่ง id อะไรมาก็ได้ แต่ต้องไม่ได้คลิปของบ้านอื่น
+  const uid = await currentUserId();
+  if (!uid) return [];
+  const mine = new Set((await listSessionsOfUser(uid)).map((s) => s.id));
+  sessionIds = sessionIds.filter((id) => mine.has(id));
+  if (sessionIds.length === 0) return [];
+  const client = await fam();
   if (!client) return mem.clips.filter((c) => sessionIds.includes(c.sessionId));
   const { data } = await client
     .from("clips")
@@ -382,13 +448,22 @@ export async function listClipsOfSessions(
 }
 
 export async function deleteClip(clipId: string): Promise<void> {
-  const client = await sb();
+  if (!(await clipAllowed(clipId))) return;
+  const client = await fam();
   if (!client) {
     const i = mem.clips.findIndex((c) => c.id === clipId);
     if (i >= 0) mem.clips.splice(i, 1);
     return;
   }
-  await client.from("clips").delete().eq("id", clipId);
+  const { data } = await client.from("clips").delete().eq("id", clipId).select("audio_url").maybeSingle();
+  // ลบไฟล์เสียงด้วย ไม่งั้นลิงก์สาธารณะของไฟล์ยังเปิดฟังได้ แม้แถวในฐานข้อมูลหายไปแล้ว
+  const marker = `/object/public/${AUDIO_BUCKET}/`;
+  const url = (data?.audio_url as string | undefined) ?? "";
+  if (url.includes(marker)) {
+    const path = decodeURIComponent(url.split(marker)[1].split("?")[0]);
+    const { error } = await (supabaseAdmin() ?? client).storage.from(AUDIO_BUCKET).remove([path]);
+    if (error) console.error("ลบไฟล์เสียงไม่สำเร็จ", error.message);
+  }
 }
 
 /* ── chapters ── */
@@ -401,7 +476,8 @@ export async function saveChapter(
     id: rid(),
     shareToken: ch.shareToken ?? newToken(),
   };
-  const client = await sb();
+  if (!(await getSession(ch.sessionId))) throw new Error("ไม่พบ session นี้");
+  const client = await fam();
   if (!client) {
     mem.chapters.push(row);
     return row;
@@ -430,35 +506,93 @@ const toChapter = (d: Record<string, unknown>): Chapter => ({
   shareToken: d.share_token as string,
 });
 
-export async function getChapterByToken(
-  token: string,
-): Promise<Chapter | null> {
-  const client = await sb();
-  if (!client) return mem.chapters.find((c) => c.shareToken === token) ?? null;
+/**
+ * หนังสือที่แชร์ด้วยลิงก์/QR — คนเปิดไม่ต้องล็อกอิน token เดาไม่ได้และเพิกถอนได้ คือกุญแจ
+ * คืนเฉพาะสิ่งที่หน้าหนังสือ/คลิปต้องใช้ ไม่คืนข้อมูลความยินยอม จังหวัด หรือความถี่ที่ไปเยี่ยม
+ */
+export async function getSharedBook(token: string): Promise<{
+  chapter: Chapter;
+  session: Pick<Session, "id" | "elderName" | "relation" | "region"> | null;
+  clips: Clip[];
+} | null> {
+  if (!/^[A-Za-z0-9_-]{8,128}$/.test(token)) return null;
+  const client = await fam();
+  if (!client) {
+    const chapter = mem.chapters.find((c) => c.shareToken === token);
+    if (!chapter) return null;
+    const s = mem.sessions.find((s) => s.id === chapter.sessionId);
+    return {
+      chapter,
+      session: s
+        ? {
+            id: s.id,
+            elderName: s.elderName,
+            relation: s.relation,
+            region: s.region,
+          }
+        : null,
+      clips: chapter.approved
+        ? mem.clips.filter((c) => c.sessionId === chapter.sessionId)
+        : [],
+    };
+  }
   const { data } = await client
     .from("chapters")
     .select()
     .eq("share_token", token)
     .maybeSingle();
-  return data ? toChapter(data) : null;
+  if (!data) return null;
+  const chapter = toChapter(data);
+  const [{ data: s }, { data: clips }] = await Promise.all([
+    client
+      .from("sessions")
+      .select("id, elder_name, relation, region")
+      .eq("id", chapter.sessionId)
+      .maybeSingle(),
+    client
+      .from("clips")
+      .select()
+      .eq("session_id", chapter.sessionId)
+      .order("created_at"),
+  ]);
+  return {
+    chapter,
+    session: s
+      ? {
+          id: s.id,
+          elderName: s.elder_name,
+          relation: s.relation,
+          region: (s.region as Region | null) ?? undefined,
+        }
+      : null,
+    // บทที่ยังไม่ยืนยัน หน้าแชร์ไม่แสดงเนื้อหา จึงไม่ส่งคลิปออกไปเลย
+    clips: chapter.approved ? (clips ?? []).map(toClip) : [],
+  };
 }
 
+/** บทที่คนนี้มีสิทธิ์แก้ — ของคนอื่นคืน null */
 export async function getChapter(id: string): Promise<Chapter | null> {
-  const client = await sb();
-  if (!client) return mem.chapters.find((c) => c.id === id) ?? null;
+  const client = await fam();
+  if (!client) {
+    const c = mem.chapters.find((c) => c.id === id);
+    return c && (await getSession(c.sessionId)) ? c : null;
+  }
+  if (!UUID.test(id)) return null;
   const { data } = await client
     .from("chapters")
     .select()
     .eq("id", id)
     .maybeSingle();
-  return data ? toChapter(data) : null;
+  if (!data || !(await canUse(data.user_id as string | null))) return null;
+  return toChapter(data);
 }
 
 export async function updateChapter(
   id: string,
   patch: Partial<Pick<Chapter, "paragraphs" | "approved" | "title">>,
 ): Promise<Chapter | null> {
-  const client = await sb();
+  if (!(await getChapter(id))) return null;
+  const client = await fam();
   if (!client) {
     const c = mem.chapters.find((x) => x.id === id);
     if (!c) return null;
@@ -540,7 +674,7 @@ export function track(
       return;
     }
     if (!region && sessionId) {
-      const { data } = await client
+      const { data } = await (supabaseAdmin() ?? client)
         .from("sessions")
         .select("region")
         .eq("id", sessionId)

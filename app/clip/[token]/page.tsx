@@ -1,4 +1,4 @@
-import { getChapterByToken, getSession, listClips, track } from "@/lib/store";
+import { getSharedBook, track } from "@/lib/store";
 import { demoChapter, demoClips, demoSession } from "@/lib/demo";
 import ClipPlayer from "./ClipPlayer";
 
@@ -40,7 +40,8 @@ export default async function ClipPage({
     );
   }
 
-  const chapter = await getChapterByToken(token);
+  const shared = await getSharedBook(token);
+  const chapter = shared?.chapter;
   // คนที่มาถึงหน้านี้คือคนที่สแกน QR ในหนังสือ — บอกว่าหนังสือถูกส่งต่อจริงหรือไม่
   if (chapter?.approved) track("qr_opened", { sessionId: chapter.sessionId });
   if (!chapter || !chapter.approved) {
@@ -56,10 +57,7 @@ export default async function ClipPage({
     );
   }
 
-  const [clips, session] = await Promise.all([
-    listClips(chapter.sessionId),
-    getSession(chapter.sessionId),
-  ]);
+  const { clips, session } = shared!;
 
   const chosen = c ? clips.filter((x) => x.id === c) : clips;
 
