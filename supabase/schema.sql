@@ -727,3 +727,49 @@ from jsonb_array_elements($json$
 $json$::jsonb) as t,
      jsonb_array_elements(t->'questions') with ordinality as q(val, ord)
 on conflict (id) do nothing;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v8: ปิดช่องแก้/ลบคลิปของบ้านอื่น
+-- ของเดิม clips และ corrections ยังใช้ policy dev_all (ทำอะไรก็ได้) ตั้งแต่ช่วงทดลอง
+-- ใครมี anon key (ซึ่งอยู่ในหน้าเว็บ ใครก็เปิดดูได้) จึงลบหรือแก้คลิปของทุกบ้านได้ตรง ๆ ผ่าน REST
+-- ตอนนี้: เขียนได้เฉพาะเจ้าของ session นั้น (หรือ session ที่ยังไม่มีเจ้าของ = สร้างตอนยังไม่ล็อกอิน)
+-- อ่านยังเปิดอยู่ เพราะ QR ในหนังสือต้องให้คนนอกฟังได้ — ดูหมายเหตุท้ายส่วน
+-- รันซ้ำได้
+-- ═══════════════════════════════════════════════════════════════
+create or replace function owns_session(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from sessions s where s.id = sid and (s.user_id is null or s.user_id = auth.uid()));
+$$;
+
+drop policy if exists dev_all     on clips;
+drop policy if exists read_all    on clips;
+drop policy if exists insert_own  on clips;
+drop policy if exists update_own  on clips;
+drop policy if exists delete_own  on clips;
+create policy read_all   on clips for select using (true);
+create policy insert_own on clips for insert with check (owns_session(session_id));
+create policy update_own on clips for update using (owns_session(session_id));
+create policy delete_own on clips for delete using (owns_session(session_id));
+
+drop policy if exists dev_all     on corrections;
+drop policy if exists read_all    on corrections;
+drop policy if exists insert_any  on corrections;
+drop policy if exists update_own  on corrections;
+drop policy if exists delete_own  on corrections;
+create policy read_all   on corrections for select using (true);
+-- คู่คำถิ่นที่ไม่ได้ผูกคลิป (ไม่ได้ยอมให้ใช้เสียง) ไม่มีเจ้าของให้ตรวจ จึงเพิ่มได้อย่างเดียว แก้/ลบไม่ได้
+create policy insert_any on corrections for insert
+  with check (clip_id is null or owns_session((select c.session_id from clips c where c.id = clip_id)));
+create policy update_own on corrections for update
+  using (clip_id is not null and owns_session((select c.session_id from clips c where c.id = clip_id)));
+create policy delete_own on corrections for delete
+  using (clip_id is not null and owns_session((select c.session_id from clips c where c.id = clip_id)));
+
+-- ถังเสียง: รับเฉพาะไฟล์เสียง ไม่เกิน 50 MB (เดิมอัปโหลดไฟล์อะไรก็ได้ ขนาดเท่าไรก็ได้)
+update storage.buckets
+   set file_size_limit = 52428800, allowed_mime_types = array['audio/*']
+ where id = 'clips';
+
+-- ⚠️ ยังค้าง: sessions/clips/chapters ยัง "อ่าน" ได้ทุกแถวด้วย anon key (ชื่อผู้สูงอายุ บทถอดเสียง ลิงก์เสียง)
+-- ทางแก้ที่ถูกคือให้หน้า /book และ /clip อ่านผ่านเซิร์ฟเวอร์ด้วย share_token แล้วปิด select ของ anon

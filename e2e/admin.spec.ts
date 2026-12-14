@@ -243,3 +243,74 @@ test.describe("ตั้งค่าเว็บ", () => {
     expect(await (await request.get("/")).text()).not.toContain("mailto:team@example.com");
   });
 });
+
+test.describe("สิทธิ์เจ้าของและลิงก์เชิญ", () => {
+  const post = (who: string, data: object) => ({ ...as(who), data });
+
+  test("ลิงก์เชิญใช้ได้ครั้งเดียว เจ้าของที่ถูกเชิญจัดการทีมได้ แอดมินธรรมดาทำไม่ได้", async ({ request }) => {
+    const OWNER2 = "owner2@test.local";
+    const HELPER = "helper2@test.local";
+
+    // ไม่ล็อกอินรับคำเชิญไม่ได้ · token มั่วได้ 410
+    expect((await request.post("/api/invite", { data: { token: "x" } })).status()).toBe(401);
+    expect((await request.post("/api/invite", post(OWNER2, { token: "a".repeat(43) }))).status()).toBe(410);
+
+    // เจ้าของสร้างลิงก์ระดับเจ้าของ
+    const inv = await request.post("/api/admin/team", post(ADMIN, { action: "invite", role: "owner" }));
+    expect(inv.status()).toBe(200);
+    const token = (await inv.json()).url.split("/invite/")[1];
+
+    // เปิดหน้าเชิญเฉย ๆ (เหมือนบอทพรีวิวของ LINE) ต้องไม่ใช้ลิงก์ไป
+    await request.get(`/invite/${token}`, as(OWNER2));
+    expect((await request.post("/api/invite", post(OWNER2, { token }))).status()).toBe(200);
+    // ใช้ซ้ำไม่ได้ แม้เป็นคนอื่น
+    expect((await request.post("/api/invite", post(HELPER, { token }))).status()).toBe(410);
+
+    // เจ้าของคนใหม่เชิญคนอื่นต่อได้ (สิทธิ์เท่าเจ้าของเดิม)
+    const add = await request.post("/api/admin/team", post(OWNER2, { action: "add", email: HELPER, role: "admin" }));
+    expect(add.status()).toBe(200);
+    expect((await request.get("/admin", as(HELPER))).status()).toBe(200);
+
+    // แอดมินธรรมดาสร้างลิงก์/เปลี่ยนสิทธิ์ไม่ได้
+    expect((await request.post("/api/admin/team", post(HELPER, { action: "invite" }))).status()).toBe(403);
+    expect((await request.post("/api/admin/team", post(HELPER, { action: "role", email: HELPER, role: "owner" }))).status()).toBe(403);
+
+    // เลื่อน/ลดสิทธิ์ได้ และมีบันทึก
+    expect((await request.post("/api/admin/team", post(ADMIN, { action: "role", email: HELPER, role: "owner" }))).status()).toBe(200);
+    expect((await request.post("/api/admin/team", post(HELPER, { action: "invite" }))).status()).toBe(200);
+    await request.post("/api/admin/team", post(ADMIN, { action: "remove", email: HELPER }));
+    await request.post("/api/admin/team", post(ADMIN, { action: "remove", email: OWNER2 }));
+    expect((await request.get("/admin", as(OWNER2))).status()).toBe(403);
+
+    const privacy = await (await request.get("/admin/privacy", as(ADMIN))).text();
+    expect(privacy).toContain("รับคำเชิญเข้าทีม");
+    expect(privacy).toContain(`เปลี่ยนสิทธิ์ ${HELPER} เป็นเจ้าของ`);
+  });
+});
+
+test.describe("โปรไฟล์", () => {
+  test("แก้ชื่อได้ ไฟล์ที่ไม่ใช่รูปจริงถูกปฏิเสธ ไม่ล็อกอินแก้ไม่ได้", async ({ request }) => {
+    expect((await request.post("/api/account", { multipart: { name: "x" } })).status()).toBe(401);
+
+    const ok = await request.post("/api/account", { ...as(USER), multipart: { name: "  คุณ  ทดสอบ\u200b " } });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).name).toBe("คุณ ทดสอบ");
+
+    // SVG แอบตั้งชื่อเป็น .png — ตรวจจาก byte จริงจึงไม่ผ่าน
+    const svg = await request.post("/api/account", {
+      ...as(USER),
+      multipart: { photo: { name: "a.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)/>") } },
+    });
+    expect(svg.status()).toBe(415);
+
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c40000000049454e44ae426082", "hex");
+    const pic = await request.post("/api/account", {
+      ...as(USER),
+      multipart: { photo: { name: "a.png", mimeType: "image/png", buffer: png } },
+    });
+    expect(pic.status()).toBe(200);
+    expect((await pic.json()).avatar).toMatch(/^data:image\/png;base64,/);
+
+    expect((await request.post("/api/account", { ...as(USER), multipart: { name: "" } })).status()).toBe(400);
+  });
+});

@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { myProfile } from "@/lib/store";
 import AcceptInvite from "./AcceptInvite";
 
-export const metadata = { title: "คำเชิญเข้าทีม — เล่าไว้", robots: { index: false } };
+// no-referrer: token อยู่ใน URL ห้ามหลุดไปกับ Referer ถ้ามีการโหลดของจากเว็บอื่น
+export const metadata = { title: "คำเชิญเข้าทีม — เล่าไว้", robots: { index: false }, referrer: "no-referrer" as const };
 export const dynamic = "force-dynamic";
 
 /** หน้าที่ลิงก์เชิญพามา — ล็อกอินก่อน แล้วกดยอมรับเอง (ไม่รับอัตโนมัติ ดูเหตุผลใน /api/invite) */
