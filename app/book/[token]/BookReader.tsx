@@ -78,7 +78,9 @@ export default function BookReader({
     const fit = () => {
       const el = stageRef.current;
       if (!el) return;
-      const availW = el.clientWidth;
+      // หัก padding ของเวที ไม่งั้นหน้ากระดาษกว้างเกินที่จริงแล้วเบี้ยวไปทางขวา
+      const cs = getComputedStyle(el);
+      const availW = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       // เผื่อที่ให้แถบเครื่องมือบนและปุ่มล่าง
       const availH = Math.max(380, window.innerHeight - 196);
       const spread = window.innerWidth >= 900;
@@ -543,7 +545,7 @@ export default function BookReader({
         ref={stageRef}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="flex flex-1 items-center justify-center px-3 py-6 sm:px-7"
+        className="flex flex-1 items-center justify-center overflow-x-clip px-3 py-6 sm:px-7"
       >
         {mounted && textPages ? (
           <div

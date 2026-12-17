@@ -5,7 +5,7 @@ export default function Forbidden() {
   return (
     <main className="relative grid min-h-[70vh] place-items-center px-5 text-center">
       <div className="relative">
-        <p className="font-serif text-6xl text-gold-300">403</p>
+        <p className="font-serif text-6xl text-gold-600">403</p>
         <h1 className="mt-5 font-serif text-2xl text-earth-900">ไม่มีสิทธิ์เข้าหน้านี้</h1>
         <p className="mt-3 max-w-sm text-lg leading-relaxed text-earth-700">
           หน้านี้สำหรับทีมงานเท่านั้น ถ้าคิดว่าควรเข้าได้ ให้แจ้งผู้ดูแลเพิ่มอีเมลของคุณ

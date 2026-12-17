@@ -7,6 +7,7 @@
  * เรียงจาก "งานประจำวัน" ไว้บน ส่วนหน้าที่เปิดนาน ๆ ครั้งอยู่ใต้เส้นคั่น
  */
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -42,6 +43,13 @@ const RARE = [
 
 export default function AdminNav({ email }: { email: string }) {
   const pathname = usePathname();
+  const row = useRef<HTMLDivElement>(null);
+  // มือถือ: แถบนี้ยาวกว่าจอ ต้องเลื่อนปุ่มของหน้าที่เปิดอยู่มาให้เห็น ไม่งั้นไม่รู้ว่าอยู่หน้าไหน
+  useEffect(() => {
+    const el = row.current;
+    const on = el?.querySelector<HTMLElement>("[aria-current=page]");
+    if (el && on) el.scrollLeft += on.getBoundingClientRect().left - (innerWidth - on.offsetWidth) / 2;
+  }, [pathname]);
   const active = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname.startsWith(href);
 
@@ -75,7 +83,7 @@ export default function AdminNav({ email }: { email: string }) {
       </div>
 
       {/* มือถือ: แถวเดียวเลื่อนข้าง · เดสก์ท็อป: เรียงลงเป็นเมนู */}
-      <div className="snap-row flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:overflow-visible lg:px-3 lg:py-0">
+      <div ref={row} className="snap-row flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:overflow-visible lg:px-3 lg:py-0">
         {MAIN.map(item)}
         <div className="mx-4 my-2 hidden h-px bg-paper-300 lg:block" aria-hidden />
         {RARE.map(item)}

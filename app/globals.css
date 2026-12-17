@@ -65,6 +65,8 @@
   --color-gold-300: #f0cd7c;
   --color-gold-400: #e3b254;
   --color-gold-500: #c9953a;
+  /* ทองสำหรับ "ตัวหนังสือ" บนพื้นกระดาษ คอนทราสต์ ≥4.5:1 · ทอง 200–500 ใช้เป็นพื้น/ไอคอนเท่านั้น */
+  --color-gold-600: #8f6415;
 
   /**
    * ── สีสำหรับปุ่มหลัก ──
@@ -166,12 +168,13 @@ body {
 :where(h1, h2, h3) {
   letter-spacing: -0.01em;
   /* ตัดบรรทัดให้สมดุล ไม่ให้เหลือคำเดียวโดด ๆ บรรทัดล่าง */
-  text-wrap: balance;
+  /* -style เท่านั้น: text-wrap เฉย ๆ จะเปิดการขึ้นบรรทัดกลับมา ทำให้ truncate ใช้ไม่ได้ทั้งเว็บ */
+  text-wrap-style: balance;
 }
 
 /* ย่อหน้าสั้น ๆ: ไม่ให้คำสุดท้ายตกไปอยู่บรรทัดใหม่คำเดียว */
 :where(p) {
-  text-wrap: pretty;
+  text-wrap-style: pretty;
 }
 
 .font-serif {
@@ -519,7 +522,7 @@ body:has(dialog[open]) {
 }
 
 .text-gradient-gold {
-  background: linear-gradient(100deg, #f8e3ad 0%, #e3b254 45%, #f0cd7c 100%);
+  background: linear-gradient(100deg, #7a530d 0%, #946714 55%, #8f6415 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

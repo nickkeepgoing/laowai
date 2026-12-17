@@ -121,7 +121,7 @@ export default async function LoginPage({
 
         <p className="mt-6 text-center text-sm text-earth-500">
           อยากลองก่อน?{" "}
-          <Link href="/book/demo-token-7f3a9c2e" className="text-gold-300 hover:text-gold-200">
+          <Link href="/book/demo-token-7f3a9c2e" className="text-gold-600 underline underline-offset-4 hover:text-earth-900">
             ดูตัวอย่างหนังสือ
           </Link>
         </p>

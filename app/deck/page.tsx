@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Logo from "@/components/Logo";
 import {
   BookMockup,
@@ -10,6 +10,9 @@ import QRBox from "@/components/QRBox";
 import { SITE_URL } from "@/lib/env";
 import { demoChapter } from "@/lib/demo";
 import "./deck.css";
+
+// สไลด์กว้างตายตัว 1280px — ให้มือถือย่อทั้งหน้าลงมาพอดีจอเอง (ยังซูมดูได้)
+export const viewport: Viewport = { width: 1280, initialScale: undefined };
 
 export const metadata: Metadata = {
   title: "เล่าไว้ — Pitch Deck | Thailand AI Extreme Hack 2026",
@@ -88,7 +91,7 @@ export default function DeckPage() {
             ["559,684", "เสียชีวิตในปี 2568"],
           ].map(([a, b]) => (
             <div key={b}>
-              <p className="font-serif text-[50px] leading-none text-gold-500">{a}</p>
+              <p className="font-serif text-[50px] leading-none text-gold-600">{a}</p>
               <p className="mt-3 text-[20px] text-earth-700">{b}</p>
             </div>
           ))}
@@ -125,7 +128,7 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Product · ใช้งานได้จริงแล้ว" />
         <h2 className="font-serif">ไม่ใช่ภาพในสไลด์ — นี่คือหน้าจอจริง</h2>
-        <div className="mt-6 grid origin-top scale-[0.87] grid-cols-3 items-start gap-6">
+        <div className="mt-6 grid grid-cols-3 items-start gap-6 [zoom:0.74]">
           <div>
             <BrowserFrame url="laowai-th.vercel.app/interview">
               <InterviewMockup />
@@ -432,7 +435,7 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Appendix · market adoption" />
         <h2 className="font-serif">เราจะเข้าถึงลูกค้ายังไง</h2>
-        <div className="mt-10 space-y-4">
+        <div className="mt-7 space-y-3">
           {[
             ["1", "คอนเทนต์เสียงจริง", "คลิปสั้นเสียงคุณยายเล่าเรื่อง — ตัวสินค้าคือคอนเทนต์ในตัวเอง ต้นทุนเท่ากับเวลาตัดต่อ", "ทันที"],
             ["2", "ฤดูกาลของขวัญ", "วันแม่ วันพ่อ สงกรานต์ ปีใหม่ — จังหวะที่ความรู้สึกผิดสูงที่สุด", "ทันที"],
@@ -441,7 +444,7 @@ export default function DeckPage() {
           ].map(([i, t, d, w]) => (
             <div
               key={t}
-              className="flex items-center gap-6 rounded-2xl border border-paper-400 bg-paper-50 px-7 py-5"
+              className="flex items-center gap-6 rounded-2xl border border-paper-400 bg-paper-50 px-7 py-3.5"
             >
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-400 font-serif text-[22px] text-earth-900">
                 {i}
@@ -515,7 +518,7 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Appendix · risks" />
         <h2 className="font-serif">ความเสี่ยงที่เรารู้ตัว</h2>
-        <div className="mt-10 space-y-5">
+        <div className="mt-7 space-y-4">
           {[
             [
               "ถ้า Google ทำ ASR ภาษาถิ่นไทยได้ดีเอง",
@@ -532,10 +535,10 @@ export default function DeckPage() {
           ].map(([t, d]) => (
             <div
               key={t}
-              className="rounded-2xl border-l-4 border-warn-500 bg-warn-200/30 px-8 py-6"
+              className="rounded-2xl border-l-4 border-warn-500 bg-warn-200/30 px-8 py-4"
             >
               <p className="text-[23px] font-medium text-warn-900">{t}</p>
-              <p className="mt-2 text-[20px] leading-relaxed text-earth-800">{d}</p>
+              <p className="mt-1 text-[19px] leading-normal text-earth-800">{d}</p>
             </div>
           ))}
         </div>

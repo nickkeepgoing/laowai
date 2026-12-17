@@ -323,7 +323,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
             <Reveal key={s.n} delay={i * 0.12}>
               <Card className="h-full">
                 <div className="flex items-center justify-between">
-                  <span className="font-serif text-2xl text-gold-400">{s.n}</span>
+                  <span className="font-serif text-2xl text-gold-600">{s.n}</span>
                   <s.icon size={24} className="text-gold-500" />
                 </div>
                 <div className="my-6">{s.art}</div>
@@ -657,7 +657,6 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                   "ทุกอย่างในแบบดิจิทัล",
                   "หนังสือ A5 พิมพ์จริง ส่งถึงบ้าน",
                   "QR ทุกย่อหน้า ฟังเสียงท่านได้",
-                  "เหมาะเป็นของขวัญวันแม่ วันพ่อ สงกรานต์",
                 ],
                 highlight: true,
                 cta: { label: "ดูตัวอย่างหนังสือ", href: DEMO_BOOK },
@@ -686,7 +685,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                 >
                   {p.highlight && (
                     <span className="absolute -top-3 left-7 rounded-full bg-gold-400 px-3 py-1 text-sm font-medium text-earth-900">
-                      คนเลือกมากที่สุด
+                      ของขวัญวันแม่ วันพ่อ สงกรานต์
                     </span>
                   )}
                   <h3 className="font-serif text-2xl text-earth-900">{p.name}</h3>
