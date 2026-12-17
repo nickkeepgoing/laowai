@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getSession, listTopics } from "@/lib/store";
+import { getSession, listClips, listTopics } from "@/lib/store";
 import { runtimeMode } from "@/lib/env";
 import InterviewClient from "./InterviewClient";
 
@@ -36,8 +36,8 @@ export default async function InterviewPage({
     );
   }
 
-  const topics = await listTopics();
+  const [topics, clips] = await Promise.all([listTopics(), listClips(sessionId)]);
   const chosen = topics.find((t) => t.id === (topic ?? session.topic)) ?? topics[0];
 
-  return <InterviewClient session={session} topic={chosen} mode={runtimeMode()} />;
+  return <InterviewClient session={session} topic={chosen} initialClips={clips} mode={runtimeMode()} />;
 }

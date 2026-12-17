@@ -37,33 +37,50 @@ import {
   queueAll,
   queueRemove,
   useRecorder,
+  type PendingClip,
 } from "@/lib/recorder";
 import type { Chapter, Clip, Session, Topic } from "@/lib/types";
 import clsx from "clsx";
 import { ApiError, postJson } from "@/lib/api";
 import { Page } from "@/components/layout";
+import { useToast } from "@/components/toast";
 
 type Mode = { gemini: string; storage: string };
 
 export default function InterviewClient({
   session,
   topic,
+  initialClips,
   mode,
 }: {
   session: Session;
   topic: Topic;
+  /** เรื่องที่เล่าไว้ครั้งก่อน ๆ — ไม่มีตัวนี้ปุ่ม "ทำต่อ" จะเริ่มข้อ 1 ใหม่ทุกครั้ง */
+  initialClips: Clip[];
   mode: Mode;
 }) {
   const router = useRouter();
   const rec = useRecorder();
 
-  const [qIndex, setQIndex] = useState(0);
+  const { success } = useToast();
+
+  /** ข้อความคำถามที่ตอบแล้ว (รวมคลิปที่รออยู่ในคิว) — ใช้หาข้อถัดไป และแยก "ข้าม" ออกจาก "ตอบแล้ว" */
+  const [answered, setAnswered] = useState(() => new Set(initialClips.map((c) => c.question)));
+  const allAnswered = topic.questions.every((q) => answered.has(q.text));
+  /** ข้อแรกที่ยังไม่ได้ตอบ นับจาก from แล้ววนกลับไปต้น · ตอบครบแล้วอยู่ที่เดิม */
+  function nextUnanswered(from: number, done: Set<string>) {
+    const n = topic.questions.length;
+    for (let k = 0; k < n; k++) {
+      const i = (from + k) % n;
+      if (!done.has(topic.questions[i].text)) return i;
+    }
+    return from;
+  }
+  const [qIndex, setQIndex] = useState(() => nextUnanswered(0, answered));
   const [customQ, setCustomQ] = useState<string | null>(null);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const [clips, setClips] = useState<Clip[]>(initialClips);
   const [dropped, setDropped] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
-  /** คำถามจากชุดที่ตอบไปแล้ว — ใช้แยก "ข้าม" ออกจาก "ตอบแล้วไปข้อต่อไป" */
-  const answered = useRef(new Set<string>());
 
   /**
    * หลานกดไปข้ออื่นทั้งที่ยังไม่ได้อัดข้อนี้ = ข้ามคำถาม
@@ -71,8 +88,9 @@ export default function InterviewClient({
    * ยิงแล้วลืม ถ้าส่งไม่ถึงก็ไม่กระทบการสัมภาษณ์
    */
   function noteSkip(fromIndex: number) {
-    const id = topic.questions[fromIndex]?.id;
-    if (!id || answered.current.has(id)) return;
+    const from = topic.questions[fromIndex];
+    const id = from?.id;
+    if (!id || answered.has(from.text)) return;
     void fetch("/api/event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -114,7 +132,8 @@ export default function InterviewClient({
   const [queued, setQueued] = useState(0);
 
   const question = customQ ?? topic.questions[qIndex]?.text ?? "เล่าเรื่องนี้ให้ฟังหน่อยได้ไหมคะ";
-  const lastClip = clips.at(-1) ?? null;
+  // แสดงผลเฉพาะคลิปที่เพิ่งส่งในรอบนี้ ไม่งั้นเปิดมาทำต่อจะเจอผลของครั้งก่อนค้างอยู่
+  const lastClip = clips.length > initialClips.length ? clips.at(-1)! : null;
   const blobUrl = useRef<string | null>(null);
 
   // ขนาดไฟล์ระหว่างอัดต้องประมาณจาก bitrate เพราะ Blob ยังไม่ปิด
@@ -123,82 +142,118 @@ export default function InterviewClient({
   const refreshQueue = useCallback(async () => {
     setQueued((await queueAll())?.length ?? 0);
   }, []);
+  // เปิดหน้ามา: ข้อที่อัดแล้วแต่ยังค้างอยู่ในเครื่องก็นับว่าตอบแล้ว ไม่ต้องถามท่านซ้ำ
   useEffect(() => {
-    void refreshQueue();
-  }, [refreshQueue]);
+    void queueAll().then((items) => {
+      setQueued(items?.length ?? 0);
+      const mine = (items ?? []).filter((it) => it.sessionId === session.id);
+      if (mine.length === 0) return;
+      const done = new Set([...initialClips.map((c) => c.question), ...mine.map((it) => it.question)]);
+      setAnswered(done);
+      setQIndex(nextUnanswered(0, done));
+    });
+    // ทำครั้งเดียวตอนเปิดหน้า
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /** ส่งคลิปขึ้นวิเคราะห์ — ล้มเหลวแล้วไม่ทิ้ง ต้องเข้าคิวไว้ */
-  const send = useCallback(
-    async (blob: Blob, durationMs: number, q: string) => {
-      setAnalyzing(true);
-      setErr(null);
-      try {
-        const fd = new FormData();
-        fd.set("audio", blob, "clip.webm");
-        fd.set("question", q);
-        fd.set("sessionId", session.id);
-        fd.set("durationMs", String(durationMs));
-        // ใช้ทำสถิติคำถามที่ /admin/questions — ส่งแค่ที่มาและ id ไม่ได้ส่งอะไรเพิ่มจากเดิม
-        const bankQ = topic.questions.find((x) => x.text === q);
-        fd.set(
-          "questionSource",
-          bankQ ? "bank" : clips.some((c) => c.nextQuestions.includes(q)) ? "ai_suggested" : "custom"
-        );
-        if (bankQ?.id) fd.set("questionId", bankQ.id);
+  /** จดว่าข้อนี้ตอบแล้ว และเลื่อนไปข้อที่ยังไม่ได้ตอบ เพื่อให้หลานไม่ต้องคิดว่าจะกดอะไรต่อ */
+  function markAnswered(q: string) {
+    const done = new Set(answered).add(q);
+    setAnswered(done);
+    setCustomQ(null);
+    setQIndex(nextUnanswered(qIndex, done));
+  }
 
-        const json = await postJson<{ clip: Clip; droppedClaims?: number }>("/api/analyze", {
-          method: "POST",
-          body: fd,
-        });
+  /** ส่งคลิปหนึ่งคลิปไปยังผู้เล่า "เจ้าของคลิป" ไม่ใช่ผู้เล่าของหน้าที่เปิดอยู่ */
+  async function upload(it: PendingClip) {
+    const fd = new FormData();
+    fd.set("audio", it.blob, "clip.webm");
+    fd.set("question", it.question);
+    fd.set("sessionId", it.sessionId);
+    fd.set("durationMs", String(it.durationMs));
+    // ใช้ทำสถิติคำถามที่ /admin/questions — ส่งแค่ที่มาและ id ไม่ได้ส่งอะไรเพิ่มจากเดิม
+    fd.set("questionSource", it.source ?? "custom");
+    if (it.questionId) fd.set("questionId", it.questionId);
+    const json = await postJson<{ clip: Clip; droppedClaims?: number }>("/api/analyze", {
+      method: "POST",
+      body: fd,
+    });
+    if (it.sessionId !== session.id) return;
+    setClips((c) => [...c, json.clip]);
+    setDropped((d) => d + (json.droppedClaims ?? 0));
+    // ถอดเสียงเสร็จแล้วผลอยู่ล่างสุด ถ้าไม่พาไปดู ผู้ใช้จะไม่รู้ว่าเสร็จ
+    window.setTimeout(
+      () => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      120
+    );
+  }
 
-        setClips((c) => [...c, json.clip]);
-        if (bankQ?.id) answered.current.add(bankQ.id);
-        setDropped((d) => d + (json.droppedClaims ?? 0));
+  /** ส่งคลิปที่เพิ่งอัด — ล้มเหลวแล้วไม่ทิ้ง ต้องเข้าคิวไว้ */
+  async function send(blob: Blob, durationMs: number, q: string) {
+    const bankQ = topic.questions.find((x) => x.text === q);
+    const item: PendingClip = {
+      id: crypto.randomUUID(),
+      sessionId: session.id,
+      question: q,
+      durationMs,
+      blob,
+      createdAt: Date.now(),
+      source: bankQ ? "bank" : clips.some((c) => c.nextQuestions.includes(q)) ? "ai_suggested" : "custom",
+      questionId: bankQ?.id,
+    };
+    setAnalyzing(true);
+    setErr(null);
+    try {
+      await upload(item);
+      rec.reset();
+      markAnswered(q);
+    } catch (e) {
+      // เน็ตหลุดกลางบ้านต่างจังหวัด — เรื่องที่ท่านเล่าต้องไม่หาย
+      const why = e instanceof Error ? e.message : "ส่งไม่สำเร็จ";
+      const saved = (await queueAdd(item)) !== null;
+      await refreshQueue();
+      if (saved) {
+        // อยู่ในเครื่องแน่แล้วจึงเอาออกจากจอ ถ้าค้างไว้ คนจะกดส่งซ้ำและได้เรื่องเดียวกันสองคลิป
         rec.reset();
-        // เลื่อนไปคำถามถัดไปให้เอง เพื่อให้หลานไม่ต้องคิดว่าจะกดอะไรต่อ
-        setCustomQ(null);
-        setQIndex((i) => Math.min(i + 1, topic.questions.length - 1));
-        // ถอดเสียงเสร็จแล้วผลอยู่ล่างสุด ถ้าไม่พาไปดู ผู้ใช้จะไม่รู้ว่าเสร็จ
-        window.setTimeout(
-          () => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-          120
-        );
-        return true;
-      } catch (e) {
-        // เน็ตหลุดกลางบ้านต่างจังหวัด — เรื่องที่ท่านเล่าต้องไม่หาย
-        await queueAdd({
-          id: crypto.randomUUID(),
-          sessionId: session.id,
-          question: q,
-          durationMs,
-          blob,
-          createdAt: Date.now(),
-        });
-        await refreshQueue();
-        // เก็บคลิปไว้เสมอไม่ว่าพังเพราะอะไร แต่บอกให้ถูกว่าต้องรออะไร
+        markAnswered(q);
         const reached = e instanceof ApiError && e.reachedServer;
         setErr(
-          (e instanceof Error ? e.message : "ส่งไม่สำเร็จ") +
+          why +
             (reached
               ? " — เก็บคลิปไว้ในเครื่องแล้ว กดส่งคิวใหม่ได้เลย"
               : " — เก็บคลิปไว้ในเครื่องแล้ว กดส่งคิวอีกครั้งได้เมื่อเน็ตกลับมา")
         );
-        return false;
-      } finally {
-        setAnalyzing(false);
+      } else {
+        // เบราว์เซอร์ไม่ให้เก็บไฟล์ (เช่นโหมดส่วนตัว) คลิปอยู่บนจอที่เดียว ห้ามล้าง
+        setErr(why + " — เครื่องนี้เก็บคลิปสำรองไม่ได้ อย่าเพิ่งปิดหน้านี้ แล้วกดส่งอีกครั้ง");
       }
-    },
-    [session.id, topic.questions, clips, rec, refreshQueue]
-  );
-
-  async function flushQueue() {
-    const items = (await queueAll()) ?? [];
-    for (const it of items) {
-      const ok = await send(it.blob, it.durationMs, it.question);
-      if (ok) await queueRemove(it.id);
-      else break; // ยังส่งไม่ได้ หยุดก่อน ไม่ต้องรัวให้เสียเวลา
+    } finally {
+      setAnalyzing(false);
     }
-    await refreshQueue();
+  }
+
+  /** ส่งทุกคลิปที่ค้างในเครื่อง — คลิปที่ยังส่งไม่ได้อยู่ในคิวเหมือนเดิม ไม่เพิ่มซ้ำ */
+  async function flushQueue() {
+    setAnalyzing(true);
+    setErr(null);
+    let others = 0;
+    try {
+      for (const it of (await queueAll()) ?? []) {
+        try {
+          await upload(it);
+          await queueRemove(it.id);
+          if (it.sessionId !== session.id) others++;
+        } catch (e) {
+          setErr((e instanceof Error ? e.message : "ส่งไม่สำเร็จ") + " — คลิปยังอยู่ในเครื่อง ลองส่งคิวอีกครั้งได้");
+          // เน็ตยังไม่มา ไม่ต้องลองต่อ · แต่ถ้าเซิร์ฟเวอร์ปฏิเสธแค่คลิปนี้ คลิปอื่นต้องได้ไปต่อ
+          if (!(e instanceof ApiError && e.reachedServer)) break;
+        }
+      }
+    } finally {
+      await refreshQueue();
+      setAnalyzing(false);
+    }
+    if (others > 0) success(`ส่ง ${others} คลิปเข้าเรื่องของผู้เล่าคนอื่นที่อัดค้างไว้แล้ว`);
   }
 
   async function compose() {
@@ -270,12 +325,15 @@ export default function InterviewClient({
             </p>
           ) : (
             <p className="mb-1.5 text-sm text-earth-500">
-              คำถามที่ {qIndex + 1} จาก {topic.questions.length} — อ่านให้ท่านฟังแล้วกดอัด
+              {allAnswered
+                ? `ตอบครบทั้ง ${topic.questions.length} ข้อแล้ว เรียบเรียงเป็นบทได้เลย หรือเล่าเพิ่มก็ได้`
+                : `คำถามที่ ${qIndex + 1} จาก ${topic.questions.length} — อ่านให้ท่านฟังแล้วกดอัด`}
             </p>
           )}
           <p className="font-serif text-2xl leading-relaxed text-earth-900">{question}</p>
 
-        <div className="mt-5 flex flex-wrap gap-2">
+        {/* เป้ากดสูง 52px (elder-scale) แต่จุดที่เห็นอยู่ใน span ข้างใน ไม่งั้นจุดยืดเป็นแท่ง */}
+        <div className="-mx-2 mt-2 flex flex-wrap">
           {topic.questions.map((q, i) => (
             <button
               key={i}
@@ -286,11 +344,21 @@ export default function InterviewClient({
                 setCustomQ(null);
               }}
               title={q.text}
-              className={`h-2.5 w-2.5 rounded-full transition ${
-                i === qIndex && !customQ ? "bg-gold-400" : "bg-paper-300 hover:bg-paper-300"
-              }`}
-              aria-label={`ไปคำถามที่ ${i + 1}`}
-            />
+              className="group grid w-8 place-items-center"
+              aria-current={i === qIndex && !customQ ? "step" : undefined}
+              aria-label={`ไปคำถามที่ ${i + 1}${answered.has(q.text) ? " (ตอบแล้ว)" : ""}`}
+            >
+              <span
+                className={clsx(
+                  "h-2.5 rounded-full transition-all",
+                  i === qIndex && !customQ
+                    ? "w-6 bg-gold-500"
+                    : answered.has(q.text)
+                      ? "w-2.5 bg-verified-600"
+                      : "w-2.5 bg-paper-400 group-hover:bg-earth-400"
+                )}
+              />
+            </button>
           ))}
           </div>
         </Card>
