@@ -171,53 +171,6 @@ body:has(.book-reader) header {
   color: transparent;
 }
 
-/* อักษรตัวแรกของบท — สัญญาณว่า "นี่คือหนังสือ ไม่ใช่หน้าเว็บ" */
-.dropcap::first-letter {
-  float: left;
-  margin: 6px 10px 0 0;
-  font-family: var(--font-book, serif);
-  font-size: 3.1em;
-  line-height: 0.76;
-  color: #b0822f;
-}
-
-/* ── ปุ่มพลิกหน้า ── */
-.turn-zone {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 46%;
-  z-index: 70;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-}
-.turn-zone--prev {
-  left: 0;
-}
-.turn-zone--next {
-  right: 0;
-}
-
-/* เงาไล่จากขอบเวลาเอาเมาส์ไปใกล้ บอกใบ้ว่าตรงนี้กดได้ */
-.turn-zone--next:hover::after,
-.turn-zone--prev:hover::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 54px;
-  pointer-events: none;
-}
-.turn-zone--next:hover::after {
-  right: 0;
-  background: linear-gradient(270deg, rgba(60, 44, 28, 0.17), transparent);
-}
-.turn-zone--prev:hover::after {
-  left: 0;
-  background: linear-gradient(90deg, rgba(60, 44, 28, 0.17), transparent);
-}
-
 /* ── กล่องวัดความสูงสำหรับแบ่งหน้า (ไม่แสดงผล) ── */
 .measure {
   position: absolute;
