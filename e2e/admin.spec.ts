@@ -361,4 +361,57 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
     expect(forget.status()).toBe(404);
     expect(await (await request.get(`/interview/${id}`, as(OWNER))).text()).toContain("ยายลับเฉพาะ");
   });
+
+  test("เจ้าของยกเลิกลิงก์และลบข้อมูลทั้งหมดได้ บ้านอื่นทำกับของเราไม่ได้", async ({ request }) => {
+    const make = async (email: string, elderName: string) => {
+      const f = { elderName, relation: "ยาย", topic: "childhood", consentMethod: "written", consentAgreed: "1", consentText: "ยินยอม" };
+      const id = (await (await request.post("/api/session", { ...as(email), multipart: f })).json()).session.id as string;
+      const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
+      await request.post("/api/analyze", { ...as(email), multipart: { audio, question: "q", sessionId: id, durationMs: "60000" } });
+      const c = await (await request.post("/api/compose", { ...as(email), data: { sessionId: id, title: "วัยเด็ก", elderName } })).json();
+      await request.patch("/api/chapter", { ...as(email), data: { chapterId: c.chapter.id, approved: true } });
+      return { id, chapterId: c.chapter.id as string, token: c.chapter.shareToken as string };
+    };
+    const A = "del-a@test.local";
+    const B = "del-b@test.local";
+    const a = await make(A, "ยายเอลบได้");
+    const b = await make(B, "ยายบีต้องอยู่");
+    const book = async (token: string) => (await request.get(`/book/${token}`)).text();
+    expect(await book(a.token)).toContain("ยายเอลบได้");
+
+    // ยกเลิกลิงก์: บ้านอื่นและคนไม่ล็อกอินทำไม่ได้ · เจ้าของทำแล้วลิงก์เดิมตาย
+    const revoke = (email: string | null) => request.post("/api/chapter/revoke", { ...as(email), data: { chapterId: a.chapterId } });
+    expect((await revoke(null)).status()).toBe(401);
+    expect((await revoke(B)).status()).toBe(404);
+    expect(await book(a.token)).toContain("ยายเอลบได้");
+    expect((await revoke(A)).status()).toBe(200);
+    expect(await book(a.token)).not.toContain("ยายเอลบได้");
+    expect(await (await request.get("/library", as(A))).text()).toContain("ยายเอลบได้");
+
+    // ลบทั้งหมด: ต้องล็อกอินและยืนยัน · ลบเฉพาะของตัวเอง
+    const wipe = (email: string | null, data: object) => request.delete("/api/account", { ...as(email), data });
+    expect((await wipe(null, { confirm: "ลบทั้งหมด" })).status()).toBe(401);
+    expect((await wipe(A, {})).status()).toBe(400);
+    const res = await wipe(A, { confirm: "ลบทั้งหมด" });
+    expect((await res.json()).sessionIds).toEqual([a.id]);
+    expect(await (await request.get("/library", as(A))).text()).not.toContain("ยายเอลบได้");
+    expect(await (await request.get(`/interview/${a.id}`, as(A))).text()).not.toContain("ยายเอลบได้");
+    expect(await book(b.token)).toContain("ยายบีต้องอยู่");
+    expect(await (await request.get("/library", as(B))).text()).toContain("ยายบีต้องอยู่");
+  });
+
+  test("ทำต่อเริ่มที่คำถามแรกที่ยังไม่ได้ตอบ", async ({ request }) => {
+    const O = as("resume@test.local");
+    const f = { elderName: "ยายทำต่อ", relation: "ยาย", topic: "childhood", consentMethod: "written", consentAgreed: "1", consentText: "ยินยอม" };
+    const id = (await (await request.post("/api/session", { ...O, multipart: f })).json()).session.id;
+    const html = async () => (await (await request.get(`/interview/${id}`, O)).text()).replace(/<!-- -->/g, "");
+    const before = await html();
+    expect(before).toContain("คำถามที่ 1 จาก");
+    const q1 = before.match(/title="([^"]+)"[^>]*aria-label="ไปคำถามที่ 1"/)?.[1] ?? before.match(/title="([^"]+)"/)![1];
+    const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
+    await request.post("/api/analyze", { ...O, multipart: { audio, question: q1, sessionId: id, durationMs: "60000" } });
+    const after = await html();
+    expect(after).toContain("คำถามที่ 2 จาก");
+    expect(after).toContain("เรียบเรียงเป็นบทหนังสือ");
+  });
 });

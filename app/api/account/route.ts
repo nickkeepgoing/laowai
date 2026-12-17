@@ -1,5 +1,5 @@
 /**
- * /api/account — แก้ชื่อและรูปโปรไฟล์ของตัวเอง
+ * /api/account — แก้ชื่อและรูปโปรไฟล์ของตัวเอง (POST) · ลบข้อมูลครอบครัวทั้งหมดของตัวเอง (DELETE)
  *
  * ความปลอดภัย:
  * - แก้ได้เฉพาะบัญชีที่ล็อกอินอยู่ (updateMyProfile ไม่รับ id ผู้ใช้จากภายนอก)
@@ -9,7 +9,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { AVATAR_MAX_BYTES, myProfile, updateMyProfile } from "@/lib/store";
+import { AVATAR_MAX_BYTES, deleteMyFamilyData, myProfile, updateMyProfile } from "@/lib/store";
 import { hit } from "@/lib/rate-limit";
 
 export async function GET() {
@@ -80,5 +80,28 @@ export async function POST(req: Request) {
     return NextResponse.json(await updateMyProfile(input));
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
+}
+
+/**
+ * ลบผู้เล่า เสียง และหนังสือทั้งหมดของบัญชีนี้
+ * ต้องส่ง confirm มาด้วย กันสคริปต์หรือการกดซ้ำที่ไม่ตั้งใจยิงมาเปล่า ๆ
+ * DELETE + JSON ยิงข้ามเว็บไม่ได้ (browser ต้องถาม CORS ก่อน และเราไม่เปิดให้)
+ */
+export async function DELETE(req: Request) {
+  const me = await myProfile();
+  if (!me) return NextResponse.json({ error: "ต้องเข้าสู่ระบบก่อน" }, { status: 401 });
+  if (!hit(`account-delete:${me.email}`, 5, 10 * 60_000)) {
+    return NextResponse.json({ error: "ลองบ่อยเกินไป รออีกสักครู่" }, { status: 429 });
+  }
+  const body = await req.json().catch(() => ({}));
+  if (body?.confirm !== "ลบทั้งหมด") {
+    return NextResponse.json({ error: "ต้องยืนยันการลบก่อน" }, { status: 400 });
+  }
+  try {
+    return NextResponse.json({ sessionIds: await deleteMyFamilyData() });
+  } catch (e) {
+    console.error("[DELETE /api/account]", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: "ลบไม่ครบ กดลบอีกครั้งเพื่อทำต่อ ถ้ายังไม่ได้ติดต่อทีมงาน" }, { status: 500 });
   }
 }

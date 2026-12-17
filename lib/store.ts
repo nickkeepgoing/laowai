@@ -107,10 +107,8 @@ mem.profiles ??= {};
 mem.bank ??= null;
 
 const rid = () => Math.random().toString(36).slice(2, 10);
-export const newToken = () =>
-  Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 10)).join(
-    "",
-  );
+/** กุญแจของลิงก์หนังสือ — ต้องสุ่มแบบเข้ารหัส Math.random เดาลำดับถัดไปได้ */
+export const newToken = () => crypto.randomUUID().replace(/-/g, "");
 
 /* ── เสียง ── */
 
@@ -457,13 +455,22 @@ export async function deleteClip(clipId: string): Promise<void> {
   }
   const { data } = await client.from("clips").delete().eq("id", clipId).select("audio_url").maybeSingle();
   // ลบไฟล์เสียงด้วย ไม่งั้นลิงก์สาธารณะของไฟล์ยังเปิดฟังได้ แม้แถวในฐานข้อมูลหายไปแล้ว
+  const err = await removeAudio(supabaseAdmin() ?? client, [data?.audio_url as string | null]);
+  if (err) console.error("ลบไฟล์เสียงไม่สำเร็จ", err);
+}
+
+/** ลบไฟล์ในถังเสียงจาก URL สาธารณะ — คืนข้อความ error ถ้าลบไม่ได้ (ไฟล์ที่ไม่มีอยู่แล้วไม่นับเป็น error) */
+async function removeAudio(
+  client: SupabaseClient,
+  urls: (string | null | undefined)[],
+): Promise<string | null> {
   const marker = `/object/public/${AUDIO_BUCKET}/`;
-  const url = (data?.audio_url as string | undefined) ?? "";
-  if (url.includes(marker)) {
-    const path = decodeURIComponent(url.split(marker)[1].split("?")[0]);
-    const { error } = await (supabaseAdmin() ?? client).storage.from(AUDIO_BUCKET).remove([path]);
-    if (error) console.error("ลบไฟล์เสียงไม่สำเร็จ", error.message);
-  }
+  const paths = urls
+    .filter((u): u is string => Boolean(u?.includes(marker)))
+    .map((u) => decodeURIComponent(u.split(marker)[1].split("?")[0]));
+  if (paths.length === 0) return null;
+  const { error } = await client.storage.from(AUDIO_BUCKET).remove(paths);
+  return error?.message ?? null;
 }
 
 /* ── chapters ── */
@@ -610,6 +617,119 @@ export async function updateChapter(
     .select()
     .maybeSingle();
   return data ? toChapter(data) : null;
+}
+
+/* ── สิทธิ์ของครอบครัว: ยกเลิกลิงก์ และลบข้อมูลทั้งหมด ──
+ * เฉพาะเจ้าของที่ล็อกอินอยู่ ไม่ใช้ canUse() เพราะมันยอม session ทดลองที่ไม่มีเจ้าของด้วย
+ */
+
+/** เปลี่ยนรหัสลิงก์ของหนังสือ ลิงก์และ QR เดิมใช้ไม่ได้ทันที — false = ไม่ใช่หนังสือของคนนี้ */
+export async function revokeMyShareLink(chapterId: string): Promise<boolean> {
+  const uid = await currentUserId();
+  if (!uid) return false;
+  const client = await fam();
+  if (!client) {
+    const ch = mem.chapters.find((c) => c.id === chapterId);
+    const owner = mem.sessions.find((s) => s.id === ch?.sessionId)?.userId;
+    if (!ch || owner !== uid) return false;
+    ch.shareToken = newToken();
+    return true;
+  }
+  if (!UUID.test(chapterId)) return false;
+  const { data, error } = await client
+    .from("chapters")
+    .update({ share_token: newToken() })
+    .eq("id", chapterId)
+    .eq("user_id", uid)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return (data?.length ?? 0) > 0;
+}
+
+/**
+ * ลบผู้เล่า เสียง ข้อความ และหนังสือทั้งหมดของคนที่ล็อกอินอยู่ — กู้คืนไม่ได้
+ *
+ * ทำทีละผู้เล่า: ไฟล์เสียงก่อน แล้วค่อยแถวในฐานข้อมูล
+ * ถ้าลบแถวก่อนแล้วไฟล์ลบไม่สำเร็จ จะไม่เหลืออะไรบอกว่าไฟล์ไหนต้องลบ เสียงค้างในที่สาธารณะตลอดไป
+ * พังกลางทาง → กดซ้ำได้ มันทำต่อจากผู้เล่าที่ยังเหลือ
+ *
+ * ที่ยังอยู่: บัญชี (ชื่อ รูป อีเมล) ตัวเลขสถิติที่ไม่มีเนื้อหา และคู่คำถิ่นที่ไม่ได้ผูกกับเสียง (ไม่รู้ว่าเป็นของใคร)
+ * คืน id ของผู้เล่าที่ลบ ให้หน้าเว็บล้างคลิปที่ค้างในเครื่องด้วย
+ */
+export async function deleteMyFamilyData(): Promise<string[]> {
+  const uid = await currentUserId();
+  if (!uid) throw new Error("ต้องเข้าสู่ระบบก่อน");
+  const done: string[] = [];
+
+  if (!hasSupabase()) {
+    for (const s of mem.sessions.filter((s) => s.userId === uid)) {
+      const clips = mem.clips.filter((c) => c.sessionId === s.id);
+      const chapters = mem.chapters.filter((c) => c.sessionId === s.id);
+      const clipIds = new Set(clips.map((c) => c.id));
+      const chapterIds = new Set(chapters.map((c) => c.id));
+      const fixes = mem.corrections.filter((c) => c.clipId && clipIds.has(c.clipId));
+      mem.corrections = mem.corrections.filter((c) => !fixes.includes(c));
+      mem.paragraphEdits = mem.paragraphEdits.filter((e) => !chapterIds.has(e.chapterId));
+      mem.feedback = mem.feedback.filter((f) => f.sessionId !== s.id);
+      mem.clips = mem.clips.filter((c) => c.sessionId !== s.id);
+      mem.chapters = mem.chapters.filter((c) => c.sessionId !== s.id);
+      mem.sessions = mem.sessions.filter((x) => x.id !== s.id);
+      logWholeDeletion(s.id, uid, clips, chapters, fixes.length);
+      done.push(s.id);
+    }
+    return done;
+  }
+
+  const c = supabaseAdmin();
+  if (!c) throw new Error("เซิร์ฟเวอร์ยังไม่ได้ตั้ง SUPABASE_SERVICE_ROLE_KEY จึงลบทั้งหมดไม่ได้");
+  const must = <T>(r: { data: T; error: { message: string } | null }): T => {
+    if (r.error) throw new Error(r.error.message);
+    return r.data;
+  };
+  const sessions = must(
+    await c.from("sessions").select("id, consent_audio_url").eq("user_id", uid),
+  );
+  for (const s of sessions ?? []) {
+    const id = s.id as string;
+    // ponytail: Supabase คืนไม่เกิน 1,000 แถว — ผู้เล่าคนเดียวมีเกิน 1,000 คลิปเมื่อไรต้องวนอ่าน (readAll)
+    const clips = must(await c.from("clips").select().eq("session_id", id)) ?? [];
+    const chapters = must(await c.from("chapters").select().eq("session_id", id)) ?? [];
+    const err = await removeAudio(c, [
+      s.consent_audio_url as string | null,
+      ...clips.map((x) => x.audio_url as string),
+    ]);
+    if (err) throw new Error(`ลบไฟล์เสียงไม่สำเร็จ: ${err}`);
+    const fixes = clips.length
+      ? must(await c.from("corrections").delete().in("clip_id", clips.map((x) => x.id)).select("id"))
+      : [];
+    if (chapters.length)
+      must(await c.from("paragraph_edits").delete().in("chapter_id", chapters.map((x) => x.id)));
+    must(await c.from("feedback").delete().eq("session_id", id));
+    // clips และ chapters หายตามด้วย on delete cascade
+    must(await c.from("sessions").delete().eq("id", id).eq("user_id", uid));
+    logWholeDeletion(id, uid, clips.map(toClip), chapters.map(toChapter), fixes?.length ?? 0);
+    done.push(id);
+  }
+  // บทของคนนี้ที่อยู่ใต้ session ทดลองซึ่งสร้างก่อนล็อกอิน
+  must(await c.from("chapters").delete().eq("user_id", uid));
+  return done;
+}
+
+function logWholeDeletion(
+  sessionId: string,
+  userId: string,
+  clips: Clip[],
+  chapters: Chapter[],
+  correctionsRemoved: number,
+) {
+  saveDeletionLog({
+    sessionId,
+    userId,
+    clipsRemoved: clips.length,
+    claimsRemoved: clips.reduce((n, c) => n + c.claims.length, 0),
+    paragraphsRemoved: chapters.reduce((n, c) => n + c.paragraphs.length, 0),
+    correctionsRemoved,
+  });
 }
 
 /* ═════════════════════ v3: บันทึกการใช้งาน (analytics) ═════════════════════

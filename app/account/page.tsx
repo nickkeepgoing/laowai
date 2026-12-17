@@ -4,6 +4,7 @@ import { BookOpen, ChevronRight, LayoutDashboard, LogOut, Settings, Shield, User
 import { myProfile } from "@/lib/store";
 import { currentAdmin } from "@/lib/admin";
 import ProfileForm from "./ProfileForm";
+import DeleteData from "./DeleteData";
 
 export const metadata = { title: "บัญชีของฉัน — เล่าไว้", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function AccountPage() {
 
       <Group title="ความเป็นส่วนตัว">
         <Row href="/privacy" icon={<Shield size={18} />} label="ข้อมูลของคุณและสิทธิ์ตาม PDPA" />
+        <DeleteData />
       </Group>
 
       <form action="/auth/signout" method="post" className="mt-6">

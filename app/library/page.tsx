@@ -19,6 +19,7 @@ import { topics } from "@/lib/demo";
 import { DEMO_BOOK } from "@/lib/chrome";
 import type { Session } from "@/lib/types";
 import AskNext from "./AskNext";
+import RevokeLink from "./RevokeLink";
 
 export const metadata = { title: "หน้าหลัก — เล่าไว้" };
 
@@ -389,6 +390,7 @@ async function LibraryBody({
                     )}
                     {c.approved ? "เปิดหนังสือ" : "ตรวจบทนี้"}
                   </Link>
+                  {c.approved && <RevokeLink chapterId={c.id} title={c.title} />}
                 </article>
               );
             })}
@@ -420,7 +422,7 @@ async function LibraryBody({
 
       <p className="mt-8 text-sm leading-relaxed text-earth-500">
         คุณเห็นเฉพาะเรื่องที่ผูกกับบัญชีนี้ · ลิงก์หนังสือที่แชร์ออกไปใช้รหัสที่เดาไม่ได้
-        และเพิกถอนได้ทุกเมื่อ
+        ยกเลิกได้ที่การ์ดของหนังสือแต่ละเล่ม
       </p>
     </>
   );
