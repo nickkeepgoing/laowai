@@ -132,11 +132,11 @@ export default function TeamManager({
               <Link2 size={18} aria-hidden /> สร้างลิงก์เชิญ
             </Button>
           </div>
-          {inviteRole === "owner" && (
-            <p className="mt-2 text-sm text-earth-500">
-              เจ้าของมีสิทธิ์เท่าคุณ เชิญ เอาออก และเปลี่ยนสิทธิ์คนอื่นได้
-            </p>
-          )}
+          <p className="mt-2 text-sm text-earth-700">
+            {inviteRole === "owner"
+              ? "เจ้าของมีสิทธิ์เท่าคุณ เชิญ เอาออก และเปลี่ยนสิทธิ์คนอื่นได้"
+              : "แอดมินดูตัวเลข แก้คำถาม ตรวจคำถิ่น และส่งออกข้อมูลวิจัยได้ แต่จัดการทีมไม่ได้"}
+          </p>
 
           {link && (
             <div
@@ -326,10 +326,14 @@ export default function TeamManager({
           <ul className="mt-3 divide-y divide-paper-200">
             {invites.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 py-3">
-                <span className="min-w-0 flex-1 text-earth-800">
-                  สิทธิ์{ROLE[i.role]} · สร้างโดย {i.createdBy} · หมดอายุ{" "}
-                  {fmtDate(i.expiresAt)}
-                </span>
+                <div className="min-w-0 flex-1 basis-48">
+                  <p className="text-earth-900">
+                    {ROLE[i.role]} · หมดอายุ {fmtDate(i.expiresAt)}
+                  </p>
+                  <p className="truncate text-sm text-earth-500" title={i.createdBy}>
+                    โดย {i.createdBy}
+                  </p>
+                </div>
                 <Button
                   size="sm"
                   variant="ghost"

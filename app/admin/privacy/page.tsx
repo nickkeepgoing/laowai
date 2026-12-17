@@ -62,12 +62,12 @@ export default async function PrivacyPage() {
         {access.length === 0 ? (
           <Empty>ยังไม่มีใครในทีมเปิดดูเนื้อหาจริง</Empty>
         ) : (
-          <Table head={["เวลา", "ทีมงาน", "สิ่งที่เปิด", "รหัสครอบครัว"]}>
+          <Table head={["สิ่งที่เปิด", "เวลา", "ทีมงาน", "รหัสครอบครัว"]}>
             {access.map((a) => (
               <tr key={a.id}>
-                <td>{fmtDate(a.createdAt)}</td>
+                <td className="max-w-52 text-earth-900">{a.viewed}</td>
+                <td className="whitespace-nowrap">{fmtDate(a.createdAt)}</td>
                 <td>{a.adminEmail}</td>
-                <td>{a.viewed}</td>
                 <td className="font-mono text-sm">{a.sessionId ? a.sessionId.slice(0, 8) : "—"}</td>
               </tr>
             ))}

@@ -2,14 +2,14 @@
  * ชิ้นส่วนหน้าตาของ /admin — ใช้ซ้ำทุกหน้า เพื่อให้คุณครูเรียนรู้ครั้งเดียวแล้วอ่านได้ทุกหน้า
  *
  * กฎที่ยึด:
- *   - ทุกตัวเลขมีบรรทัด "ใช้ทำอะไร" ใต้ตัวเลขเสมอ (prop `use` บังคับใส่)
+ *   - ทุกตัวเลขมีคำอธิบาย "ใช้ทำอะไร" หลังไอคอน ⓘ (prop `use` บังคับใส่)
  *   - กราฟวาดด้วย SVG/CSS เอง ไม่เพิ่มไลบรารีกราฟ เพราะต้องการแค่แท่งกับเส้น
  *   - ตัวกรองเป็นลิงก์ธรรมดา กดแล้วเปลี่ยน URL ใช้ได้แม้ JavaScript ยังโหลดไม่เสร็จ
  */
 
 import Link from "next/link";
 import clsx from "clsx";
-import { Inbox } from "lucide-react";
+import { Inbox, Info } from "lucide-react";
 import { RANGES, REGIONS, REGION_LABEL, fmtNum, fmtWeek, type Range } from "@/lib/analytics";
 import type { Region } from "@/lib/types";
 
@@ -98,7 +98,23 @@ export function Pills({
   );
 }
 
-/** ตัวเลข 1 ตัว + บรรทัดว่าใช้ทำอะไร */
+/**
+ * หัวข้อที่กด ⓘ แล้วกางคำอธิบายว่า "ใช้ทำอะไร" — อ่านครั้งเดียวก็พอ จึงไม่ต้องขึ้นเต็มหน้าทุกวัน
+ * ใช้ <details> ของเบราว์เซอร์ กดได้ทั้งบรรทัด และใช้คีย์บอร์ดได้เอง
+ */
+function Why({ use, children }: { use: string; children: React.ReactNode }) {
+  return (
+    <details>
+      <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-2">
+        {children}
+        <Info size={18} className="mt-1 shrink-0 text-earth-400" aria-label="ใช้ทำอะไร" />
+      </summary>
+      <p className="mb-2 text-sm leading-snug text-earth-700">ใช้ทำอะไร: {use}</p>
+    </details>
+  );
+}
+
+/** ตัวเลข 1 ตัว + กดดูได้ว่าใช้ทำอะไร */
 export function Stat({
   label,
   value,
@@ -111,23 +127,24 @@ export function Stat({
   tone?: "plain" | "warn" | "good";
 }) {
   return (
-    <div className="app-card p-5">
-      <p className="text-earth-700">{label}</p>
+    <div className="app-card flex flex-col justify-between p-4 sm:p-5">
+      <Why use={use}>
+        <span className="text-earth-700">{label}</span>
+      </Why>
       <p
         className={clsx(
-          "mt-1 font-serif text-4xl tabular-nums",
+          "mt-1 font-serif text-3xl tabular-nums sm:text-4xl",
           tone === "warn" ? "text-warn-500" : tone === "good" ? "text-verified-600" : "text-earth-900"
         )}
       >
         {value}
       </p>
-      <p className="mt-2 text-sm leading-snug text-earth-500">ใช้ทำอะไร: {use}</p>
     </div>
   );
 }
 
 export function StatGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+  return <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{children}</div>;
 }
 
 export function Block({
@@ -144,9 +161,14 @@ export function Block({
 }) {
   return (
     <section className={clsx("app-card mt-6 p-5 sm:p-6", className)}>
-      <h2 className="font-serif text-2xl text-earth-900">{title}</h2>
-      {use && <p className="mt-1 text-sm text-earth-500">ใช้ทำอะไร: {use}</p>}
-      <div className="mt-4">{children}</div>
+      {use ? (
+        <Why use={use}>
+          <h2 className="font-serif text-2xl text-earth-900">{title}</h2>
+        </Why>
+      ) : (
+        <h2 className="font-serif text-2xl text-earth-900">{title}</h2>
+      )}
+      <div className="mt-3">{children}</div>
     </section>
   );
 }
@@ -261,10 +283,10 @@ export function Empty({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** ตารางมาตรฐาน — เลื่อนข้างได้บนมือถือ ไม่ดันหน้ากว้างเกินจอ */
+/** ตารางมาตรฐาน — เลื่อนข้างได้บนมือถือ มีเงาที่ขอบบอกว่ายังมีต่อ (.scroll-hint) */
 export function Table({ head, children }: { head: React.ReactNode[]; children: React.ReactNode }) {
   return (
-    <div className="-mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+    <div className="scroll-hint overflow-x-auto">
       <table className="w-full min-w-[36rem] border-collapse text-left">
         <thead>
           <tr className="border-b border-paper-300 text-sm text-earth-500">
@@ -291,9 +313,12 @@ export function ExportCard({
   includes,
   excludes,
   warning,
+  note = "เปิดใน Excel ได้",
 }: {
   title: string;
   href: string;
+  /** เปิดไฟล์ด้วยอะไร — JSONL เปิดใน Excel ไม่ได้ */
+  note?: string;
   rows: number;
   includes: string;
   excludes: string;
@@ -302,16 +327,20 @@ export function ExportCard({
   return (
     <div className="rounded-2xl border border-paper-300 bg-paper-50 p-5">
       <p className="font-serif text-xl text-earth-900">{title}</p>
-      <p className="text-sm text-earth-500">{fmtNum(rows)} แถว · เปิดใน Excel ได้</p>
+      <p className="text-sm text-earth-500">{fmtNum(rows)} แถว · {note}</p>
       <p className="mt-3 text-earth-800">✓ มี: {includes}</p>
       <p className="mt-1 text-earth-700">✕ ไม่มี: {excludes}</p>
       {warning && <p className="mt-2 rounded-xl bg-warn-200/50 px-3 py-2 text-sm text-warn-900">{warning}</p>}
-      <a
-        href={href}
-        className="mt-4 inline-flex min-h-12 items-center rounded-2xl bg-ink-800 px-5 font-medium text-paper-50 transition hover:bg-ink-700"
-      >
-        ดาวน์โหลด
-      </a>
+      {rows > 0 ? (
+        <a
+          href={href}
+          className="mt-4 inline-flex min-h-12 items-center rounded-2xl bg-ink-800 px-5 font-medium text-paper-50 transition hover:bg-ink-700"
+        >
+          ดาวน์โหลด
+        </a>
+      ) : (
+        <p className="mt-4 inline-flex min-h-12 items-center rounded-2xl bg-paper-200 px-5 text-earth-500">ยังไม่มีข้อมูลให้ดาวน์โหลด</p>
+      )}
     </div>
   );
 }

@@ -59,7 +59,7 @@ export default function AdminNav({ email }: { email: string }) {
       href={l.href}
       aria-current={active(l.href) ? "page" : undefined}
       className={clsx(
-        "flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 text-[1.02rem] transition",
+        "flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 text-[1.02rem] transition lg:min-h-11",
         active(l.href)
           ? "bg-ink-800 text-paper-50"
           : "text-earth-700 hover:bg-paper-200 hover:text-earth-900"
@@ -73,9 +73,9 @@ export default function AdminNav({ email }: { email: string }) {
   return (
     <nav
       aria-label="เมนูดูแลระบบ"
-      className="no-print border-b border-paper-300 bg-paper-100/90 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0 lg:py-6"
+      className="no-print border-b border-paper-300 bg-paper-100/90 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4"
     >
-      <div className="hidden px-6 pb-5 lg:block">
+      <div className="hidden px-6 pb-3 lg:block">
         <p className="font-serif text-xl text-earth-900">ดูแลระบบ</p>
         <p className="mt-0.5 truncate text-sm text-earth-500" title={email}>
           {email}
@@ -83,14 +83,14 @@ export default function AdminNav({ email }: { email: string }) {
       </div>
 
       {/* มือถือ: แถวเดียวเลื่อนข้าง · เดสก์ท็อป: เรียงลงเป็นเมนู */}
-      <div ref={row} className="snap-row flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:overflow-visible lg:px-3 lg:py-0">
+      <div ref={row} className="snap-row flex gap-1 overflow-x-auto px-3 py-2 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-3 lg:py-0">
         {MAIN.map(item)}
-        <div className="mx-4 my-2 hidden h-px bg-paper-300 lg:block" aria-hidden />
+        <div className="mx-4 my-1 hidden h-px bg-paper-300 lg:block" aria-hidden />
         {RARE.map(item)}
-        <div className="mx-4 my-2 hidden h-px bg-paper-300 lg:block" aria-hidden />
+        <div className="mx-4 my-1 hidden h-px bg-paper-300 lg:block" aria-hidden />
         <Link
           href="/library"
-          className="flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 text-earth-500 transition hover:bg-paper-200 hover:text-earth-900"
+          className="flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 text-earth-700 lg:min-h-11 transition hover:bg-paper-200 hover:text-earth-900"
         >
           <ArrowLeft size={19} aria-hidden />
           <span className="whitespace-nowrap">กลับไปที่แอป</span>
@@ -99,7 +99,7 @@ export default function AdminNav({ email }: { email: string }) {
         <form action="/auth/signout" method="post" className="shrink-0">
           <button
             type="submit"
-            className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-earth-500 transition hover:bg-paper-200 hover:text-earth-900"
+            className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-earth-700 lg:min-h-11 transition hover:bg-paper-200 hover:text-earth-900"
           >
             <LogOut size={19} aria-hidden />
             <span className="whitespace-nowrap">ออกจากระบบ</span>

@@ -94,6 +94,10 @@ export default async function ResearchPage({
         {consented.length === 0 ? (
           <Empty>ยังไม่มีครอบครัวที่ติ๊กยอมให้วิจัย</Empty>
         ) : (
+          <>
+          <p className="mb-3 rounded-xl bg-warn-200/50 px-3 py-2 text-sm text-warn-900">
+            กด &quot;เปิดเนื้อหา&quot; แล้วระบบจะบันทึกอีเมลของคุณและเวลาที่เปิดทุกครั้ง
+          </p>
           <Table head={["", "เริ่มเมื่อ", "ภาค", "ได้เจอท่าน", "ความสัมพันธ์", "หัวข้อ", "คลิป", "นาทีเสียง", "ยืนยันแล้ว"]}>
             {consented.map((s) => {
               const cl = clipsOf(s.id);
@@ -107,11 +111,11 @@ export default async function ResearchPage({
                       เปิดเนื้อหา
                     </Link>
                   </td>
-                  <td>{fmtDate(s.createdAt)}</td>
-                  <td>{s.region ? REGION_LABEL[s.region] : "—"}</td>
+                  <td className="whitespace-nowrap">{fmtDate(s.createdAt)}</td>
+                  <td className="whitespace-nowrap">{s.region ? REGION_LABEL[s.region].replace("ภาค", "") : "—"}</td>
                   <td>{s.visitFrequency ? FREQ_LABEL[s.visitFrequency] : "—"}</td>
                   <td>{RELATION_LABEL[s.relationCategory]}</td>
-                  <td>{titleOf.get(s.topic) ?? s.topic}</td>
+                  <td className="whitespace-nowrap">{titleOf.get(s.topic) ?? s.topic}</td>
                   <td className="tabular-nums">{fmtNum(cl.length)}</td>
                   <td className="tabular-nums">{fmtNum(cl.reduce((n, c) => n + c.durationMs, 0) / 60_000, 1)}</td>
                   <td>{snap.chapters.some((c) => c.sessionId === s.id && c.approved) ? "ใช่" : "ยัง"}</td>
@@ -119,10 +123,8 @@ export default async function ResearchPage({
               );
             })}
           </Table>
+          </>
         )}
-        <p className="mt-3 text-sm text-earth-500">
-          &quot;เปิดเนื้อหา&quot; จะบันทึกชื่ออีเมลของคุณและเวลาที่เปิดไว้ในหน้าความเป็นส่วนตัวทุกครั้ง
-        </p>
       </Block>
 
       <Block title="ส่งออก" use="ส่งให้นักวิจัย ไฟล์ทุกไฟล์ใช้รหัสครอบครัวแทนชื่อ">
