@@ -1,5 +1,6 @@
-import { getChapterByToken, getSession, listClips, track } from "@/lib/store";
-import { demoChapter, demoClips, demoSession } from "@/lib/demo";
+import { getSharedBook, track } from "@/lib/store";
+import { demoChapter, demoClips, demoSession, PLACEHOLDER_AUDIO } from "@/lib/demo";
+import LinkProblem from "@/components/LinkProblem";
 import ClipPlayer from "./ClipPlayer";
 
 /**
@@ -36,30 +37,25 @@ export default async function ClipPage({
         chapterTitle={demoChapter.title}
         bookHref={`/book/${token}`}
         startMs={t ? Number(t) : undefined}
+        sample={PLACEHOLDER_AUDIO}
       />
     );
   }
 
-  const chapter = await getChapterByToken(token);
+  const shared = await getSharedBook(token);
+  const chapter = shared?.chapter;
   // คนที่มาถึงหน้านี้คือคนที่สแกน QR ในหนังสือ — บอกว่าหนังสือถูกส่งต่อจริงหรือไม่
   if (chapter?.approved) track("qr_opened", { sessionId: chapter.sessionId });
   if (!chapter || !chapter.approved) {
     return (
-      <main className="grid min-h-screen place-items-center px-6 text-center">
-        <div>
-          <h1 className="font-serif text-2xl text-earth-900">ลิงก์นี้ใช้ไม่ได้แล้ว</h1>
-          <p className="mt-3 text-earth-700">
-            ครอบครัวสามารถเพิกถอนลิงก์ได้ทุกเมื่อ เพื่อให้เสียงของท่านอยู่ในมือครอบครัวเสมอ
-          </p>
-        </div>
-      </main>
+      <LinkProblem
+        title="ลิงก์นี้ยังเปิดฟังไม่ได้"
+        body="ครอบครัวอาจยังตรวจไม่เสร็จ หรือยกเลิกลิงก์นี้ไปแล้ว ลองขอลิงก์ใหม่จากคนที่ส่งให้คุณ"
+      />
     );
   }
 
-  const [clips, session] = await Promise.all([
-    listClips(chapter.sessionId),
-    getSession(chapter.sessionId),
-  ]);
+  const { clips, session } = shared!;
 
   const chosen = c ? clips.filter((x) => x.id === c) : clips;
 

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, Trirong } from "next/font/google";
+import { Anuphan, IBM_Plex_Sans_Thai, Trirong } from "next/font/google";
 import SiteHeader from "@/components/SiteHeader";
 import { ToastProvider } from "@/components/toast";
 import "./globals.css";
@@ -12,9 +12,7 @@ import "./globals.css";
  *   มีบุคลิกเป็นงานออกแบบจริง ต่างจาก Sarabun ที่เป็นฟอนต์ราชการซึ่งเห็นทุกที่จนจำไม่ได้
  *   และอ่านบนจอง่ายกว่า จึงไม่ต้องแลกความชัดเจนสำหรับผู้สูงอายุเลย
  *
- * หัวเรื่อง: Trirong
- *   Thai serif ที่มีหัวและเชิงชัด ให้ความรู้สึกเป็นหนังสือและเป็นของที่เก็บไว้
- *   ซึ่งตรงกับสิ่งที่ผลิตภัณฑ์นี้ทำ
+ * หัวเรื่อง: Anuphan (ดูด้านล่าง) · หนังสือ: Trirong
  *
  * next/font/google ดาวน์โหลดมา self-host ตอน build ไม่ได้ยิง CDN ตอนผู้ใช้เปิดเว็บ
  * ทำให้ตอนกด Ctrl+P พิมพ์หนังสือ ฟอนต์ไทยไม่หาย
@@ -26,6 +24,15 @@ const plex = IBM_Plex_Sans_Thai({
   display: "swap",
 });
 
+/** หัวเรื่อง: Anuphan — ตัวหนาไม่มีหัว โครงเรขาคณิต ให้ความรู้สึกแบบแอปสมัยใหม่ (ตาม reference) */
+const anuphan = Anuphan({
+  subsets: ["thai", "latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+/** Trirong เหลือใช้เฉพาะหน้าหนังสือ /book */
 const trirong = Trirong({
   subsets: ["thai", "latin"],
   weight: ["300", "400", "500", "600", "700"],
@@ -50,7 +57,7 @@ export const metadata: Metadata = {
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="th" className={`${plex.variable} ${trirong.variable}`}>
+    <html lang="th" className={`${plex.variable} ${anuphan.variable} ${trirong.variable}`}>
       <body className="antialiased">
         {/* หน้าหนังสือซ่อน header เองด้วยคลาส no-print ตอนพิมพ์ */}
         <SiteHeader />

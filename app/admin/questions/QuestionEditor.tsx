@@ -7,7 +7,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Plus } from "lucide-react";
 import clsx from "clsx";
 import { Button, inputClass } from "@/components/ui";
 import type { BankQuestion } from "@/lib/types";
@@ -54,7 +54,7 @@ export default function QuestionEditor({
     run({ action: "save", id: q.id, topic: q.topic, text: q.text, hidden: q.hidden, sensitive: q.sensitive, ...patch });
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-3">
       {err && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-700">
           {err}
@@ -63,20 +63,26 @@ export default function QuestionEditor({
       {topics.map((t) => {
         const qs = questions.filter((q) => q.topic === t.id).sort((a, b) => a.order - b.order);
         return (
-          <section key={t.id}>
-            <h3 className="mb-3 font-serif text-xl text-earth-900">
-              <span aria-hidden>{t.icon}</span> {t.title}
-            </h3>
+          <details key={t.id} className="group">
+            {/* พับไว้ทีละหัวข้อ — กางหมด 71 ข้อยาว 22 จอมือถือ */}
+            <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-2xl border border-paper-300 bg-paper-100 px-4 group-open:mb-2">
+              <span aria-hidden>{t.icon}</span>
+              <span className="flex-1 font-serif text-xl text-earth-900">{t.title}</span>
+              <span className="text-sm text-earth-700">
+                {qs.length} ข้อ{qs.some((q) => q.hidden) && ` · ซ่อน ${qs.filter((q) => q.hidden).length}`}
+              </span>
+              <ChevronDown size={18} className="text-earth-500 transition group-open:rotate-180" aria-hidden />
+            </summary>
             <ol className="divide-y divide-paper-200 rounded-2xl border border-paper-300 bg-paper-50">
               {qs.map((q, i) => (
                 <li key={q.id} className={clsx("flex flex-wrap items-start gap-3 px-4 py-3", q.hidden && "opacity-60")}>
-                  <div className="flex flex-col">
+                  <div className="flex flex-col gap-1">
                     <button
                       type="button"
                       aria-label="เลื่อนขึ้น"
                       disabled={busy || i === 0}
                       onClick={() => run({ action: "move", id: q.id, dir: -1 })}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-earth-500 hover:bg-paper-200 disabled:opacity-30"
+                      className="grid h-11 w-11 place-items-center rounded-xl border border-paper-300 text-earth-700 hover:bg-paper-200 disabled:opacity-30"
                     >
                       <ArrowUp size={17} />
                     </button>
@@ -85,7 +91,7 @@ export default function QuestionEditor({
                       aria-label="เลื่อนลง"
                       disabled={busy || i === qs.length - 1}
                       onClick={() => run({ action: "move", id: q.id, dir: 1 })}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-earth-500 hover:bg-paper-200 disabled:opacity-30"
+                      className="grid h-11 w-11 place-items-center rounded-xl border border-paper-300 text-earth-700 hover:bg-paper-200 disabled:opacity-30"
                     >
                       <ArrowDown size={17} />
                     </button>
@@ -175,7 +181,7 @@ export default function QuestionEditor({
                 </Button>
               </li>
             </ol>
-          </section>
+          </details>
         );
       })}
     </div>

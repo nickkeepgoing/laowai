@@ -5,9 +5,10 @@
  * ใครเพิ่มหน้าหรือ route ใหม่ใต้ /admin จะถูกเทสต์ด่านตรวจสิทธิ์ให้อัตโนมัติ ลืมไม่ได้
  */
 
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { safeNext } from "../lib/chrome";
 
 const ADMIN = "admin@test.local";
 const USER = "family@test.local";
@@ -241,5 +242,209 @@ test.describe("ตั้งค่าเว็บ", () => {
     expect((await mail.json()).contactUrl).toBe("mailto:team@example.com");
     await request.post("/api/admin/settings", { ...as(ADMIN), data: { contactUrl: "" } });
     expect(await (await request.get("/")).text()).not.toContain("mailto:team@example.com");
+  });
+});
+
+test.describe("สิทธิ์เจ้าของและลิงก์เชิญ", () => {
+  const post = (who: string, data: object) => ({ ...as(who), data });
+
+  test("ลิงก์เชิญใช้ได้ครั้งเดียว เจ้าของที่ถูกเชิญจัดการทีมได้ แอดมินธรรมดาทำไม่ได้", async ({ request }) => {
+    const OWNER2 = "owner2@test.local";
+    const HELPER = "helper2@test.local";
+
+    // ไม่ล็อกอินรับคำเชิญไม่ได้ · token มั่วได้ 410
+    expect((await request.post("/api/invite", { data: { token: "x" } })).status()).toBe(401);
+    expect((await request.post("/api/invite", post(OWNER2, { token: "a".repeat(43) }))).status()).toBe(410);
+
+    // เจ้าของสร้างลิงก์ระดับเจ้าของ
+    const inv = await request.post("/api/admin/team", post(ADMIN, { action: "invite", role: "owner" }));
+    expect(inv.status()).toBe(200);
+    const token = (await inv.json()).url.split("/invite/")[1];
+
+    // เปิดหน้าเชิญเฉย ๆ (เหมือนบอทพรีวิวของ LINE) ต้องไม่ใช้ลิงก์ไป และบอกว่าใครเชิญ
+    const look = async () => (await request.get(`/invite/${token}`, as(OWNER2))).text();
+    expect(await look()).toContain(ADMIN);
+    expect((await request.post("/api/invite", post(OWNER2, { token }))).status()).toBe(200);
+    // ใช้ซ้ำไม่ได้ แม้เป็นคนอื่น
+    expect((await request.post("/api/invite", post(HELPER, { token }))).status()).toBe(410);
+    const used = await look();
+    expect(used).toContain("ลิงก์เชิญนี้ใช้ไม่ได้แล้ว");
+    expect(used).not.toContain(ADMIN);
+
+    // เจ้าของคนใหม่เชิญคนอื่นต่อได้ (สิทธิ์เท่าเจ้าของเดิม)
+    const add = await request.post("/api/admin/team", post(OWNER2, { action: "add", email: HELPER, role: "admin" }));
+    expect(add.status()).toBe(200);
+    expect((await request.get("/admin", as(HELPER))).status()).toBe(200);
+
+    // แอดมินธรรมดาสร้างลิงก์/เปลี่ยนสิทธิ์ไม่ได้
+    expect((await request.post("/api/admin/team", post(HELPER, { action: "invite" }))).status()).toBe(403);
+    expect((await request.post("/api/admin/team", post(HELPER, { action: "role", email: HELPER, role: "owner" }))).status()).toBe(403);
+
+    // เลื่อน/ลดสิทธิ์ได้ และมีบันทึก
+    expect((await request.post("/api/admin/team", post(ADMIN, { action: "role", email: HELPER, role: "owner" }))).status()).toBe(200);
+    expect((await request.post("/api/admin/team", post(HELPER, { action: "invite" }))).status()).toBe(200);
+    await request.post("/api/admin/team", post(ADMIN, { action: "remove", email: HELPER }));
+    await request.post("/api/admin/team", post(ADMIN, { action: "remove", email: OWNER2 }));
+    expect((await request.get("/admin", as(OWNER2))).status()).toBe(403);
+
+    const privacy = await (await request.get("/admin/privacy", as(ADMIN))).text();
+    expect(privacy).toContain("รับคำเชิญเข้าทีม");
+    expect(privacy).toContain(`เปลี่ยนสิทธิ์ ${HELPER} เป็นเจ้าของ`);
+  });
+});
+
+test.describe("โปรไฟล์", () => {
+  test("แก้ชื่อได้ ไฟล์ที่ไม่ใช่รูปจริงถูกปฏิเสธ ไม่ล็อกอินแก้ไม่ได้", async ({ request }) => {
+    expect((await request.post("/api/account", { multipart: { name: "x" } })).status()).toBe(401);
+
+    const ok = await request.post("/api/account", { ...as(USER), multipart: { name: "  คุณ  ทดสอบ\u200b " } });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).name).toBe("คุณ ทดสอบ");
+
+    // SVG แอบตั้งชื่อเป็น .png — ตรวจจาก byte จริงจึงไม่ผ่าน
+    const svg = await request.post("/api/account", {
+      ...as(USER),
+      multipart: { photo: { name: "a.png", mimeType: "image/png", buffer: Buffer.from("<svg onload=alert(1)/>") } },
+    });
+    expect(svg.status()).toBe(415);
+
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4c40000000049454e44ae426082", "hex");
+    const pic = await request.post("/api/account", {
+      ...as(USER),
+      multipart: { photo: { name: "a.png", mimeType: "image/png", buffer: png } },
+    });
+    expect(pic.status()).toBe(200);
+    expect((await pic.json()).avatar).toMatch(/^data:image\/png;base64,/);
+
+    expect((await request.post("/api/account", { ...as(USER), multipart: { name: "" } })).status()).toBe(400);
+  });
+});
+
+test.describe("แยกข้อมูลแต่ละครอบครัว", () => {
+  test("บ้านอื่นเปิด สัมภาษณ์ต่อ หรือลบคลิปของเราไม่ได้ ส่วนหน้าแชร์ด้วย token ยังเปิดได้", async ({ request }) => {
+    const OWNER = "family-a@test.local";
+    const OTHER = "family-b@test.local";
+    const s = await (
+      await request.post("/api/session", {
+        ...as(OWNER),
+        multipart: {
+          elderName: "ยายลับเฉพาะ",
+          relation: "ยาย",
+          topic: "childhood",
+          consentMethod: "written",
+          consentAgreed: "1",
+          consentText: "ยินยอม",
+        },
+      })
+    ).json();
+    const id = s.session.id as string;
+
+    const clip = await (
+      await request.post("/api/analyze", {
+        ...as(OWNER),
+        multipart: {
+          audio: { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) },
+          question: "บ้านตอนเด็ก ๆ อยู่แถวไหนคะ",
+          sessionId: id,
+          durationMs: "60000",
+        },
+      })
+    ).json();
+
+    // เจ้าของเปิดได้ · บ้านอื่นและคนไม่ล็อกอินเห็นเหมือนไม่มีอยู่
+    expect(await (await request.get(`/interview/${id}`, as(OWNER))).text()).toContain("ยายลับเฉพาะ");
+    expect(await (await request.get(`/interview/${id}`, as(OTHER))).text()).not.toContain("ยายลับเฉพาะ");
+    expect(await (await request.get(`/interview/${id}`)).text()).not.toContain("ยายลับเฉพาะ");
+
+    // บ้านอื่นอัดคลิปใส่ session เรา หรือสั่งลืมคลิปของเราไม่ได้
+    const inject = await request.post("/api/analyze", {
+      ...as(OTHER),
+      multipart: { audio: { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) }, question: "x", sessionId: id, durationMs: "1000" },
+    });
+    expect(inject.status()).toBeGreaterThanOrEqual(400);
+    const forget = await request.post("/api/forget", { ...as(OTHER), data: { clipId: clip.clip.id, sessionId: id } });
+    expect(forget.status()).toBe(404);
+    expect(await (await request.get(`/interview/${id}`, as(OWNER))).text()).toContain("ยายลับเฉพาะ");
+  });
+
+  test("เจ้าของยกเลิกลิงก์และลบข้อมูลทั้งหมดได้ บ้านอื่นทำกับของเราไม่ได้", async ({ request }) => {
+    const make = async (email: string, elderName: string) => {
+      const f = { elderName, relation: "ยาย", topic: "childhood", consentMethod: "written", consentAgreed: "1", consentText: "ยินยอม" };
+      const id = (await (await request.post("/api/session", { ...as(email), multipart: f })).json()).session.id as string;
+      const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
+      await request.post("/api/analyze", { ...as(email), multipart: { audio, question: "q", sessionId: id, durationMs: "60000" } });
+      const c = await (await request.post("/api/compose", { ...as(email), data: { sessionId: id, title: "วัยเด็ก", elderName } })).json();
+      // ยังไม่ยืนยัน: เจ้าของเห็นปุ่มไปหน้าตรวจ คนอื่นที่ถือลิงก์ไม่เห็นทั้งปุ่มและชื่อท่าน
+      const draft = async (who: string | null) => (await request.get(`/book/${c.chapter.shareToken}`, as(who))).text();
+      expect(await draft(email)).toContain(`/review/${c.chapter.id}`);
+      const stranger = await draft(null);
+      expect(stranger).not.toContain(`/review/${c.chapter.id}`);
+      expect(stranger).not.toContain(elderName);
+      await request.patch("/api/chapter", { ...as(email), data: { chapterId: c.chapter.id, approved: true } });
+      return { id, chapterId: c.chapter.id as string, token: c.chapter.shareToken as string };
+    };
+    const A = "del-a@test.local";
+    const B = "del-b@test.local";
+    const a = await make(A, "ยายเอลบได้");
+    const b = await make(B, "ยายบีต้องอยู่");
+    const book = async (token: string) => (await request.get(`/book/${token}`)).text();
+    expect(await book(a.token)).toContain("ยายเอลบได้");
+
+    // ยกเลิกลิงก์: บ้านอื่นและคนไม่ล็อกอินทำไม่ได้ · เจ้าของทำแล้วลิงก์เดิมตาย
+    const revoke = (email: string | null) => request.post("/api/chapter/revoke", { ...as(email), data: { chapterId: a.chapterId } });
+    expect((await revoke(null)).status()).toBe(401);
+    expect((await revoke(B)).status()).toBe(404);
+    expect(await book(a.token)).toContain("ยายเอลบได้");
+    expect((await revoke(A)).status()).toBe(200);
+    expect(await book(a.token)).not.toContain("ยายเอลบได้");
+    expect(await (await request.get("/library", as(A))).text()).toContain("ยายเอลบได้");
+
+    // ลบทั้งหมด: ต้องล็อกอินและยืนยัน · ลบเฉพาะของตัวเอง
+    const wipe = (email: string | null, data: object) => request.delete("/api/account", { ...as(email), data });
+    expect((await wipe(null, { confirm: "ลบทั้งหมด" })).status()).toBe(401);
+    expect((await wipe(A, {})).status()).toBe(400);
+    const res = await wipe(A, { confirm: "ลบทั้งหมด" });
+    expect((await res.json()).sessionIds).toEqual([a.id]);
+    expect(await (await request.get("/library", as(A))).text()).not.toContain("ยายเอลบได้");
+    expect(await (await request.get(`/interview/${a.id}`, as(A))).text()).not.toContain("ยายเอลบได้");
+    expect(await book(b.token)).toContain("ยายบีต้องอยู่");
+    expect(await (await request.get("/library", as(B))).text()).toContain("ยายบีต้องอยู่");
+  });
+
+  test("ทำต่อเริ่มที่คำถามแรกที่ยังไม่ได้ตอบ", async ({ request }) => {
+    const O = as("resume@test.local");
+    const f = { elderName: "ยายทำต่อ", relation: "ยาย", topic: "childhood", consentMethod: "written", consentAgreed: "1", consentText: "ยินยอม" };
+    const id = (await (await request.post("/api/session", { ...O, multipart: f })).json()).session.id;
+    const html = async () => (await (await request.get(`/interview/${id}`, O)).text()).replace(/<!-- -->/g, "");
+    const before = await html();
+    expect(before).toContain("คำถามที่ 1 จาก");
+    const q1 = JSON.parse(readFileSync("data/questions.json", "utf8")).find((t: { id: string }) => t.id === "childhood").questions[0].text as string;
+    const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
+    await request.post("/api/analyze", { ...O, multipart: { audio, question: q1, sessionId: id, durationMs: "60000" } });
+    const after = await html();
+    expect(after).toContain("คำถามที่ 2 จาก");
+    expect(after).toContain("เรียบเรียงเป็นบทหนังสือ");
+  });
+});
+
+test("หนังสือตัวอย่างไม่มีประโยคที่ AI เขียนเกิน", async ({ request }) => {
+  const html = await (await request.get("/book/demo-token-7f3a9c2e")).text();
+  expect(html).toContain("ยายตื่นตีห้า");
+  expect(html).not.toContain("มากที่สุดในหนึ่งวัน");
+});
+
+test.describe("ลิงก์หลังล็อกอิน (open redirect)", () => {
+  test("?next= พาไปได้เฉพาะหน้าในเว็บเรา", async ({ request }) => {
+    const bad = ["//evil.com", "/\\evil.com", "https://evil.com", "/\t/evil.com", "javascript:alert(1)"];
+    for (const n of bad) expect(safeNext(n), n).toBe("/library");
+    expect(safeNext("/invite/abc?x=1")).toBe("/invite/abc?x=1");
+
+    // คนที่ล็อกอินอยู่แล้ว หน้า login จะพาไปต่อเอง และปุ่มออกจากระบบรับ next ด้วย
+    for (const n of bad) {
+      const login = await request.get(`/login?next=${encodeURIComponent(n)}`, { ...as("next@test.local"), maxRedirects: 0 });
+      expect(login.headers().location ?? "", n).not.toContain("evil.com");
+      const out = await request.post("/auth/signout", { form: { next: n }, maxRedirects: 0 });
+      expect(new URL(out.headers().location, "http://x").pathname, n).toBe("/library");
+    }
   });
 });

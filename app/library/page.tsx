@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, ClipboardCheck, Mic, Plus, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Mic } from "lucide-react";
 import { Suspense } from "react";
 import clsx from "clsx";
 import { Progress } from "@/components/ui";
@@ -13,13 +13,18 @@ import {
   listChaptersOfUser,
   listClipsOfSessions,
   listSessionsOfUser,
+  myProfile,
 } from "@/lib/store";
 import { topics } from "@/lib/demo";
 import { DEMO_BOOK } from "@/lib/chrome";
 import type { Session } from "@/lib/types";
 import AskNext from "./AskNext";
+import RevokeLink from "./RevokeLink";
 
 export const metadata = { title: "หน้าหลัก — เล่าไว้" };
+
+/** หน้าส่วนตัวของแต่ละบ้าน ห้ามถูก cache เป็นหน้าเดียวให้ทุกคน ไม่ว่าตั้งค่า Supabase ไว้ตอน build หรือไม่ */
+export const dynamic = "force-dynamic";
 
 /**
  * หน้าหลักหลังเข้าสู่ระบบ
@@ -54,69 +59,35 @@ export default async function DashboardPage() {
    */
   const sessions = await listSessionsOfUser(user.id);
 
-  const firstName =
-    ((user.user_metadata?.full_name as string | undefined) ?? user.email ?? "คุณ")
-      .split(" ")[0]
-      .split("@")[0];
+  const firstName = ((await myProfile())?.name ?? "").trim().split(" ")[0];
+  // "คุณแม่" ติดกันได้ แต่ชื่ออังกฤษต้องเว้นวรรค ไม่งั้นอ่านเป็นคำเดียว
+  const hello = firstName && `คุณ${/^[A-Za-z0-9]/.test(firstName) ? " " : ""}${firstName}`;
 
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? "สวัสดีตอนเช้า" : hour < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
+  // เซิร์ฟเวอร์ของ Vercel เป็นเวลา UTC ถ้าไม่ระบุโซน คนไทยจะเจอ "สวัสดีตอนเช้า" ตอนเย็น
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", timeZone: "Asia/Bangkok" }).format(new Date()),
+  );
+  const greet =
+    hour < 12 ? "สวัสดีตอนเช้า" : hour < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
 
-  /* ───────── ยังไม่มีข้อมูล: สอนให้เริ่ม ไม่ใช่โชว์หน้าว่าง ───────── */
+  /* ───────── ยังไม่มีข้อมูล: ปุ่มเริ่มอัดใหญ่ ๆ ปุ่มเดียว ─────────
+   * ของเดิมมีการ์ดสอน 3 ขั้น ("บอกเราว่าท่านคือใคร / ขอความยินยอม / ตรวจแล้วได้หนังสือ")
+   * แต่คนที่ล็อกอินแล้วอ่านหน้าแรกมาแล้ว รู้แล้วว่าแอปทำอะไร การ์ดสอนจึงแค่ขวางทาง
+   */
   if (sessions.length === 0) {
     return (
       <Page width="app">
         <Greeting
-          muted={`${greet} คุณ${firstName}`}
-          strong="มาเก็บเรื่องแรกของท่านกัน"
-          sub="ไม่ต้องเตรียมอะไรเลย แค่นั่งข้างท่าน แล้วอ่านคำถามให้ท่านฟัง ที่เหลือเราจัดการให้"
+          muted={`${greet} ${hello}`}
+          strong="เริ่มเก็บเรื่องแรกของท่าน"
         />
-
-        <CardRow>
-          {[
-            {
-              n: 1,
-              icon: Users,
-              t: "บอกเราว่าท่านคือใคร",
-              d: "ชื่อที่ใช้เรียก ภาค และความถี่ที่คุณได้กลับไปเจอท่าน",
-              tag: "ไม่ถึงนาที",
-            },
-            {
-              n: 2,
-              icon: Mic,
-              t: "ขอความยินยอมแล้วกดอัด",
-              d: "อ่าน 4 ประโยคให้ท่านฟัง แล้วถามทีละคำถาม",
-              tag: "ท่านเป็นคนตัดสิน",
-            },
-            {
-              n: 3,
-              icon: BookOpen,
-              t: "ตรวจแล้วได้หนังสือ",
-              d: "AI เรียบเรียงให้ คุณตรวจ แล้วได้หนังสือพร้อม QR ฟังเสียงจริง",
-              tag: "ทุกย่อหน้ามีหลักฐาน",
-            },
-          ].map((s) => (
-            <div key={s.n} className="app-card relative p-5">
-              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-ink-800 text-paper-50">
-                <s.icon size={20} />
-              </span>
-              <h2 className="mt-5 text-xl leading-snug font-medium text-earth-900">{s.t}</h2>
-              <p className="mt-2 leading-relaxed text-earth-700">{s.d}</p>
-              <p className="mt-4 text-sm text-earth-500">
-                ขั้นที่ {s.n} · {s.tag}
-              </p>
-            </div>
-          ))}
-        </CardRow>
-
-        <TopicComposer />
-
+        <StartCard />
         <p className="mt-6 text-center">
           <Link
             href={DEMO_BOOK}
             className="inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-earth-700 underline-offset-4 transition hover:text-earth-900 hover:underline"
           >
-            <BookOpen size={18} /> ยังไม่แน่ใจ? ดูตัวอย่างหนังสือก่อน
+            <BookOpen size={18} /> ดูตัวอย่างหนังสือ
           </Link>
         </p>
       </Page>
@@ -126,7 +97,10 @@ export default async function DashboardPage() {
   /* ───────── มีข้อมูลแล้ว ───────── */
   return (
     <Page width="app">
-      <Greeting muted={`${greet} คุณ${firstName}`} strong="วันนี้อยากฟังเรื่องอะไรของท่าน?" />
+      <Greeting
+        muted={`${greet} ${hello}`}
+        strong="วันนี้อยากฟังเรื่องอะไรของท่าน?"
+      />
 
       <Suspense fallback={<HomeBodySkeleton />}>
         <LibraryBody userId={user.id} sessions={sessions} />
@@ -134,7 +108,7 @@ export default async function DashboardPage() {
 
       {/* เฉพาะคนที่ใช้ไปแล้วอย่างน้อยหนึ่งเรื่อง คนที่ยังไม่เคยใช้ไม่มีอะไรให้ติ */}
       <div className="mt-10">
-        <FeedbackBox page="library" />
+        <FeedbackBox page="library" folded />
       </div>
     </Page>
   );
@@ -144,56 +118,90 @@ export default async function DashboardPage() {
 
 /**
  * คำทักทาย — สั้นและเล็กกว่าเดิม (ของเดิมเป็น hero ใหญ่ + ฟองคำพูด + โลโก้ ซึ่งผู้ทดสอบบอกว่าไม่เห็นความสำคัญ)
- * ปุ่ม "เล่าเรื่องใหม่" อยู่ขวาบนเฉพาะจอคอม มือถือใช้ปุ่มไมค์กลางแท็บล่าง ไม่ซ้ำกันในจอเดียว
+ * ปุ่ม "เล่าเรื่องใหม่" อยู่ในแถบบน (จอคอม) และปุ่มไมค์กลางแท็บล่าง (มือถือ) จึงไม่ต้องมีซ้ำตรงนี้
  */
-function Greeting({ muted, strong, sub }: { muted: string; strong: string; sub?: string }) {
+function Greeting({
+  muted,
+  strong,
+  sub,
+}: {
+  muted: string;
+  strong: string;
+  sub?: string;
+}) {
   return (
     <header className="flex items-start justify-between gap-4">
       <div className="min-w-0">
         <p className="text-earth-500">{muted}</p>
-        <h1 className="mt-1 font-serif text-3xl leading-tight text-earth-900 sm:text-4xl">{strong}</h1>
-        {sub && <p className="mt-3 max-w-xl text-lg leading-relaxed text-earth-700">{sub}</p>}
+        <h1 className="mt-1 font-serif text-3xl leading-tight text-earth-900 sm:text-4xl">
+          {strong}
+        </h1>
+        {sub && (
+          <p className="mt-3 max-w-xl text-lg leading-relaxed text-earth-700">
+            {sub}
+          </p>
+        )}
       </div>
-      <Link
-        href="/interview/new"
-        className="hidden min-h-12 shrink-0 items-center gap-2 rounded-full bg-ink-800 px-5 font-medium text-paper-50 shadow-[0_10px_24px_-12px_rgba(26,37,57,0.8)] transition hover:bg-ink-700 lg:inline-flex"
-      >
-        <Plus size={18} /> เล่าเรื่องใหม่
-      </Link>
     </header>
   );
 }
 
 /** แถวการ์ด — มือถือเรียงลงเป็นแถว (ไม่เลื่อนข้างแล้ว เห็นครบในจอเดียว) · จอกว้างเรียงคอลัมน์สูงเท่ากัน */
-function CardRow({ children, cols = 3 }: { children: React.ReactNode; cols?: 2 | 3 }) {
+function CardRow({
+  children,
+  cols = 3,
+}: {
+  children: React.ReactNode;
+  cols?: 2 | 3;
+}) {
   return (
-    <div className={clsx("mt-6 grid gap-3 md:items-stretch md:gap-4", cols === 3 ? "md:grid-cols-3" : "md:grid-cols-2")}>
+    <div
+      className={clsx(
+        "mt-6 grid gap-3 md:items-stretch md:gap-4",
+        cols === 3 ? "md:grid-cols-3" : "md:grid-cols-2",
+      )}
+    >
       {children}
     </div>
   );
 }
 
-/** หน้าว่าง: ชิปหัวข้อพาไปเริ่มผู้เล่าคนแรกโดยเลือกหัวข้อให้แล้ว (ห่อบรรทัด ไม่หลุดขอบ) */
-function TopicComposer() {
+/**
+ * การ์ดเริ่มอัด — ปุ่มไมค์ใหญ่ทางซ้าย หัวข้อชีวิตทางขวา อยู่ในการ์ดเดียว
+ * กดไมค์ = เริ่มเลยโดยไม่ต้องเลือก · กดหัวข้อ = เริ่มโดยเปิดคำถามหัวข้อนั้นไว้ให้
+ */
+function StartCard() {
   return (
-    <section className="app-card mt-6 p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-earth-700">
-        <span className="inline-flex items-center gap-1.5 font-medium">
-          <Sparkles size={15} className="text-gold-500" /> เริ่มจากหัวข้อชีวิต
+    <section className="app-card mt-6 grid gap-6 p-5 sm:p-7 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
+      <Link
+        href="/interview/new"
+        className="group flex items-center gap-4 md:flex-col md:gap-3 md:text-center"
+      >
+        <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full btn-warm ring-8 ring-gold-200/60 transition group-hover:scale-105 md:h-28 md:w-28">
+          <Mic size={36} />
         </span>
-        <span className="text-earth-500">ไม่ต้องเตรียมคำถามเอง เรามีให้ครบ</span>
-      </div>
+        <span>
+          <span className="block text-xl font-semibold text-earth-900">
+            เริ่มอัดเสียงเลย
+          </span>
+          <span className="block text-earth-500">ใช้เวลาไม่ถึงนาทีก็เริ่มได้</span>
+        </span>
+      </Link>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {topics.map((t) => (
-          <Link
-            key={t.id}
-            href={`/interview/new?topic=${t.id}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink-800 px-4 text-paper-50 transition hover:bg-ink-700"
-          >
-            <span aria-hidden>{t.icon}</span> {t.title}
-          </Link>
-        ))}
+      <div className="md:border-l md:border-paper-300 md:pl-10">
+        <p className="font-medium text-earth-900">หรือเลือกหัวข้อที่อยากฟัง</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {topics.map((t) => (
+            <Link
+              key={t.id}
+              href={`/interview/new?topic=${t.id}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60"
+            >
+              <span aria-hidden>{t.icon}</span> {t.title}
+            </Link>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-earth-500">ทุกหัวข้อมีคำถามเตรียมไว้ให้แล้ว</p>
       </div>
     </section>
   );
@@ -205,7 +213,13 @@ function TopicComposer() {
  * แยกออกมาเพื่อให้ Suspense สตรีมได้
  * ดึงคลิปของทุก session ด้วยคำสั่งเดียว ไม่ใช่ยิงทีละ session แบบ N+1
  */
-async function LibraryBody({ userId, sessions }: { userId: string; sessions: Session[] }) {
+async function LibraryBody({
+  userId,
+  sessions,
+}: {
+  userId: string;
+  sessions: Session[];
+}) {
   const [chapters, pairs, allClips] = await Promise.all([
     listChaptersOfUser(userId),
     countCorrections(),
@@ -213,7 +227,7 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
   ]);
 
   const totalMinutes = Math.round(
-    allClips.reduce((sum, c) => sum + (c.durationMs ?? 0), 0) / 60000
+    allClips.reduce((sum, c) => sum + (c.durationMs ?? 0), 0) / 60000,
   );
   const verifiedClaims = allClips.flatMap((c) => c.claims).length;
   const pending = chapters.filter((c) => !c.approved);
@@ -228,9 +242,11 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
         <ActionCard
           href={`/interview/${latest.id}`}
           icon={<Mic size={20} />}
-          iconClass="bg-ink-800 text-paper-50"
+          iconClass=""
           title={
-            latestStarted ? `ทำต่อ: คำถามถัดไปของ${latest.elderName}` : `เริ่มถาม${latest.elderName}ข้อแรก`
+            latestStarted
+              ? `ทำต่อ: คำถามถัดไปของ${latest.elderName}`
+              : `เริ่มถาม${latest.elderName}ข้อแรก`
           }
           body={
             latestStarted
@@ -244,8 +260,12 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
             href={`/review/${pending[0].id}`}
             icon={<ClipboardCheck size={20} />}
             iconClass="bg-gold-400 text-earth-900"
-            title={pending.length > 1 ? `ตรวจบทที่รอ ${pending.length} บท` : `ตรวจบท "${pending[0].title}"`}
-            body="ตรวจและยืนยันแล้วจะได้หนังสือพร้อม QR ให้ทุกคนในบ้าน"
+            title={
+              pending.length > 1
+                ? `ตรวจบทที่รอ ${pending.length} บท`
+                : `ตรวจบท "${pending[0].title}"`
+            }
+            body="ยืนยันแล้วได้หนังสือพร้อม QR"
             highlight
           />
         )}
@@ -259,7 +279,9 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
       {/* ── ผู้เล่าแต่ละคน ── */}
       <section id="elders" className="mt-10 scroll-mt-24">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-serif text-2xl text-earth-900 sm:text-3xl">ผู้เล่าในคลัง</h2>
+          <h2 className="font-serif text-2xl text-earth-900 sm:text-3xl">
+            ผู้เล่าในคลัง
+          </h2>
           <span className="pill-badge">{sessions.length} ท่าน</span>
         </div>
 
@@ -268,7 +290,9 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
             const mine = chapters.filter((c) => c.sessionId === s.id);
             const done = new Set(mine.map((c) => c.title));
             const clips = allClips.filter((c) => c.sessionId === s.id);
-            const mins = Math.round(clips.reduce((n, c) => n + (c.durationMs ?? 0), 0) / 60000);
+            const mins = Math.round(
+              clips.reduce((n, c) => n + (c.durationMs ?? 0), 0) / 60000,
+            );
             const fresh = clips.length === 0;
 
             return (
@@ -278,9 +302,14 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
                     {s.elderName.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-serif text-2xl text-earth-900">{s.elderName}</h3>
+                    <h3 className="truncate font-serif text-2xl text-earth-900">
+                      {s.elderName}
+                    </h3>
                     <p className="text-earth-700">
-                      {s.relation || "ผู้เล่า"} · {fresh ? "ยังไม่ได้เล่า" : `${clips.length} คลิป · ${mins} นาที`}
+                      {s.relation || "ผู้เล่า"} ·{" "}
+                      {fresh
+                        ? "ยังไม่ได้เล่า"
+                        : `${clips.length} คลิป · ${mins} นาที`}
                     </p>
                   </div>
                 </div>
@@ -303,12 +332,15 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
                   )}
                 </div>
 
-                <Link
-                  href={`/interview/${s.id}`}
-                  className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-ink-800 px-5 font-medium text-paper-50 transition hover:bg-ink-700"
-                >
-                  <Mic size={17} /> {fresh ? "เริ่มเล่าเรื่องแรก" : "เล่าเรื่องต่อ"}
-                </Link>
+                {/* มีผู้เล่าคนเดียว การ์ด "ทำต่อ" บนสุดพาไปที่เดียวกันแล้ว */}
+                {sessions.length > 1 && (
+                  <Link
+                    href={`/interview/${s.id}`}
+                    className="btn-warm mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-medium transition"
+                  >
+                    <Mic size={17} /> {fresh ? "เริ่มเล่าเรื่องแรก" : "เล่าเรื่องต่อ"}
+                  </Link>
+                )}
               </article>
             );
           })}
@@ -317,13 +349,18 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
 
       {/* ── หนังสือ: ปลายทางของทั้งหมด มีที่ของตัวเอง ── */}
       <section id="books" className="mt-10 scroll-mt-24">
-        <h2 className="mb-4 font-serif text-2xl text-earth-900 sm:text-3xl">หนังสือของครอบครัว</h2>
+        <h2 className="mb-4 font-serif text-2xl text-earth-900 sm:text-3xl">
+          หนังสือของครอบครัว
+        </h2>
         {chapters.length === 0 ? (
           <div className="app-card flex flex-wrap items-center justify-between gap-4 p-5">
-            <p className="text-earth-700">ยังไม่มีบท เล่าให้ครบหนึ่งหัวข้อ แล้วกด &quot;เรียบเรียงเป็นบท&quot; ในหน้าสัมภาษณ์</p>
+            <p className="text-earth-700">
+              ยังไม่มีบท เล่าให้ครบหนึ่งหัวข้อ แล้วกด &quot;เรียบเรียงเป็นบท&quot;
+              ในหน้าสัมภาษณ์
+            </p>
             <Link
               href={DEMO_BOOK}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-paper-400 px-5 text-earth-800 transition hover:border-gold-400"
+              className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-paper-400 px-5 text-earth-800 transition hover:border-gold-400"
             >
               <BookOpen size={17} /> ดูตัวอย่างหนังสือ
             </Link>
@@ -335,22 +372,36 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
               return (
                 <article key={c.id} className="app-card flex flex-col p-5">
                   <p className="text-sm text-earth-500">{elder?.elderName}</p>
-                  <h3 className="mt-1 font-serif text-xl leading-snug text-earth-900">{c.title}</h3>
-                  <p className={clsx("mt-1 text-sm", c.approved ? "text-verified-600" : "text-earth-700")}>
+                  <h3 className="mt-1 font-serif text-xl leading-snug text-earth-900">
+                    {c.title}
+                  </h3>
+                  <p
+                    className={clsx(
+                      "mt-1 text-sm",
+                      c.approved ? "text-verified-600" : "text-earth-700",
+                    )}
+                  >
                     {c.approved ? "✓ ยืนยันแล้ว แชร์ได้" : "รอคุณตรวจก่อนแชร์"}
                   </p>
                   <Link
-                    href={c.approved ? `/book/${c.shareToken}` : `/review/${c.id}`}
+                    href={
+                      c.approved ? `/book/${c.shareToken}` : `/review/${c.id}`
+                    }
                     className={clsx(
-                      "mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 px-5 font-medium transition",
+                      "mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 px-5 font-medium transition",
                       c.approved
-                        ? "border-ink-800 text-ink-800 hover:bg-ink-800 hover:text-paper-50"
-                        : "border-gold-400 bg-gold-200 text-earth-900 hover:bg-gold-300"
+                        ? "border-gold-400 text-earth-900 hover:bg-gold-200"
+                        : "border-gold-400 bg-gold-200 text-earth-900 hover:bg-gold-300",
                     )}
                   >
-                    {c.approved ? <BookOpen size={18} /> : <ClipboardCheck size={18} />}
+                    {c.approved ? (
+                      <BookOpen size={18} />
+                    ) : (
+                      <ClipboardCheck size={18} />
+                    )}
                     {c.approved ? "เปิดหนังสือ" : "ตรวจบทนี้"}
                   </Link>
+                  {c.approved && <RevokeLink chapterId={c.id} title={c.title} />}
                 </article>
               );
             })}
@@ -366,7 +417,8 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
             [totalMinutes, "นาที", "เสียงของท่าน"],
             [chapters.length, "บท", "เรียบเรียงแล้ว"],
             [verifiedClaims, "เรื่อง", "ตรวจกับเสียงจริงแล้ว"],
-            [pairs, "คู่", "คำถิ่นที่ช่วยสอน AI"],
+            // 0 คู่ไม่ได้บอกอะไรกับครอบครัว ขึ้นเมื่อเคยแก้คำแล้วเท่านั้น
+            ...(pairs > 0 ? [[pairs, "คู่", "คำถิ่นที่คุณช่วยแก้"]] : []),
           ].map(([v, unit, label]) => (
             <div key={label as string}>
               <dt className="sr-only">{label}</dt>
@@ -382,7 +434,7 @@ async function LibraryBody({ userId, sessions }: { userId: string; sessions: Ses
 
       <p className="mt-8 text-sm leading-relaxed text-earth-500">
         คุณเห็นเฉพาะเรื่องที่ผูกกับบัญชีนี้ · ลิงก์หนังสือที่แชร์ออกไปใช้รหัสที่เดาไม่ได้
-        และเพิกถอนได้ทุกเมื่อ
+        ยกเลิกได้ที่การ์ดของหนังสือแต่ละเล่ม
       </p>
     </>
   );
@@ -412,24 +464,40 @@ function ActionCard({
       href={href}
       className={clsx(
         "group flex items-center gap-4 rounded-[1.5rem] border p-4 transition sm:p-5",
-        primary
-          ? "border-ink-800 bg-ink-800 text-paper-50 hover:bg-ink-700"
-          : "app-card",
-        highlight && "border-gold-400/70 ring-4 ring-gold-200/60"
+        primary ? "btn-warm border-gold-400" : "app-card",
+        highlight && "border-gold-400/70 ring-4 ring-gold-200/60",
       )}
     >
-      <span className={clsx("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", primary ? "bg-paper-50/15 text-gold-300" : iconClass)}>
+      <span
+        className={clsx(
+          "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
+          primary ? "bg-paper-50/60 text-earth-900" : iconClass,
+        )}
+      >
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={clsx("block text-lg leading-snug font-medium", primary ? "text-paper-50" : "text-earth-900")}>
+        <span
+          className={clsx(
+            "block text-lg leading-snug font-medium",
+            "text-earth-900",
+          )}
+        >
           {title}
         </span>
-        <span className={clsx("mt-0.5 block text-sm leading-relaxed", primary ? "text-mist-100/80" : "text-earth-700")}>
+        <span
+          className={clsx(
+            "mt-0.5 block text-sm leading-relaxed",
+            primary ? "text-earth-800" : "text-earth-700",
+          )}
+        >
           {body}
         </span>
       </span>
-      <ArrowRight size={18} className="shrink-0 transition group-hover:translate-x-1" />
+      <ArrowRight
+        size={18}
+        className="shrink-0 transition group-hover:translate-x-1"
+      />
     </Link>
   );
 }

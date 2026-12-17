@@ -523,3 +523,291 @@ create table if not exists site_settings (
 alter table site_settings enable row level security;
 -- ไม่มี policy → อ่าน/เขียนได้เฉพาะ service role (หน้าเว็บอ่านผ่าน server แล้วส่งแค่ค่าที่ต้องใช้)
 revoke all on site_settings from anon, authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v7: สิทธิ์ในทีม (เจ้าของ/แอดมิน) + ลิงก์เชิญ + ที่เก็บรูปโปรไฟล์
+-- เจ้าของเพิ่มเจ้าของคนอื่นได้จากหน้าเว็บ ไม่ต้องแก้ ADMIN_EMAILS บน Vercel อีก
+-- (ADMIN_EMAILS ยังใช้ได้ เป็นทางสำรองตอนตั้งระบบครั้งแรกหรือกู้คืน)
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+alter table admin_members add column if not exists role text not null default 'admin';
+alter table admin_members drop constraint if exists admin_members_role_chk;
+alter table admin_members add constraint admin_members_role_chk check (role in ('owner', 'admin'));
+
+-- เก็บแค่ sha256 ของ token — ตัวลิงก์จริงอยู่ในแชตของคนที่ได้รับเท่านั้น
+create table if not exists admin_invites (
+  id          uuid primary key default gen_random_uuid(),
+  token_hash  text not null unique,
+  role        text not null check (role in ('owner', 'admin')),
+  created_by  text not null,
+  created_at  timestamptz not null default now(),
+  expires_at  timestamptz not null,
+  used_at     timestamptz,
+  used_by     text
+);
+alter table admin_invites enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะ service role บนเซิร์ฟเวอร์
+revoke all on admin_invites from anon, authenticated;
+
+-- รูปโปรไฟล์: อ่านได้สาธารณะ (แสดงในเมนู) แต่ไม่มี policy ให้เขียน
+-- → อัปโหลดได้ทางเซิร์ฟเวอร์ (service role) เท่านั้น ซึ่งตรวจชนิดไฟล์และขนาดก่อนแล้ว
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+-- คำถามหัวข้อใหม่ 6 หัวข้อ (การเรียน เพื่อน ประเพณี บ้านเมืองสมัยก่อน การเลี้ยงลูก ความฝัน)
+-- on conflict do nothing → รันซ้ำได้ และไม่ทับคำถามที่ทีมงานแก้ไว้แล้ว
+insert into question_bank (id, topic, text, sort_order, sensitive)
+select t->>'id' || '-' || q.ord, t->>'id', q.val->>'text', q.ord::int,
+       coalesce((q.val->>'sensitive')::boolean, false)
+from jsonb_array_elements($json$
+[
+ {
+  "id": "school",
+  "title": "การเรียน",
+  "icon": "📚",
+  "description": "โรงเรียน ครู และเพื่อนร่วมห้อง",
+  "questions": [
+   {
+    "text": "เรียนจบชั้นไหนคะ โรงเรียนชื่ออะไร"
+   },
+   {
+    "text": "ครูคนไหนที่ยังจำได้จนทุกวันนี้คะ เพราะอะไร"
+   },
+   {
+    "text": "สมัยนั้นในห้องเรียนเป็นยังไงคะ ใช้อะไรเขียน"
+   },
+   {
+    "text": "วิชาไหนชอบที่สุด วิชาไหนกลัวที่สุดคะ"
+   },
+   {
+    "text": "มีเรื่องซนที่โรงเรียนแล้วยังจำได้ไหมคะ"
+   },
+   {
+    "text": "ถ้าได้เรียนต่อ อยากเรียนอะไรคะ",
+    "sensitive": true
+   }
+  ]
+ },
+ {
+  "id": "friends",
+  "title": "เพื่อนและความสนุก",
+  "icon": "🎶",
+  "description": "เพลง หนัง งานวัด และเพื่อนสนิท",
+  "questions": [
+   {
+    "text": "เพื่อนสนิทที่สุดตอนหนุ่มสาวชื่ออะไรคะ เป็นคนยังไง"
+   },
+   {
+    "text": "สมัยก่อนไปเที่ยวที่ไหนกันคะ"
+   },
+   {
+    "text": "เพลงที่ชอบร้องหรือชอบฟังที่สุดคือเพลงอะไรคะ"
+   },
+   {
+    "text": "เคยไปดูหนังกลางแปลงหรือลิเกไหมคะ ไปกับใคร"
+   },
+   {
+    "text": "งานวัดหรืองานบุญที่สนุกที่สุดที่เคยไปคืองานไหนคะ"
+   },
+   {
+    "text": "ตอนนี้ยังติดต่อกับเพื่อนเก่าคนไหนอยู่ไหมคะ"
+   }
+  ]
+ },
+ {
+  "id": "festival",
+  "title": "เทศกาลและประเพณี",
+  "icon": "🪔",
+  "description": "สงกรานต์ ลอยกระทง งานบุญของบ้านเรา",
+  "questions": [
+   {
+    "text": "สงกรานต์สมัยก่อนที่บ้านทำอะไรกันบ้างคะ"
+   },
+   {
+    "text": "มีประเพณีของบ้านเกิดที่ที่อื่นไม่มีไหมคะ"
+   },
+   {
+    "text": "งานบุญประจำปีของหมู่บ้านคืองานอะไรคะ ทุกคนช่วยกันทำอะไร"
+   },
+   {
+    "text": "ตรุษจีน สารทไทย หรือวันพระ ที่บ้านทำอะไรเป็นพิเศษไหมคะ"
+   },
+   {
+    "text": "มีความเชื่อหรือข้อห้ามที่ผู้ใหญ่สอนไว้ไหมคะ"
+   },
+   {
+    "text": "อยากให้หลานรักษาประเพณีไหนไว้ที่สุดคะ"
+   }
+  ]
+ },
+ {
+  "id": "olddays",
+  "title": "บ้านเมืองสมัยก่อน",
+  "icon": "📻",
+  "description": "ราคาของ การเดินทาง และเหตุการณ์ที่จำได้",
+  "questions": [
+   {
+    "text": "สมัยก่อนก๋วยเตี๋ยวชามละเท่าไหร่คะ ของอะไรที่เคยถูกมาก"
+   },
+   {
+    "text": "เดินทางไปไหนมาไหนกันยังไงคะ"
+   },
+   {
+    "text": "บ้านได้ใช้ไฟฟ้า ทีวี หรือโทรศัพท์ครั้งแรกเมื่อไหร่คะ ตื่นเต้นไหม"
+   },
+   {
+    "text": "ข่าวหรือเหตุการณ์ใหญ่ที่ยังจำได้คืออะไรคะ ตอนนั้นอยู่ที่ไหน"
+   },
+   {
+    "text": "บ้านเกิดตอนนี้กับตอนเด็กต่างกันยังไงคะ"
+   },
+   {
+    "text": "มีอะไรของสมัยก่อนที่อยากให้กลับมาไหมคะ"
+   }
+  ]
+ },
+ {
+  "id": "parenting",
+  "title": "การเลี้ยงลูก",
+  "icon": "👶",
+  "description": "ตอนลูกยังเล็ก และเรื่องที่หลานไม่เคยรู้",
+  "questions": [
+   {
+    "text": "ตอนพ่อหรือแม่ของหลานยังเด็ก เป็นเด็กแบบไหนคะ"
+   },
+   {
+    "text": "ลูกคนไหนซนที่สุดคะ มีเรื่องอะไรเล่าให้ฟังได้บ้าง"
+   },
+   {
+    "text": "สมัยนั้นเลี้ยงลูกกันยังไงคะ ใครช่วยเลี้ยง"
+   },
+   {
+    "text": "มีช่วงไหนที่เลี้ยงลูกแล้วเหนื่อยที่สุดคะ ผ่านมาได้ยังไง",
+    "sensitive": true
+   },
+   {
+    "text": "ตอนลูกเรียนจบหรือแต่งงาน รู้สึกยังไงคะ"
+   },
+   {
+    "text": "มีอะไรที่อยากบอกพ่อแม่ของหลานแต่ยังไม่เคยพูดไหมคะ",
+    "sensitive": true
+   }
+  ]
+ },
+ {
+  "id": "dreams",
+  "title": "ความฝันและความภูมิใจ",
+  "icon": "⭐",
+  "description": "สิ่งที่อยากทำ และสิ่งที่ทำสำเร็จแล้ว",
+  "questions": [
+   {
+    "text": "ตอนเป็นหนุ่มสาว ฝันอยากเป็นอะไรคะ"
+   },
+   {
+    "text": "มีความฝันไหนที่ทำได้จริงแล้วบ้างคะ"
+   },
+   {
+    "text": "มีอะไรที่ยังอยากทำ หรืออยากไปอีกไหมคะ"
+   },
+   {
+    "text": "ถ้าให้คนอื่นพูดถึงตัวเองหนึ่งประโยค อยากให้เขาพูดว่าอะไรคะ"
+   },
+   {
+    "text": "เรื่องไหนที่คนอื่นอาจไม่รู้ แต่ภูมิใจในตัวเองมากคะ"
+   },
+   {
+    "text": "ถ้าเขียนหนังสือของชีวิตตัวเอง อยากตั้งชื่อว่าอะไรคะ"
+   }
+  ]
+ }
+]
+$json$::jsonb) as t,
+     jsonb_array_elements(t->'questions') with ordinality as q(val, ord)
+on conflict (id) do nothing;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v8: ปิดช่องแก้/ลบคลิปของบ้านอื่น
+-- ของเดิม clips และ corrections ยังใช้ policy dev_all (ทำอะไรก็ได้) ตั้งแต่ช่วงทดลอง
+-- ใครมี anon key (ซึ่งอยู่ในหน้าเว็บ ใครก็เปิดดูได้) จึงลบหรือแก้คลิปของทุกบ้านได้ตรง ๆ ผ่าน REST
+-- ตอนนี้: เขียนได้เฉพาะเจ้าของ session นั้น (หรือ session ที่ยังไม่มีเจ้าของ = สร้างตอนยังไม่ล็อกอิน)
+-- อ่านยังเปิดอยู่ เพราะ QR ในหนังสือต้องให้คนนอกฟังได้ — ดูหมายเหตุท้ายส่วน
+-- รันซ้ำได้
+-- ═══════════════════════════════════════════════════════════════
+create or replace function owns_session(sid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from sessions s where s.id = sid and (s.user_id is null or s.user_id = auth.uid()));
+$$;
+
+drop policy if exists dev_all     on clips;
+drop policy if exists read_all    on clips;
+drop policy if exists insert_own  on clips;
+drop policy if exists update_own  on clips;
+drop policy if exists delete_own  on clips;
+create policy read_all   on clips for select using (true);
+create policy insert_own on clips for insert with check (owns_session(session_id));
+create policy update_own on clips for update using (owns_session(session_id));
+create policy delete_own on clips for delete using (owns_session(session_id));
+
+drop policy if exists dev_all     on corrections;
+drop policy if exists read_all    on corrections;
+drop policy if exists insert_any  on corrections;
+drop policy if exists update_own  on corrections;
+drop policy if exists delete_own  on corrections;
+create policy read_all   on corrections for select using (true);
+-- คู่คำถิ่นที่ไม่ได้ผูกคลิป (ไม่ได้ยอมให้ใช้เสียง) ไม่มีเจ้าของให้ตรวจ จึงเพิ่มได้อย่างเดียว แก้/ลบไม่ได้
+create policy insert_any on corrections for insert
+  with check (clip_id is null or owns_session((select c.session_id from clips c where c.id = clip_id)));
+create policy update_own on corrections for update
+  using (clip_id is not null and owns_session((select c.session_id from clips c where c.id = clip_id)));
+create policy delete_own on corrections for delete
+  using (clip_id is not null and owns_session((select c.session_id from clips c where c.id = clip_id)));
+
+-- ถังเสียง: รับเฉพาะไฟล์เสียง ไม่เกิน 50 MB (เดิมอัปโหลดไฟล์อะไรก็ได้ ขนาดเท่าไรก็ได้)
+update storage.buckets
+   set file_size_limit = 52428800, allowed_mime_types = array['audio/*']
+ where id = 'clips';
+
+-- ⚠️ ยังค้าง: sessions/clips/chapters ยัง "อ่าน" ได้ทุกแถวด้วย anon key (ชื่อผู้สูงอายุ บทถอดเสียง ลิงก์เสียง)
+-- ทางแก้ที่ถูกคือให้หน้า /book และ /clip อ่านผ่านเซิร์ฟเวอร์ด้วย share_token แล้วปิด select ของ anon
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v9: ปิดข้อมูลครอบครัวจาก anon key ทั้งหมด (อ่านด้วย)
+-- ก่อนหน้า: ใครเปิดหน้าเว็บก็ได้ anon key แล้วอ่านชื่อผู้สูงอายุ บทถอดเสียง และลิงก์เสียงของทุกบ้านได้ผ่าน REST
+-- ตอนนี้: เซิร์ฟเวอร์อ่าน/เขียนด้วย service role และตรวจความเป็นเจ้าของในโค้ด (lib/store.ts)
+--   หน้า /book และ /clip อ่านผ่านเซิร์ฟเวอร์ด้วย share_token ที่เดาไม่ได้
+-- ⚠️ ต้องตั้ง SUPABASE_SERVICE_ROLE_KEY บน Vercel ก่อนรันส่วนนี้ ไม่งั้นแอปอ่านข้อมูลไม่ได้
+-- รันซ้ำได้
+-- ═══════════════════════════════════════════════════════════════
+revoke all on sessions, clips, chapters, corrections from anon, authenticated;
+-- RLS ยังเปิดไว้และไม่มี policy ให้ anon/authenticated = ปิดสองชั้น เผื่อวันหน้ามีใคร grant กลับโดยไม่ตั้งใจ
+drop policy if exists read_all   on sessions;
+drop policy if exists insert_own on sessions;
+drop policy if exists update_own on sessions;
+drop policy if exists delete_own on sessions;
+drop policy if exists read_all   on chapters;
+drop policy if exists insert_own on chapters;
+drop policy if exists update_own on chapters;
+drop policy if exists delete_own on chapters;
+drop policy if exists read_all   on clips;
+drop policy if exists insert_own on clips;
+drop policy if exists update_own on clips;
+drop policy if exists delete_own on clips;
+drop policy if exists read_all   on corrections;
+drop policy if exists insert_any on corrections;
+drop policy if exists update_own on corrections;
+drop policy if exists delete_own on corrections;
+alter table sessions    enable row level security;
+alter table clips       enable row level security;
+alter table chapters    enable row level security;
+alter table corrections enable row level security;
+
+-- ถังเสียง: ยังเปิดฟังได้ด้วยลิงก์ตรง (QR ในหนังสือต้องใช้) แต่
+--   ห้าม "ไล่ดูรายชื่อไฟล์" (policy select เดิมทำให้ list ไฟล์ทั้งถังได้)
+--   ห้ามอัปโหลดตรงจาก anon — อัปผ่านเซิร์ฟเวอร์เท่านั้น
+drop policy if exists clips_public_read on storage.objects;
+drop policy if exists clips_anon_upload on storage.objects;

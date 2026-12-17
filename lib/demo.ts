@@ -19,6 +19,25 @@ export const demoClips = clipsJson as Clip[];
 export const demoChapter = chapterJson as Chapter;
 export const topics = questionsJson as Topic[];
 
+/**
+ * ⚠️ เปลี่ยนเป็น false เมื่อทับ public/demo/*.mp3 ด้วยเสียงจริงที่ได้รับความยินยอมแล้ว
+ * ระหว่างนี้ห้ามบอกผู้ใช้ว่าไฟล์ตัวอย่างคือ "เสียงจริง" เพราะจุดขายของเราคือความจริง
+ */
+export const PLACEHOLDER_AUDIO = true;
+
+/**
+ * หนังสือตัวอย่างหลังครอบครัวตรวจแล้ว
+ * chapter.json ต้องมีประโยคที่ AI เขียนเกินไว้โชว์หน้าตรวจ (scripts/check-demo.ts บังคับ)
+ * แต่เล่มที่ "ยืนยันแล้ว" ต้องไม่มี ไม่งั้นหน้าแรกบอกว่าตัดออก แต่หนังสือยังพิมพ์ประโยคนั้นอยู่
+ */
+export const demoBook: Chapter = {
+  ...demoChapter,
+  approved: true,
+  paragraphs: demoChapter.paragraphs.map((p) =>
+    p.flags.length ? { ...p, text: p.text.split(" และเป็นช่วงเวลา")[0], flags: [] } : p,
+  ),
+};
+
 /** claim ทั้งหมดจากทุกคลิปในหัวข้อนี้ รวมทั้งที่ตรวจไม่ผ่าน */
 export const demoClaims = demoClips.flatMap((c) => c.claims);
 

@@ -37,6 +37,12 @@ body:has(.deck) header {
   box-shadow: 0 26px 64px -30px rgba(70, 56, 40, 0.55);
 }
 
+/* สไลด์ที่มีแถบหัว: เผื่อที่ด้านบนให้ป้ายกับเส้น เนื้อหาจะได้ไม่ขึ้นไปทับ */
+.slide:has(.slide__rule) {
+  padding-top: 100px;
+  padding-bottom: 60px;
+}
+
 .slide--dark {
   background: #1d1710;
   color: #fdf8ef;
@@ -59,19 +65,19 @@ body:has(.deck) header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
-  letter-spacing: 0.24em;
+  font-size: 18px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  opacity: 0.5;
+  opacity: 0.65;
 }
 
 .slide__no {
   position: absolute;
   right: 88px;
-  bottom: 40px;
-  font-size: 13px;
+  bottom: 22px;
+  font-size: 18px;
   letter-spacing: 0.2em;
-  opacity: 0.35;
+  opacity: 0.55;
 }
 
 /* เส้นบาง ๆ ใต้แถบบน ช่วยจัดระเบียบสายตา */
@@ -105,9 +111,9 @@ body:has(.deck) header {
   line-height: 1.52;
 }
 .slide .small {
-  font-size: 16px;
-  line-height: 1.55;
-  opacity: 0.6;
+  font-size: 21px;
+  line-height: 1.5;
+  opacity: 0.75;
 }
 .slide .huge {
   font-size: 108px;
@@ -116,10 +122,16 @@ body:has(.deck) header {
 }
 
 .gold {
-  background: linear-gradient(100deg, #f8e3ad 0%, #e3b254 46%, #f0cd7c 100%);
+  background: linear-gradient(100deg, #7a530d 0%, #946714 55%, #8f6415 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* บนสไลด์พื้นเข้ม ทองสว่างอ่านชัดกว่า */
+.slide--dark .gold,
+.slide--ink .gold {
+  background-image: linear-gradient(100deg, #f8e3ad 0%, #e3b254 46%, #f0cd7c 100%);
 }
 
 /* แถบสีทองบาง ๆ ใช้นำสายตาไปยังข้อความสำคัญ */

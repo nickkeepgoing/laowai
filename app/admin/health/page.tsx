@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/admin";
 import { adminSnapshot, adminStorageBytes } from "@/lib/store";
-import { fmtDate, fmtNum, parseRange, sinceOf, weekList, weekly } from "@/lib/analytics";
+import { fmtDate, fmtNum, fmtPct, parseRange, sinceOf, weekList, weekly } from "@/lib/analytics";
 import { AdminHeader, Block, ConfigProblem, Empty, Filters, Stat, StatGrid, Table, WeekChart } from "@/components/admin";
 import type { AppEvent } from "@/lib/types";
 
@@ -41,11 +41,29 @@ export default async function HealthPage({
   const timeouts = fails.filter((e) => e.meta.error_code === "timeout").length;
   const calls = snap.events.filter((e) => /^(analyze|compose)_(ok|fail)$/.test(e.type)).length;
 
+  // เกณฑ์เดียวกับที่เขียนไว้ในการ์ด: ล้มเกิน 1 ใน 10 = ต้องรีบดู
+  const rate = calls ? fails.length / calls : 0;
+  const status =
+    calls === 0
+      ? { ok: true, text: "ยังไม่มีการเรียก AI ในช่วงนี้ จึงยังบอกไม่ได้ว่ามีปัญหาไหม" }
+      : rate > 0.1
+        ? { ok: false, text: `มีปัญหา: ล้มเหลว ${fmtPct(rate)} ของการเรียก AI ส่งหน้านี้ให้คนดูแลเว็บดู` }
+        : { ok: true, text: fails.length ? `ปกติ: ล้มเหลว ${fmtPct(rate)} อยู่ในเกณฑ์ที่รับได้` : "ปกติ: ไม่มีครั้งไหนล้มเหลว" };
+
   return (
     <>
       <AdminHeader title="สุขภาพระบบ" sub="ครอบครัวเจอปัญหาตรงไหนบ้าง ถ้าตัวเลขพุ่งขึ้นผิดปกติ ให้แจ้งคนดูแลเว็บ">
         <Filters path="/admin/health" range={range} />
       </AdminHeader>
+
+      <p
+        role="status"
+        className={`mb-6 rounded-2xl px-5 py-4 text-lg font-medium ${
+          status.ok ? (calls ? "bg-verified-400/20 text-earth-900" : "bg-paper-200 text-earth-700") : "bg-warn-200 text-warn-900"
+        }`}
+      >
+        {status.text}
+      </p>
 
       <StatGrid>
         <Stat label="ครั้งที่ล้มเหลว" value={fmtNum(fails.length)} use={`จาก ${fmtNum(calls)} ครั้งที่เรียก AI · ถ้าเกิน 1 ใน 10 ต้องรีบดู`} tone={calls && fails.length / calls > 0.1 ? "warn" : "plain"} />

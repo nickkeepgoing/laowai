@@ -2,9 +2,10 @@ import Link from "next/link";
 import QRBox from "@/components/QRBox";
 import { SITE_URL } from "@/lib/env";
 import { currentUser } from "@/lib/supabase/server";
-import { getChapterByToken, getSession, listClips, track } from "@/lib/store";
-import { demoChapter, demoClips, demoSession } from "@/lib/demo";
+import { getChapter, getSharedBook, track } from "@/lib/store";
+import { demoBook, demoChapter, demoClips, demoSession, PLACEHOLDER_AUDIO } from "@/lib/demo";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
+import LinkProblem from "@/components/LinkProblem";
 import BookReader from "./BookReader";
 
 /**
@@ -33,28 +34,39 @@ export default async function BookPage({
 
   // ทางเดินข้อมูลตัวอย่าง = demo mode (ดูเหตุผลใน app/clip/[token]/page.tsx)
   const isDemo = token === demoChapter.shareToken;
-  const chapter = isDemo ? { ...demoChapter, approved: true } : await getChapterByToken(token);
+  const shared = isDemo ? null : await getSharedBook(token);
+  const chapter = isDemo ? demoBook : shared?.chapter;
 
   if (!chapter) {
     return (
-      <main className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="font-serif text-2xl text-earth-900">ไม่พบหนังสือเล่มนี้</h1>
-        <p className="mt-3 text-earth-700">ลิงก์อาจถูกเพิกถอนแล้ว</p>
-      </main>
+      <LinkProblem
+        title="ไม่พบหนังสือเล่มนี้"
+        body="ลิงก์อาจไม่ครบ หรือครอบครัวยกเลิกลิงก์นี้ไปแล้ว ลองขอลิงก์ใหม่จากคนที่ส่งให้คุณ"
+      />
     );
   }
 
   if (!chapter.approved) {
+    // getChapter คืนค่าเฉพาะคนที่มีสิทธิ์ คนนอกที่ได้ลิงก์มาจึงไม่เห็นปุ่มที่กดแล้วเจอ "ไม่พบบทนี้"
+    if (!(await getChapter(chapter.id))) {
+      return (
+        <LinkProblem
+          title="หนังสือเล่มนี้ยังไม่พร้อมเปิดอ่าน"
+          body="ครอบครัวกำลังตรวจเนื้อหาอยู่ ตรวจเสร็จแล้วเปิดลิงก์เดิมนี้ได้เลย"
+        />
+      );
+    }
     return (
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
-        <h1 className="font-serif text-2xl text-earth-900">บทนี้ยังไม่ได้รับการยืนยัน</h1>
+        <h1 className="font-serif text-2xl text-earth-900">
+          เหลืออีกขั้นเดียว ก่อนเป็นหนังสือ
+        </h1>
         <p className="mt-3 text-earth-700">
-          ครอบครัวต้องตรวจและยืนยันเนื้อหาก่อน ระบบจึงจะสร้างหนังสือได้ —
-          นี่เป็นขั้นบังคับ ไม่ใช่ตัวเลือก
+          อ่านทวนและกดยืนยันบทนี้ก่อน แล้วทุกคนที่มีลิงก์จะเปิดอ่านได้
         </p>
         <Link
           href={`/review/${chapter.id}`}
-          className="mt-6 inline-flex min-h-14 items-center rounded-2xl bg-ink-800 px-6 font-medium text-paper-50 transition hover:bg-ink-700"
+          className="mt-6 inline-flex min-h-14 items-center rounded-2xl btn-warm px-6 font-medium transition"
         >
           ไปหน้าตรวจ
         </Link>
@@ -67,7 +79,7 @@ export default async function BookPage({
 
   const [clips, session] = isDemo
     ? [demoClips, demoSession]
-    : await Promise.all([listClips(chapter.sessionId), getSession(chapter.sessionId)]);
+    : [shared?.clips ?? [], shared?.session ?? null];
 
   const elderName = session?.elderName ?? "ท่าน";
   const relation = session?.relation ?? "";
@@ -79,17 +91,29 @@ export default async function BookPage({
 
   // แผนที่ claim → คลิป ใช้ได้ทั้งฝั่งจอและฝั่งพิมพ์
   const audioOf = (claimIds: string[]) => {
-    const p = { claimIds } as { claimIds: string[]; id: string; text: string; flags: string[] };
+    const p = { claimIds } as {
+      claimIds: string[];
+      id: string;
+      text: string;
+      flags: string[];
+    };
     const anchor = paragraphAudioAnchor(p, byId);
     if (!anchor) return null;
     const clipId = clipOfClaim[anchor.id];
     const clip = clips.find((c) => c.id === clipId);
-    return clip ? { clipId, audioUrl: clip.audioUrl, startMs: anchor.startMs } : null;
+    return clip
+      ? { clipId, audioUrl: clip.audioUrl, startMs: anchor.startMs }
+      : null;
   };
 
   const readerParagraphs = chapter.paragraphs.map((p) => {
     const a = audioOf(p.claimIds);
-    return { id: p.id, text: p.text, audioUrl: a?.audioUrl ?? null, startMs: a?.startMs ?? 0 };
+    return {
+      id: p.id,
+      text: p.text,
+      audioUrl: a?.audioUrl ?? null,
+      startMs: a?.startMs ?? 0,
+    };
   });
 
   return (
@@ -101,6 +125,7 @@ export default async function BookPage({
         chapterTitle={chapter.title}
         paragraphs={readerParagraphs}
         chapterUrl={chapterUrl}
+        sample={isDemo && PLACEHOLDER_AUDIO}
         backHref={(await currentUser()) ? "/library" : "/"}
       />
 
@@ -108,13 +133,17 @@ export default async function BookPage({
       <article className="print-only px-8 py-14 print:px-0 print:py-0">
         {/* ── ปก ── */}
         <header className="page-break mb-16 text-center">
-          <p className="text-sm tracking-[0.3em] text-[#8a7a63] uppercase">เล่าไว้</p>
+          <p className="text-sm tracking-[0.3em] text-[#8a7a63] uppercase">
+            เล่าไว้
+          </p>
           <h1 className="mt-10 font-serif text-4xl leading-tight text-[#231c14]">
             {elderName}
           </h1>
           {relation && <p className="mt-3 text-[#6b5c48]">{relation}</p>}
           <div className="mx-auto my-10 h-px w-16 bg-[#c9b89c]" />
-          <h2 className="font-serif text-2xl text-[#3d3124]">{chapter.title}</h2>
+          <h2 className="font-serif text-2xl text-[#3d3124]">
+            {chapter.title}
+          </h2>
           <p className="mt-10 text-sm text-[#8a7a63]">
             เรื่องเล่าด้วยเสียงของท่านเอง · {chapter.paragraphs.length} ย่อหน้า
             <br />
@@ -124,7 +153,9 @@ export default async function BookPage({
 
         {/* ── เนื้อบท ── */}
         <section className="book-body">
-          <h2 className="mb-8 font-serif text-2xl text-[#231c14]">{chapter.title}</h2>
+          <h2 className="mb-8 font-serif text-2xl text-[#231c14]">
+            {chapter.title}
+          </h2>
 
           {chapter.paragraphs.map((p) => {
             const anchor = paragraphAudioAnchor(p, byId);
@@ -149,11 +180,13 @@ export default async function BookPage({
 
         {/* ── ท้ายบท: QR ใหญ่ ── */}
         <footer className="mt-20 border-t border-[#d9cdb9] pt-10 text-center">
-          <h3 className="font-serif text-xl text-[#231c14]">ฟังเสียงของ{elderName}</h3>
+          <h3 className="font-serif text-xl text-[#231c14]">
+            ฟังเสียงของ{elderName}
+          </h3>
           <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-[#6b5c48]">
-            สแกนเพื่อฟังเสียงจริงที่ท่านเล่าเรื่องในบทนี้
+            {isDemo && PLACEHOLDER_AUDIO ? "สแกนเพื่อลองฟังบทตัวอย่าง" : "สแกนเพื่อฟังเสียงจริงที่ท่านเล่าเรื่องในบทนี้"}
             <br />
-            เสียงนี้ไม่ได้สังเคราะห์ขึ้น เป็นเสียงของท่านเอง
+            {isDemo && PLACEHOLDER_AUDIO ? "ยังใช้ไฟล์เสียงทดสอบ" : "เสียงนี้ไม่ได้สังเคราะห์ขึ้น เป็นเสียงของท่านเอง"}
           </p>
           <div className="mt-6 flex justify-center">
             <QRBox value={chapterUrl} size={132} caption={chapterUrl} />

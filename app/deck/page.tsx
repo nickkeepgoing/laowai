@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Logo from "@/components/Logo";
 import {
   BookMockup,
@@ -8,8 +8,11 @@ import {
 } from "@/components/AppMockups";
 import QRBox from "@/components/QRBox";
 import { SITE_URL } from "@/lib/env";
-import { demoChapter } from "@/lib/demo";
+import { demoChapter, PLACEHOLDER_AUDIO } from "@/lib/demo";
 import "./deck.css";
+
+// สไลด์กว้างตายตัว 1280px — ให้มือถือย่อทั้งหน้าลงมาพอดีจอเอง (ยังซูมดูได้)
+export const viewport: Viewport = { width: 1280, initialScale: undefined };
 
 export const metadata: Metadata = {
   title: "เล่าไว้ — Pitch Deck | Thailand AI Extreme Hack 2026",
@@ -88,8 +91,8 @@ export default function DeckPage() {
             ["559,684", "เสียชีวิตในปี 2568"],
           ].map(([a, b]) => (
             <div key={b}>
-              <p className="font-serif text-[50px] leading-none text-gold-500">{a}</p>
-              <p className="mt-3 text-[20px] text-earth-700">{b}</p>
+              <p className="font-serif text-[50px] leading-none text-gold-600">{a}</p>
+              <p className="mt-3 text-[22px] text-earth-700">{b}</p>
             </div>
           ))}
         </div>
@@ -108,7 +111,7 @@ export default function DeckPage() {
           เราจึงยกภาระทั้งหมดมาไว้ที่ลูกหลาน
           แล้วปล่อยให้ท่านทำสิ่งที่ท่านเก่งที่สุด — เล่า
         </p>
-        <div className="mt-12 flex items-center gap-4 text-[20px]">
+        <div className="mt-12 flex items-center gap-4 text-[22px]">
           {["หลานกดอัด", "AI ช่วยถามต่อ", "ครอบครัวตรวจ", "หนังสือ + QR"].map((t, i) => (
             <span key={t} className="flex items-center gap-4">
               <span className="rounded-full border border-gold-400/60 bg-white/5 px-6 py-3">
@@ -125,24 +128,24 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Product · ใช้งานได้จริงแล้ว" />
         <h2 className="font-serif">ไม่ใช่ภาพในสไลด์ — นี่คือหน้าจอจริง</h2>
-        <div className="mt-6 grid origin-top scale-[0.87] grid-cols-3 items-start gap-6">
+        <div className="mt-6 grid grid-cols-3 items-start gap-6 [zoom:0.74]">
           <div>
             <BrowserFrame url="laowai-th.vercel.app/interview">
               <InterviewMockup />
             </BrowserFrame>
-            <p className="mt-4 text-[20px] font-medium">หน้าสัมภาษณ์</p>
+            <p className="mt-4 text-[22px] font-medium">หน้าสัมภาษณ์</p>
           </div>
           <div>
             <BrowserFrame url="laowai-th.vercel.app/review">
               <ReviewMockup />
             </BrowserFrame>
-            <p className="mt-4 text-[20px] font-medium">หน้าตรวจ · จับ AI เขียนเกิน</p>
+            <p className="mt-4 text-[22px] font-medium">หน้าตรวจ · จับ AI เขียนเกิน</p>
           </div>
           <div>
             <BrowserFrame url="laowai-th.vercel.app/book">
               <BookMockup />
             </BrowserFrame>
-            <p className="mt-4 text-[20px] font-medium">หนังสือ A5 + QR</p>
+            <p className="mt-4 text-[22px] font-medium">หนังสือ A5 + QR</p>
           </div>
         </div>
         {no()}
@@ -157,7 +160,7 @@ export default function DeckPage() {
           <span className="gold">เราตรวจด้วยโค้ด</span>
         </h2>
         <div className="mt-12 grid grid-cols-2 items-center gap-12">
-          <div className="rounded-2xl bg-black/30 p-9 font-mono text-[19px] leading-[2]">
+          <div className="rounded-2xl bg-black/30 p-9 font-mono text-[22px] leading-[2]">
             <p className="opacity-50">{"// ทุกย่อหน้าต้องอ้างถ้อยคำที่มีจริงในเสียง"}</p>
             <p className="mt-5">
               <span className="text-gold-300">verifyClaim</span>(เสียง, ถ้อยคำ)
@@ -224,7 +227,7 @@ export default function DeckPage() {
             <p className="font-serif text-[46px] leading-none text-gold-600">
               120,000–400,000฿
             </p>
-            <p className="mt-4 text-[21px] text-earth-800">
+            <p className="mt-4 text-[23px] text-earth-800">
               ค่าจัดงานศพต่อหนึ่งงานในไทย
             </p>
             <p className="small mt-3">กรมส่งเสริมอุตสาหกรรม · บริการครบวงจร</p>
@@ -236,12 +239,12 @@ export default function DeckPage() {
           </div>
           <div className="space-y-5">
             <div className="rounded-2xl border border-paper-400 bg-paper-50 p-6">
-              <p className="text-[20px] text-earth-700">ผู้เสียชีวิตต่อปี</p>
+              <p className="text-[22px] text-earth-700">ผู้เสียชีวิตต่อปี</p>
               <p className="mt-1 font-serif text-[34px]">559,684 ราย</p>
             </div>
             <div className="rounded-2xl border border-paper-400 bg-paper-50 p-6">
-              <p className="text-[20px] text-earth-700">ตลาดพิสูจน์แล้วในต่างประเทศ</p>
-              <p className="mt-1 text-[21px]">
+              <p className="text-[22px] text-earth-700">ตลาดพิสูจน์แล้วในต่างประเทศ</p>
+              <p className="mt-1 text-[23px]">
                 Storyworth พิมพ์ไปแล้วกว่า 1 ล้านเล่ม
                 <br />
                 Remento เก็บเรื่องแล้วกว่า 1 ล้านเรื่อง
@@ -274,7 +277,7 @@ export default function DeckPage() {
                   : "rounded-2xl border border-paper-400 bg-paper-50 p-7"
               }
             >
-              <p className="text-[20px]">{t}</p>
+              <p className="text-[22px]">{t}</p>
               <p className="mt-3 font-serif text-[31px] text-gold-600">{p}</p>
               <p className="small mt-3">{d}</p>
             </div>
@@ -291,7 +294,7 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Competition & advantage" />
         <h2 className="font-serif">มีคนทำแล้ว และเขาทำได้ดี</h2>
-        <table className="mt-8 w-full border-separate border-spacing-0 text-left text-[20px]">
+        <table className="mt-8 w-full border-separate border-spacing-0 text-left text-[22px]">
           <thead>
             <tr>
               {["", "Storyworth", "Remento", "เล่าไว้"].map((h, i) => (
@@ -350,7 +353,7 @@ export default function DeckPage() {
           เป็นของที่ทำ<span className="gold">ตอนยังอยู่</span>
         </h2>
         <div className="mt-11 grid grid-cols-[1fr_1fr] gap-12">
-          <div className="rounded-2xl border border-white/12 bg-white/5 p-8 text-[21px] leading-[2]">
+          <div className="rounded-2xl border border-white/12 bg-white/5 p-8 text-[23px] leading-[2]">
             <p>ครอบครัวแก้คำที่ AI ถอดผิด</p>
             <p className="text-gold-300">↓</p>
             <p>ชุดข้อมูลคำไทย-ถิ่นโตขึ้น</p>
@@ -363,7 +366,7 @@ export default function DeckPage() {
               เก็บแค่คู่ข้อความที่คนแก้
             </p>
             <div className="mt-6 rounded-2xl border border-gold-400/40 bg-gold-400/10 p-6">
-              <p className="text-[19px] leading-relaxed">
+              <p className="text-[22px] leading-relaxed">
                 <strong className="text-gold-300">คำถามที่เรายังไม่มีคำตอบ:</strong>
                 <br />
                 ถ้าท่านมีภาวะสมองเสื่อม ใครคือผู้ให้ความยินยอม
@@ -388,7 +391,7 @@ export default function DeckPage() {
           ].map(([a, b, c]) => (
             <div key={a} className="rounded-2xl border border-paper-400 bg-paper-50 p-7">
               <p className="font-serif text-[30px]">{a}</p>
-              <p className="mt-2 text-[18px] text-gold-600">{b}</p>
+              <p className="mt-2 text-[23px] text-gold-600">{b}</p>
               <p className="small mt-3">{c}</p>
             </div>
           ))}
@@ -412,11 +415,11 @@ export default function DeckPage() {
           <div className="mt-10 flex items-center justify-center gap-12">
             <QRBox value={clipUrl} size={168} />
             <div className="text-left">
-              <p className="text-[25px]">สแกนเพื่อฟังเสียงจริง</p>
-              <p className="mt-2 text-[19px] opacity-70">
+              <p className="text-[25px]">{PLACEHOLDER_AUDIO ? "สแกนเพื่อฟังบทตัวอย่าง" : "สแกนเพื่อฟังเสียงจริง"}</p>
+              <p className="mt-2 text-[22px] opacity-70">
                 QR แบบเดียวกับที่อยู่ในหนังสือ
               </p>
-              <p className="mt-7 text-[21px] text-gold-300">laowai-th.vercel.app</p>
+              <p className="mt-7 text-[23px] text-gold-300">laowai-th.vercel.app</p>
             </div>
           </div>
         </div>
@@ -432,7 +435,7 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Appendix · market adoption" />
         <h2 className="font-serif">เราจะเข้าถึงลูกค้ายังไง</h2>
-        <div className="mt-10 space-y-4">
+        <div className="mt-7 space-y-3">
           {[
             ["1", "คอนเทนต์เสียงจริง", "คลิปสั้นเสียงคุณยายเล่าเรื่อง — ตัวสินค้าคือคอนเทนต์ในตัวเอง ต้นทุนเท่ากับเวลาตัดต่อ", "ทันที"],
             ["2", "ฤดูกาลของขวัญ", "วันแม่ วันพ่อ สงกรานต์ ปีใหม่ — จังหวะที่ความรู้สึกผิดสูงที่สุด", "ทันที"],
@@ -441,7 +444,7 @@ export default function DeckPage() {
           ].map(([i, t, d, w]) => (
             <div
               key={t}
-              className="flex items-center gap-6 rounded-2xl border border-paper-400 bg-paper-50 px-7 py-5"
+              className="flex items-center gap-6 rounded-2xl border border-paper-400 bg-paper-50 px-7 py-3.5"
             >
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gold-400 font-serif text-[22px] text-earth-900">
                 {i}
@@ -450,7 +453,7 @@ export default function DeckPage() {
                 <p className="text-[22px] font-medium">{t}</p>
                 <p className="small mt-1">{d}</p>
               </div>
-              <span className="shrink-0 rounded-full border border-paper-400 px-4 py-1.5 text-[16px] text-earth-600">
+              <span className="shrink-0 rounded-full border border-paper-400 px-4 py-1.5 text-[22px] text-earth-600">
                 {w}
               </span>
             </div>
@@ -465,7 +468,7 @@ export default function DeckPage() {
         <div className="mt-11 grid grid-cols-2 gap-8">
           <div className="rounded-3xl border border-paper-400 bg-paper-50 p-9">
             <p className="font-serif text-[31px]">ลูกสาววัย 34 · คนจ่าย</p>
-            <ul className="mt-6 space-y-3 text-[21px] text-earth-700">
+            <ul className="mt-6 space-y-3 text-[23px] text-earth-700">
               <li>ทำงานกรุงเทพ พ่อแม่อยู่ต่างจังหวัด</li>
               <li>กลับบ้านปีละ 3 ครั้ง</li>
               <li>รู้สึกผิดที่ไม่มีเวลา และกลัวไม่ทัน</li>
@@ -473,7 +476,7 @@ export default function DeckPage() {
           </div>
           <div className="rounded-3xl border border-paper-400 bg-paper-50 p-9">
             <p className="font-serif text-[31px]">คุณยายวัย 78 · คนเล่า</p>
-            <ul className="mt-6 space-y-3 text-[21px] text-earth-700">
+            <ul className="mt-6 space-y-3 text-[23px] text-earth-700">
               <li>ใช้ LINE ได้ พิมพ์ไม่ถนัด</li>
               <li>จำเรื่องเก่าได้ดีกว่าเรื่องเมื่อวาน</li>
               <li>อยากรู้สึกว่าเรื่องของตัวเองมีค่า</li>
@@ -498,12 +501,12 @@ export default function DeckPage() {
           ].map(([a, b]) => (
             <div key={b} className="rounded-2xl border border-white/12 bg-white/5 p-7">
               <p className="font-serif text-[46px] leading-none text-gold-300">{a}</p>
-              <p className="mt-4 text-[19px] opacity-80">{b}</p>
+              <p className="mt-4 text-[22px] opacity-80">{b}</p>
             </div>
           ))}
         </div>
         <div className="mt-10 rounded-2xl border border-gold-400/40 bg-gold-400/10 p-7">
-          <p className="text-[21px] leading-relaxed">
+          <p className="text-[23px] leading-relaxed">
             <strong className="text-gold-300">บั๊กที่เจอจากการทดสอบจริง:</strong>{" "}
             Gemini คืน claim id ซ้ำกันทุกคลิป ทำให้กดปุ่มลืมคลิปหนึ่ง
             แล้วย่อหน้าของอีกคลิปหายไปด้วย — แก้แล้วและทดสอบซ้ำจนผ่าน
@@ -515,7 +518,7 @@ export default function DeckPage() {
       <section className="slide">
         <Bar tag="Appendix · risks" />
         <h2 className="font-serif">ความเสี่ยงที่เรารู้ตัว</h2>
-        <div className="mt-10 space-y-5">
+        <div className="mt-7 space-y-4">
           {[
             [
               "ถ้า Google ทำ ASR ภาษาถิ่นไทยได้ดีเอง",
@@ -532,10 +535,10 @@ export default function DeckPage() {
           ].map(([t, d]) => (
             <div
               key={t}
-              className="rounded-2xl border-l-4 border-warn-500 bg-warn-200/30 px-8 py-6"
+              className="rounded-2xl border-l-4 border-warn-500 bg-warn-200/30 px-8 py-4"
             >
               <p className="text-[23px] font-medium text-warn-900">{t}</p>
-              <p className="mt-2 text-[20px] leading-relaxed text-earth-800">{d}</p>
+              <p className="mt-1 text-[22px] leading-normal text-earth-800">{d}</p>
             </div>
           ))}
         </div>

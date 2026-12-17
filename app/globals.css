@@ -65,6 +65,8 @@
   --color-gold-300: #f0cd7c;
   --color-gold-400: #e3b254;
   --color-gold-500: #c9953a;
+  /* ทองสำหรับ "ตัวหนังสือ" บนพื้นกระดาษ คอนทราสต์ ≥4.5:1 · ทอง 200–500 ใช้เป็นพื้น/ไอคอนเท่านั้น */
+  --color-gold-600: #8f6415;
 
   /**
    * ── สีสำหรับปุ่มหลัก ──
@@ -89,7 +91,9 @@
   --color-warn-900: #5c3703;
 
   --font-sans: var(--font-plex-thai), system-ui, sans-serif;
-  --font-serif: var(--font-trirong), Georgia, serif;
+  /* หัวเรื่องในแอปใช้ Anuphan (ตัวหนาไม่มีหัว อ่านง่าย ดูทันสมัย) · หนังสือ /book ยังใช้ Trirong ตัวมีเชิง */
+  --font-serif: var(--font-display), var(--font-plex-thai), system-ui, sans-serif;
+  --font-book: var(--font-trirong), Georgia, serif;
 
   /* ── ขั้นตัวอักษรเล็ก — ยกขึ้นจากค่าเริ่มต้นของ Tailwind ──
    *
@@ -163,6 +167,36 @@ body {
  */
 :where(h1, h2, h3) {
   letter-spacing: -0.01em;
+  /* ตัดบรรทัดให้สมดุล ไม่ให้เหลือคำเดียวโดด ๆ บรรทัดล่าง */
+  /* -style เท่านั้น: text-wrap เฉย ๆ จะเปิดการขึ้นบรรทัดกลับมา ทำให้ truncate ใช้ไม่ได้ทั้งเว็บ */
+  text-wrap-style: balance;
+}
+
+/* ย่อหน้าสั้น ๆ: ไม่ให้คำสุดท้ายตกไปอยู่บรรทัดใหม่คำเดียว */
+/* จอแคบ: pretty ยังทิ้งคำไทยสั้น ๆ ค้างบรรทัดท้าย balance เฉลี่ยความยาวบรรทัดแทน
+ * เฉพาะในแอปกับหน้าแรก · หน้าหนังสือต้องเรียงเต็มบรรทัดเหมือนเล่มจริง */
+@media (max-width: 40rem) {
+  :is(.app-shell, .landing) :where(p, li, dd) {
+    text-wrap-style: balance;
+  }
+}
+
+:where(p, li, dd, label, summary, button, a) {
+  text-wrap-style: pretty;
+}
+
+.font-serif {
+  font-weight: 600;
+}
+
+/*
+ * หัวเรื่องทุกตัวในแอปใช้ฟอนต์หัวเรื่องเดียวกัน — ของเดิมบางหัว (เช่น "ท่านคือใคร" ในหน้าเริ่มสัมภาษณ์)
+ * ไม่ได้ใส่ font-serif จึงเป็นฟอนต์เนื้อหาบางเฉียบ ปนกับหัวอื่นที่หนา ดูไม่เป็นชุดเดียวกัน
+ * ยกเว้นหน้าหนังสือ ซึ่งใช้ตัวมีเชิงของตัวเอง
+ */
+body:not(:has(.book-reader)) :where(h1, h2, h3) {
+  font-family: var(--font-serif);
+  font-weight: 600;
 }
 
 h1 {
@@ -243,6 +277,39 @@ body:has(.app-shell) {
 }
 
 /* ป้ายเล็กหัวหมวด — ยืมจากหน้า landing แนว fintech ที่ใช้ป้าย "Key Features" */
+/* ปุ่มหลัก — ทองอุ่น ตัวอักษรเข้ม
+ * ของเดิมเป็นกรมท่าเข้มจัด เจ้าของโปรเจกต์บอกว่าหนักและไม่เข้ากับโทนกระดาษทอง
+ * กติกาเดียว: ปุ่มหลักของครอบครัวเป็นทองทุกหน้า · หน้าแอดมินเป็นกรมท่า จะได้รู้ว่าอยู่คนละที่กัน
+ * รูปทรง: ปุ่ม = มุมมน rounded-2xl · ชิปตัวเลือก = แคปซูล rounded-full */
+.btn-warm {
+  background: linear-gradient(180deg, #f4d68c 0%, #e3b254 100%);
+  color: var(--color-earth-900);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 10px 24px -12px rgba(140, 104, 58, 0.75);
+}
+.btn-warm:hover {
+  background: linear-gradient(180deg, #f7df9f 0%, #e9bd63 100%);
+}
+
+.admin-shell .btn-warm {
+  background: var(--color-ink-800);
+  color: var(--color-paper-50);
+  box-shadow: none;
+}
+.admin-shell .btn-warm:hover {
+  background: var(--color-ink-700);
+}
+
+/* ตารางที่กว้างกว่าจอ: เงาที่ขอบบอกว่าเลื่อนดูต่อได้ และหายไปเองเมื่อเลื่อนสุด (ไม่ใช้ JS) */
+.scroll-hint {
+  background:
+    linear-gradient(90deg, #fffefb 40%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(270deg, #fffefb 40%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(90deg, rgba(87, 70, 52, 0.28), transparent) left / 0.9rem 100% no-repeat scroll,
+    linear-gradient(270deg, rgba(87, 70, 52, 0.28), transparent) right / 0.9rem 100% no-repeat scroll;
+}
+
 .pill-badge {
   display: inline-flex;
   align-items: center;
@@ -482,7 +549,7 @@ body:has(dialog[open]) {
 }
 
 .text-gradient-gold {
-  background: linear-gradient(100deg, #f8e3ad 0%, #e3b254 45%, #f0cd7c 100%);
+  background: linear-gradient(100deg, #7a530d 0%, #946714 55%, #8f6415 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

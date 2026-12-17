@@ -22,8 +22,15 @@ export const SUPABASE_URL =
 export const SUPABASE_ANON_KEY =
   (process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)?.trim() || "";
 
+/**
+ * ที่อยู่เว็บที่ใช้ในลิงก์แชร์และ QR ในหนังสือที่พิมพ์แล้ว — ผิดแล้วแก้บนกระดาษไม่ได้
+ * ลืมตั้งบน Vercel ก็ยังได้โดเมนจริง เพราะ Vercel ใส่ VERCEL_PROJECT_PRODUCTION_URL ให้เอง
+ */
 export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000";
+  process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : "http://localhost:3000");
 
 export const hasGemini = () => GEMINI_API_KEY.length > 0;
 export const hasSupabase = () => SUPABASE_URL.length > 0 && SUPABASE_ANON_KEY.length > 0;

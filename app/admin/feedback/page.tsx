@@ -41,21 +41,6 @@ export default async function FeedbackPage({
         <Filters path="/admin/feedback" range={range} params={{ show }} />
       </AdminHeader>
 
-      <StatGrid>
-        <Stat label="ยังไม่ได้อ่าน" value={fmtNum(unread)} use="งานที่ทีมต้องอ่าน" tone={unread > 0 ? "warn" : "plain"} />
-        <Stat label="คะแนนเฉลี่ย (เต็ม 5)" value={fmtNum(avg(list), 1)} use="ความพอใจโดยรวม ถ้าตกลงหลังปล่อยฟีเจอร์ใหม่ ให้กลับไปดู" />
-        <Stat label="จำนวนที่ให้คะแนน" value={fmtNum(rated.length)} use="ถ้าน้อยมาก คะแนนเฉลี่ยยังเชื่อไม่ได้" />
-        <Stat label="ข้อความทั้งหมด" value={fmtNum(list.filter((f) => f.text).length)} use="วัตถุดิบหาจุดที่ต้องแก้ UX" />
-      </StatGrid>
-
-      <Block title="คะแนนเฉลี่ยรายสัปดาห์" use="ดูว่าหลังแก้หน้าจอแล้วผู้ใช้พอใจขึ้นไหม">
-        <WeekChart
-          label="คะแนนเฉลี่ย"
-          format={(n) => fmtNum(n, 1)}
-          series={weekly(list, (f) => f.createdAt, avg, weekList(since, list.map((f) => f.createdAt)))}
-        />
-      </Block>
-
       <Block title="ข้อความ">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Pills
@@ -68,7 +53,7 @@ export default async function FeedbackPage({
           {unread > 1 && <MarkRead read={false} />}
         </div>
         {shown.length === 0 ? (
-          <Empty>{show === "unread" ? "อ่านครบทุกข้อความแล้ว" : "ยังไม่มีความเห็นในช่วงนี้"}</Empty>
+          <Empty>{list.length === 0 ? "ยังไม่มีความเห็นเข้ามาในช่วงนี้" : "อ่านครบทุกข้อความแล้ว"}</Empty>
         ) : (
           <ul className="space-y-3">
             {shown.map((f) => (
@@ -93,6 +78,23 @@ export default async function FeedbackPage({
             ))}
           </ul>
         )}
+      </Block>
+
+      <div className="mt-6">
+        <StatGrid>
+          <Stat label="ยังไม่ได้อ่าน" value={fmtNum(unread)} use="งานที่ทีมต้องอ่าน" tone={unread > 0 ? "warn" : "plain"} />
+          <Stat label="คะแนนเฉลี่ย (เต็ม 5)" value={fmtNum(avg(list), 1)} use="ความพอใจโดยรวม ถ้าตกลงหลังปล่อยฟีเจอร์ใหม่ ให้กลับไปดู" />
+          <Stat label="จำนวนที่ให้คะแนน" value={fmtNum(rated.length)} use="ถ้าน้อยมาก คะแนนเฉลี่ยยังเชื่อไม่ได้" />
+          <Stat label="ข้อความทั้งหมด" value={fmtNum(list.filter((f) => f.text).length)} use="วัตถุดิบหาจุดที่ต้องแก้ UX" />
+        </StatGrid>
+      </div>
+
+      <Block title="คะแนนเฉลี่ยรายสัปดาห์" use="ดูว่าหลังแก้หน้าจอแล้วผู้ใช้พอใจขึ้นไหม">
+        <WeekChart
+          label="คะแนนเฉลี่ย"
+          format={(n) => fmtNum(n, 1)}
+          series={weekly(list, (f) => f.createdAt, avg, weekList(since, list.map((f) => f.createdAt)))}
+        />
       </Block>
     </>
   );

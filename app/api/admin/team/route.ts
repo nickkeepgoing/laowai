@@ -1,54 +1,92 @@
 /**
  * /api/admin/team — ทีมดูแลระบบ
  *
- * GET  → รายชื่อทีมงานที่ถูกเชิญ (ทุกคนในทีมดูได้)
- * POST → { action: "add" | "remove", email }  เฉพาะเจ้าของระบบ (อยู่ใน ADMIN_EMAILS)
+ * GET  → รายชื่อทีม + ลิงก์เชิญที่ยังใช้ได้ (ทุกคนในทีมดูได้)
+ * POST → เฉพาะเจ้าของ:
+ *   { action: "add", email, role? }      เพิ่มด้วยอีเมล
+ *   { action: "role", email, role }      เปลี่ยนสิทธิ์
+ *   { action: "remove", email }          เอาออก
+ *   { action: "invite", role? }          สร้างลิงก์เชิญ ใช้ครั้งเดียว หมดอายุ 7 วัน
+ *   { action: "revoke", id }             ยกเลิกลิงก์เชิญ
  *
- * ทำไมให้แค่เจ้าของเชิญได้: คนในทีมเห็นข้อมูลรวมของทุกครอบครัว
+ * ทำไมให้แค่เจ้าของจัดการได้: คนในทีมเห็นข้อมูลรวมของทุกครอบครัว
  * ถ้าใครก็เชิญต่อได้ รายชื่อทีมจะงอกเองโดยไม่มีใครรับผิดชอบ
+ * ทุกการเปลี่ยนถูกบันทึกใน admin_access_log
  */
 
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin";
 import { ADMIN_EMAILS } from "@/lib/env";
-import { adminTeamAdd, adminTeamList, adminTeamRemove, isEmail, normalizeEmail } from "@/lib/store";
+import { hit } from "@/lib/rate-limit";
+import {
+  adminInviteCreate,
+  adminInviteList,
+  adminInviteRevoke,
+  adminTeamAdd,
+  adminTeamList,
+  adminTeamRemove,
+  adminTeamSetRole,
+  isEmail,
+  normalizeEmail,
+} from "@/lib/store";
+import type { AdminRole } from "@/lib/types";
+
+const asRole = (v: unknown): AdminRole => (v === "owner" ? "owner" : "admin");
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 export async function GET() {
   const admin = await requireAdminApi();
   if (admin instanceof Response) return admin;
   try {
-    return NextResponse.json({ owners: ADMIN_EMAILS, members: await adminTeamList(admin) });
+    return NextResponse.json({
+      owners: ADMIN_EMAILS,
+      members: await adminTeamList(admin),
+      invites: admin.owner ? await adminInviteList(admin) : [],
+    });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    return bad(e instanceof Error ? e.message : String(e), 500);
   }
 }
 
 export async function POST(req: Request) {
   const admin = await requireAdminApi();
   if (admin instanceof Response) return admin;
-  if (!admin.owner) {
-    return NextResponse.json({ error: "เฉพาะเจ้าของระบบเท่านั้นที่เพิ่มหรือเอาคนออกจากทีมได้" }, { status: 403 });
-  }
+  if (!admin.owner) return bad("เฉพาะเจ้าของเท่านั้นที่จัดการทีมได้", 403);
+  if (!hit(`team:${admin.email}`, 30, 10 * 60_000)) return bad("ทำบ่อยเกินไป ลองใหม่อีกสักครู่", 429);
+
   try {
     const body = await req.json().catch(() => ({}));
-    const email = normalizeEmail(String(body.email ?? ""));
-    if (!isEmail(email)) return NextResponse.json({ error: "อีเมลไม่ถูกต้อง" }, { status: 400 });
-    if (ADMIN_EMAILS.includes(email)) {
-      return NextResponse.json(
-        { error: "อีเมลนี้เป็นเจ้าของระบบอยู่แล้ว (เปลี่ยนได้ที่ ADMIN_EMAILS บน Vercel เท่านั้น)" },
-        { status: 400 }
-      );
+
+    if (body.action === "invite") {
+      const token = await adminInviteCreate(admin, asRole(body.role));
+      return NextResponse.json({ ok: true, url: `${new URL(req.url).origin}/invite/${token}` });
     }
-    if (body.action === "add") {
-      const r = await adminTeamAdd(admin, email);
-      return NextResponse.json({ ok: true, exists: r === "exists" });
-    }
-    if (body.action === "remove") {
-      await adminTeamRemove(admin, email);
+    if (body.action === "revoke") {
+      await adminInviteRevoke(admin, String(body.id ?? ""));
       return NextResponse.json({ ok: true });
     }
-    return NextResponse.json({ error: "ไม่รู้จักคำสั่งนี้" }, { status: 400 });
+
+    const email = normalizeEmail(String(body.email ?? ""));
+    if (!isEmail(email)) return bad("อีเมลไม่ถูกต้อง");
+    // คนใน ADMIN_EMAILS เป็นเจ้าของถาวร แก้จากหน้าเว็บไม่ได้ จะได้มีทางกู้คืนเสมอ
+    if (ADMIN_EMAILS.includes(email)) return bad("อีเมลนี้เป็นเจ้าของหลักของระบบ (ตั้งใน ADMIN_EMAILS) เปลี่ยนจากหน้านี้ไม่ได้");
+
+    if (body.action === "add") {
+      const r = await adminTeamAdd(admin, email, asRole(body.role));
+      return NextResponse.json({ ok: true, exists: r === "exists" });
+    }
+    if (body.action === "role") {
+      await adminTeamSetRole(admin, email, asRole(body.role), ADMIN_EMAILS);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === "remove") {
+      await adminTeamRemove(admin, email, ADMIN_EMAILS);
+      return NextResponse.json({ ok: true });
+    }
+    return bad("ไม่รู้จักคำสั่งนี้");
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    const msg = e instanceof Error ? e.message : String(e);
+    // กฎของทีม (เหลือเจ้าของอย่างน้อย 1 คน / ไม่พบคน) เป็นความผิดของคำขอ ไม่ใช่ของเซิร์ฟเวอร์
+    return bad(msg, /เจ้าของเหลือ|ไม่พบ/.test(msg) ? 400 : 500);
   }
 }

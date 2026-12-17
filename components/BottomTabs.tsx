@@ -18,106 +18,65 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { LayoutGrid, Mic, UserRound } from "lucide-react";
+import { BookOpen, LayoutGrid, Mic } from "lucide-react";
 import clsx from "clsx";
-import AccountSheet from "./AccountSheet";
 import { hidesBottomTabs } from "@/lib/chrome";
 
-
-export default function BottomTabs({
-  signedIn,
-  name,
-  avatar,
-  admin = false,
-}: {
-  signedIn: boolean;
-  name: string;
-  avatar?: string;
-  /** บัญชีนี้อยู่ใน ADMIN_EMAILS — โชว์ลิงก์ดูแลระบบในเมนูบัญชี */
-  admin?: boolean;
-}) {
+export default function BottomTabs({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
-  const [accountOpen, setAccountOpen] = useState(false);
-
-  // เปลี่ยนหน้าแล้วต้องปิดแผ่นเสมอ ไม่งั้นมันค้างทับหน้าใหม่
-  useEffect(() => setAccountOpen(false), [pathname]);
 
   if (!signedIn || hidesBottomTabs(pathname)) return null;
 
   const atLibrary = pathname === "/library";
 
+  // ซ่อนบนจอกว้าง (lg+) เพราะแถบบนมีลิงก์ครบแล้ว
   return (
-    <>
-      {/*
-       * แถบนี้ซ่อนบนเดสก์ท็อป (lg ขึ้นไป) เพราะแถบลอยด้านบนแสดงลิงก์ครบอยู่แล้ว
-       * ไม่มีเหตุผลให้มีแถบนำทางสองอันพร้อมกัน
-       */}
-      <nav
-        className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 backdrop-blur-xl lg:hidden"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
-        aria-label="เมนูหลัก"
-      >
-        <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
-          <Tab
-            href="/library"
-            icon={LayoutGrid}
-            label="คลัง"
-            fullLabel="คลังความทรงจำ"
-            active={atLibrary}
-          />
+    <nav
+      className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 backdrop-blur-xl lg:hidden"
+      style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      aria-label="เมนูหลัก"
+    >
+      <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
+        <Tab
+          href="/library"
+          icon={LayoutGrid}
+          label="คลัง"
+          fullLabel="คลังความทรงจำ"
+          active={atLibrary}
+        />
 
-          {/* ปุ่มกลาง — งานหลักของแอป จึงยกสูงและใช้สีปุ่มหลัก */}
-          <Link
-            href="/interview/new"
-            aria-label="เริ่มสัมภาษณ์"
-            aria-current={pathname === "/interview/new" ? "page" : undefined}
-            className="group relative -mt-5 flex w-20 shrink-0 flex-col items-center"
-          >
-            <span
-              className={clsx(
-                "grid h-14 w-14 place-items-center rounded-full text-paper-50 shadow-[0_10px_26px_-8px_rgba(26,37,57,0.7)] transition",
-                pathname === "/interview/new"
-                  ? "bg-ink-900 ring-4 ring-gold-200"
-                  : "bg-ink-800 group-hover:bg-ink-700"
-              )}
-            >
-              <Mic size={24} />
-            </span>
-            <span className="mt-1 text-[12.5px] leading-tight text-earth-700">เริ่มเล่า</span>
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setAccountOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={accountOpen}
-            className="flex min-h-15 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-earth-700 transition hover:bg-paper-200"
-          >
-            {avatar ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatar}
-                alt=""
-                className="h-6 w-6 rounded-full border border-paper-300 object-cover"
-              />
-            ) : (
-              <UserRound size={22} />
+        {/* ปุ่มกลาง — งานหลักของแอป จึงยกสูงและใช้สีปุ่มหลัก */}
+        <Link
+          href="/interview/new"
+          aria-label="เริ่มสัมภาษณ์"
+          aria-current={pathname === "/interview/new" ? "page" : undefined}
+          className="group relative -mt-5 flex w-20 shrink-0 flex-col items-center"
+        >
+          <span
+            className={clsx(
+              "grid h-14 w-14 place-items-center rounded-full transition",
+              pathname === "/interview/new"
+                ? "btn-warm ring-4 ring-gold-200"
+                : "btn-warm",
             )}
-            <span className="text-[12.5px] leading-tight">บัญชี</span>
-          </button>
-        </div>
-      </nav>
+          >
+            <Mic size={24} />
+          </span>
+          <span className="mt-1 text-[12.5px] leading-tight text-earth-700">
+            เริ่มเล่า
+          </span>
+        </Link>
 
-      {/* บัญชีเป็นแผ่นเลื่อนขึ้น ใช้ตัวเดียวกับแถบซ้ายบนเดสก์ท็อป */}
-      <AccountSheet
-        open={accountOpen}
-        onClose={() => setAccountOpen(false)}
-        name={name}
-        avatar={avatar}
-        admin={admin}
-      />
-    </>
+        {/* บัญชีย้ายไปเป็นรูปโปรไฟล์มุมขวาบน (เหมือน Facebook) แท็บนี้จึงเป็นหนังสือแทน */}
+        <Tab
+          href="/library#books"
+          icon={BookOpen}
+          label="หนังสือ"
+          fullLabel="หนังสือของครอบครัว"
+          active={false}
+        />
+      </div>
+    </nav>
   );
 }
 
@@ -145,7 +104,7 @@ function Tab({
       className={clsx(
         // min-h-15 = 60px ใหญ่กว่าเกณฑ์ 44px เพราะเป็นปลายทางหลักที่ถูกกดบ่อยที่สุด
         "flex min-h-15 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl transition",
-        active ? "text-earth-900" : "text-earth-700 hover:bg-paper-200"
+        active ? "text-earth-900" : "text-earth-700 hover:bg-paper-200",
       )}
     >
       <Icon size={22} />
@@ -154,7 +113,7 @@ function Tab({
       <span
         className={clsx(
           "h-0.5 w-6 rounded-full transition",
-          active ? "bg-gold-400" : "bg-transparent"
+          active ? "bg-gold-400" : "bg-transparent",
         )}
         aria-hidden
       />
