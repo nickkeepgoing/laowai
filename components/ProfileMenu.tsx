@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronRight, LayoutDashboard, LogOut, Settings, UserPen, UserPlus } from "lucide-react";
+import { BookOpen, ChevronRight, LayoutDashboard, LogOut, Settings, UserPlus } from "lucide-react";
 import Avatar from "./Avatar";
 
 export default function ProfileMenu({
@@ -60,7 +60,7 @@ export default function ProfileMenu({
         aria-label="เมนูบัญชี"
         className="rounded-full ring-2 ring-transparent transition hover:ring-gold-300 focus-visible:ring-gold-400"
       >
-        <Avatar name={name} src={avatar} size={40} />
+        <Avatar name={name} src={avatar} size={44} />
       </button>
 
       {open && (
@@ -74,15 +74,13 @@ export default function ProfileMenu({
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-earth-900">{name || "บัญชีของคุณ"}</span>
               <span className="block truncate text-sm text-earth-500">{email}</span>
+              <span className="block text-sm text-gold-600">ดูและแก้ไขโปรไฟล์</span>
             </span>
             <ChevronRight size={18} className="text-earth-400" />
           </Link>
 
           <div className="my-1 h-px bg-paper-300" />
 
-          <Link href="/account" role="menuitem" className={item}>
-            <Icon><UserPen size={18} /></Icon> แก้ไขโปรไฟล์
-          </Link>
           <Link href="/library#books" role="menuitem" className={item}>
             <Icon><BookOpen size={18} /></Icon> หนังสือของครอบครัว
           </Link>

@@ -12,14 +12,16 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   BookOpen,
   CheckCircle2,
-  CloudUpload,
   Loader2,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
+  Check,
   Mic,
   Sparkles,
   Square,
@@ -51,12 +53,15 @@ export default function InterviewClient({
   session,
   topic,
   initialClips,
+  homeHref,
   mode,
 }: {
   session: Session;
   topic: Topic;
   /** เรื่องที่เล่าไว้ครั้งก่อน ๆ — ไม่มีตัวนี้ปุ่ม "ทำต่อ" จะเริ่มข้อ 1 ใหม่ทุกครั้ง */
   initialClips: Clip[];
+  /** ปลายทางของ "พอแค่นี้ก่อน" — คนที่ยังไม่ล็อกอินไม่มีคลังให้กลับไป */
+  homeHref: string;
   mode: Mode;
 }) {
   const router = useRouter();
@@ -279,6 +284,9 @@ export default function InterviewClient({
   if (rec.blob && !blobUrl.current) blobUrl.current = URL.createObjectURL(rec.blob);
   if (!rec.blob) blobUrl.current = null;
 
+  // กำลังอัดหรือมีเสียงที่ยังไม่ได้ส่ง: เปลี่ยนคำถามตอนนี้ เสียงจะไปผูกกับคำถามผิดข้อ
+  const locked = rec.state === "recording" || rec.state === "done" || analyzing;
+
   const verifiedCount = clips.flatMap((c) => c.claims).length;
 
   return (
@@ -295,9 +303,6 @@ export default function InterviewClient({
         <div className="flex flex-wrap gap-2">
           <StatPill label="เรื่องที่เก็บแล้ว" value={clips.length} />
           <StatPill label="ข้อมูลที่ตรวจแล้ว" value={verifiedCount} tone="good" />
-          {dropped > 0 && (
-            <StatPill label="AI แต่งเกิน ถูกทิ้ง" value={dropped} tone="warn" />
-          )}
         </div>
       </header>
 
@@ -327,39 +332,40 @@ export default function InterviewClient({
             <p className="mb-1.5 text-sm text-earth-500">
               {allAnswered
                 ? `ตอบครบทั้ง ${topic.questions.length} ข้อแล้ว เรียบเรียงเป็นบทได้เลย หรือเล่าเพิ่มก็ได้`
-                : `คำถามที่ ${qIndex + 1} จาก ${topic.questions.length} — อ่านให้ท่านฟังแล้วกดอัด`}
+                : `คำถามที่ ${qIndex + 1} จาก ${topic.questions.length} · ${answered.has(question) ? "เล่าแล้ว เล่าเพิ่มได้" : "อ่านให้ท่านฟัง"}`}
             </p>
           )}
           <p className="font-serif text-2xl leading-relaxed text-earth-900">{question}</p>
 
-        {/* เป้ากดสูง 52px (elder-scale) แต่จุดที่เห็นอยู่ใน span ข้างใน ไม่งั้นจุดยืดเป็นแท่ง */}
-        <div className="-mx-2 mt-2 flex flex-wrap">
-          {topic.questions.map((q, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => {
-                if (i !== qIndex && !customQ) noteSkip(qIndex);
-                setQIndex(i);
-                setCustomQ(null);
-              }}
-              title={q.text}
-              className="group grid w-8 place-items-center"
-              aria-current={i === qIndex && !customQ ? "step" : undefined}
-              aria-label={`ไปคำถามที่ ${i + 1}${answered.has(q.text) ? " (ตอบแล้ว)" : ""}`}
-            >
-              <span
-                className={clsx(
-                  "h-2.5 rounded-full transition-all",
-                  i === qIndex && !customQ
-                    ? "w-6 bg-gold-500"
-                    : answered.has(q.text)
-                      ? "w-2.5 bg-verified-600"
-                      : "w-2.5 bg-paper-400 group-hover:bg-earth-400"
-                )}
-              />
-            </button>
-          ))}
+          {/* เดินหน้า/ถอยหลังด้วยคำ ไม่ใช่จุดเล็ก ๆ ที่ต้องเดาว่าคืออะไร */}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {customQ ? (
+              <Button variant="ghost" size="sm" disabled={locked} onClick={() => setCustomQ(null)}>
+                <ArrowLeft size={16} /> กลับไปคำถามเดิม
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={locked || qIndex === 0}
+                  onClick={() => setQIndex(qIndex - 1)}
+                >
+                  <ArrowLeft size={16} /> ก่อนหน้า
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={locked || qIndex === topic.questions.length - 1}
+                  onClick={() => {
+                    noteSkip(qIndex);
+                    setQIndex(qIndex + 1);
+                  }}
+                >
+                  {answered.has(question) ? "ข้อถัดไป" : "ข้ามข้อนี้"} <ArrowRight size={16} />
+                </Button>
+              </>
+            )}
           </div>
         </Card>
       </div>
@@ -385,11 +391,11 @@ export default function InterviewClient({
         {rec.state !== "done" ? (
           <div className="flex flex-col items-center gap-4">
             {rec.state === "recording" ? (
-              <Button variant="danger" size="lg" onClick={rec.stop}>
+              <Button variant="danger" size="lg" className="max-lg:hidden" onClick={rec.stop}>
                 <Square size={18} /> หยุดอัด
               </Button>
             ) : (
-              <Button size="lg" variant="warm" onClick={rec.start} disabled={analyzing}>
+              <Button size="lg" onClick={rec.start} disabled={analyzing}>
                 <Mic size={18} /> กดอัดคำตอบ
               </Button>
             )}
@@ -423,7 +429,7 @@ export default function InterviewClient({
                   </>
                 ) : (
                   <>
-                    <CloudUpload size={16} /> ส่งให้ AI ถอดเสียง
+                    <Check size={18} /> ใช้คำตอบนี้
                   </>
                 )}
               </Button>
@@ -491,10 +497,9 @@ export default function InterviewClient({
           </ul>
 
           {dropped > 0 && (
-            <p className="mt-4 flex items-start gap-2 text-sm text-warn-900">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-              ทิ้งไป {dropped} ข้อ เพราะ AI เขียนถ้อยคำที่ไม่มีอยู่ในเสียงจริง
-              ระบบตรวจด้วยโค้ดแล้วคัดออกเอง
+            <p className="mt-4 flex items-start gap-2 text-sm text-earth-700">
+              <CheckCircle2 size={15} className="mt-1 shrink-0 text-verified-600" aria-hidden />
+              ระบบตัดออกให้แล้ว {dropped} ข้อ เพราะไม่ตรงกับคำที่ท่านพูดจริง
             </p>
           )}
 
@@ -511,6 +516,7 @@ export default function InterviewClient({
                     <button
                       key={i}
                       type="button"
+                      disabled={locked}
                       onClick={() => pickQuestion(q)}
                       aria-pressed={picked}
                       className={clsx(
@@ -533,7 +539,7 @@ export default function InterviewClient({
                 <button
                   type="button"
                   onClick={focusQuestion}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink-800 px-4 py-2 text-sm font-medium text-paper-50 transition hover:bg-ink-700"
+                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-2xl btn-warm px-4 py-2 text-sm font-medium transition"
                 >
                   <ArrowUp size={14} />
                   ขึ้นไปอ่านคำถามนี้ให้ท่านฟัง แล้วกดอัด
@@ -562,6 +568,30 @@ export default function InterviewClient({
           <span className="text-sm text-earth-500">
             จากเรื่องที่เก็บไว้ {clips.length} เรื่อง · ครอบครัวจะได้ตรวจก่อนพิมพ์
           </span>
+        </div>
+      )}
+
+      {/* ซ่อนตอนมีเสียงค้างบนจอ ไม่งั้นกดออกแล้วเรื่องที่เพิ่งเล่าหาย */}
+      {!locked && (
+        <p className="mt-8 border-t border-paper-300 pt-5 text-earth-700">
+          <Link href={homeHref} className="inline-flex min-h-11 items-center font-medium text-gold-600 underline underline-offset-4">
+            พอแค่นี้ก่อน
+          </Link>
+          <span className="block text-sm text-earth-500">
+            {clips.length > 0 ? "เรื่องที่เล่าแล้วเก็บไว้ครบ กลับมาเล่าต่อได้ทุกเมื่อ" : "กลับมาเริ่มเมื่อไรก็ได้"}
+          </span>
+        </p>
+      )}
+
+      {/* มือถือ: ปุ่มหยุดอยู่กับนิ้วโป้งตลอดตอนอัด (class bottom-tabs ทำให้หน้าเผื่อที่ด้านล่างเอง) */}
+      {rec.state === "recording" && (
+        <div
+          className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 px-4 pt-2.5 lg:hidden"
+          style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
+        >
+          <Button variant="danger" size="lg" className="w-full" onClick={rec.stop}>
+            <Square size={18} /> หยุดอัด · <span className="tabular-nums">{fmtDuration(rec.ms)}</span>
+          </Button>
         </div>
       )}
     </Page>

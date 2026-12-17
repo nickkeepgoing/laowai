@@ -208,7 +208,7 @@ export default function ReviewClient({
   const approveButton = (
     <Button
       size="lg"
-      variant="warm"
+     
       className="max-lg:w-full"
       onClick={approve}
       disabled={busy}
@@ -241,7 +241,7 @@ export default function ReviewClient({
           {flaggedCount > 0 && (
             <StatPill label="ต้องตรวจ" value={flaggedCount} tone="warn" />
           )}
-          <StatPill label="คู่คำภาษาถิ่นที่เก็บได้" value={pairs} />
+          {pairs > 0 && <StatPill label="คำถิ่นที่คุณช่วยแก้" value={pairs} />}
         </div>
       </header>
 
@@ -436,7 +436,7 @@ export default function ReviewClient({
             {/* มือถือมีปุ่มนี้ในแถบล่างแล้ว */}
             <a
               href={`/book/${chapter.shareToken}`}
-              className="hidden items-center gap-2 rounded-2xl bg-ink-800 px-6 py-3.5 text-lg font-medium text-paper-50 hover:bg-ink-700 lg:inline-flex"
+              className="hidden items-center gap-2 rounded-2xl btn-warm px-6 py-3.5 text-lg font-medium transition lg:inline-flex"
             >
               <BookOpen size={18} /> เปิดหนังสือ
             </a>
@@ -467,7 +467,7 @@ export default function ReviewClient({
         {approved ? (
           <a
             href={`/book/${chapter.shareToken}`}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-ink-800 text-lg font-medium text-paper-50"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl btn-warm text-lg font-medium"
           >
             <BookOpen size={18} /> เปิดหนังสือ
           </a>
@@ -646,7 +646,7 @@ function ClipCard({
               {sending ? "กำลังเก็บ…" : "ส่งคำที่แก้"}
             </Button>
             {saved && (
-              <span className="text-xs text-verified-400">{saved}</span>
+              <span className="text-sm text-earth-800">{saved}</span>
             )}
           </div>
         </div>

@@ -26,17 +26,15 @@ import {
   Heart,
   Mic,
   Play,
-  ShieldCheck,
   Sparkles,
   Volume2,
 
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import AudioPlayer from "@/components/AudioPlayer";
 import QRBox from "@/components/QRBox";
 import VoiceOrbMount from "@/components/VoiceOrbMount";
 import { Card } from "@/components/ui";
-import { demoChapter, demoClips } from "@/lib/demo";
+import { demoChapter, demoClips, PLACEHOLDER_AUDIO } from "@/lib/demo";
 import { DEMO_BOOK } from "@/lib/chrome";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
 
@@ -47,13 +45,6 @@ import {
   InterviewMockup,
   ReviewMockup,
 } from "@/components/AppMockups";
-
-/** three.js โหลดเฉพาะฝั่ง browser เพื่อไม่ถ่วงหน้าแรก */
-const Book3D = dynamic(() => import("@/components/Book3D"), { ssr: false });
-const VoiceRecord3D = dynamic(() => import("@/components/VoiceRecord3D"), { ssr: false });
-
-/** ⚠️ เปลี่ยนเป็น false เมื่อทับ public/demo/clip-1.mp3 ด้วยเสียงจริงที่ได้รับความยินยอมแล้ว */
-const PLACEHOLDER_AUDIO = true;
 
 /**
  * ⚠️ framer ใส่ opacity:0 ตั้งแต่ SSR ถ้า hydration ช้าหรือพัง หน้าจะว่างทั้งหน้า
@@ -82,7 +73,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
   useEffect(() => setOrigin(window.location.origin), []);
 
   return (
-    <main>
+    <main className="landing">
       {/* ══════════════ HERO ══════════════ */}
       {/**
        * hero ถูกบีบให้จบในจอเดียว
@@ -98,6 +89,15 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
 
         <div className="relative mx-auto grid w-full max-w-6xl items-center gap-8 lg:grid-cols-[1.04fr_0.96fr] lg:gap-12">
           <div>
+            {/* มือถือไม่มีที่ให้ภาพใหญ่ด้านขวา แต่จอแรกต้องเห็น "คน" ก่อนอย่างอื่น */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/img/grandma-boy.jpg"
+              alt="คุณยายกับหลานชายยืนคุยกันหน้าบ้านในแสงเย็น"
+              width={1000}
+              height={1500}
+              className="elev-2 mb-5 h-48 w-full rounded-3xl object-cover object-[50%_22%] sm:h-64 lg:hidden"
+            />
             <motion.span
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
@@ -140,19 +140,20 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
             >
               <Link
                 href="/interview/new"
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl btn-warm px-5 py-2.5 font-medium transition"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl btn-warm px-5 py-2.5 font-medium transition"
               >
                 <Mic size={19} /> เริ่มเก็บเรื่อง
               </Link>
               <Link
                 href={DEMO_BOOK}
-                className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-paper-400 bg-paper-50 px-4 py-2.5 text-earth-800 transition hover:border-gold-400"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-paper-400 bg-paper-50 px-4 py-2.5 text-earth-800 transition hover:border-gold-400"
               >
                 <BookOpen size={18} /> ดูตัวอย่างหนังสือ
               </Link>
             </motion.div>
 
-            <motion.div
+            {/* มีเสียงจริงที่ได้รับความยินยอมเมื่อไร เปลี่ยน PLACEHOLDER_AUDIO ใน lib/demo.ts แล้วเครื่องเล่นขึ้นเอง */}
+            {!PLACEHOLDER_AUDIO && <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.8, delay: 0.5 }}
@@ -163,12 +164,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                 กดฟังตัวอย่าง — นี่คือสิ่งที่เรากำลังเก็บรักษา
               </p>
               <AudioPlayer src={hero.audioUrl} clipId="hero" label="ตัวอย่างเสียงผู้เล่า" />
-              {PLACEHOLDER_AUDIO && (
-                <p className="mt-2 text-xs text-earth-400">
-                  ไฟล์ตัวอย่างสำหรับทดสอบระบบ — จะแทนด้วยเสียงจริงที่ได้รับความยินยอม
-                </p>
-              )}
-            </motion.div>
+            </motion.div>}
           </div>
 
           {/**
@@ -351,12 +347,10 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
               ใช้งานได้จริงแล้ววันนี้
             </p>
             <h2 className="mx-auto mt-5 max-w-3xl text-center font-serif text-4xl leading-tight text-paper-50 sm:text-5xl">
-              ไม่ใช่ภาพในสไลด์
-              <br />
-              นี่คือหน้าจอจริงของระบบ
+              ลองดูข้างในแอป
             </h2>
             <p className="mx-auto mt-5 max-w-xl text-center text-lg text-paper-300">
-              ทั้งสามหน้าด้านล่างทำงานอยู่จริง กดเข้าไปลองเองได้ตอนนี้
+              ตั้งแต่กดอัดจนได้หนังสือ มีแค่สามหน้านี้
             </p>
           </Reveal>
 
@@ -370,7 +364,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
               </div>
               <p className="mt-6 text-center text-paper-300 lg:text-left">
                 <span className="block font-medium text-paper-50">หน้าสัมภาษณ์</span>
-                อัดทีละคำถาม เห็นขนาดไฟล์สด และ AI เสนอคำถามต่อ
+                อัดทีละคำถาม แล้ว AI เสนอคำถามต่อให้
               </p>
             </Reveal>
 
@@ -382,7 +376,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
               </div>
               <p className="mt-6 text-center text-paper-300">
                 <span className="block font-medium text-paper-50">หน้าตรวจ</span>
-                ระบบจับได้เองว่า AI เขียนเกิน แล้วไฮไลต์ให้คนตัดสิน
+                ประโยคที่ท่านไม่ได้พูดถูกไฮไลต์ไว้ให้คุณตัดสิน
               </p>
             </Reveal>
 
@@ -415,55 +409,6 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
               </Link>
             </div>
           </Reveal>
-        </div>
-      </section>
-
-      {/* ══════════════ แก่นแก้ว + ตัวเลข ══════════════ */}
-      <section className="paper-grain relative overflow-hidden border-b border-paper-300">
-        <div className="relative mx-auto max-w-5xl px-5 py-20 sm:px-6">
-          <div className="relative grid items-center gap-10 lg:grid-cols-2">
-            <Reveal>
-              <h2 className="font-serif text-4xl leading-tight text-earth-900">
-                สิ่งที่เราเก็บ
-                <br />
-                ไม่มีใครผลิตขึ้นใหม่ได้
-              </h2>
-              <p className="mt-5 text-lg leading-relaxed text-earth-700">
-                โมเดลสร้างข้อความได้ สร้างภาพได้ สร้างเสียงเลียนแบบได้
-                แต่สิ่งที่สร้างขึ้นใหม่ไม่ได้คือ
-                <strong className="text-earth-900">
-                  ช่วงเวลาที่คนคนหนึ่งเล่าเรื่องของตัวเองให้ลูกหลานฟัง
-                </strong>
-              </p>
-              <p className="mt-4 text-lg leading-relaxed text-earth-700">
-                เราจึงไม่พยายามสร้างมันขึ้นมา เราแค่ทำให้มันไม่หาย
-              </p>
-            </Reveal>
-
-            <div className="relative h-[24rem]">
-              <VoiceRecord3D className="absolute inset-0" />
-
-              {/* ตัวเลขลอยรอบแก่น — ทำเป็น HTML ให้คมและอ่านง่าย */}
-              {[
-                { t: "16.8 ล้าน", s: "ผู้สูงอายุไทย", pos: "top-2 left-0" },
-                { t: "100%", s: "ย่อหน้าที่อ้างถ้อยคำต้นฉบับ", pos: "top-24 right-0" },
-                { t: "0.7 MB", s: "เสียง 3 นาที", pos: "bottom-24 left-0" },
-                { t: "0 เสียง", s: "ที่เราสังเคราะห์ขึ้น", pos: "bottom-4 right-2" },
-              ].map((p, i) => (
-                <motion.span
-                  key={p.t}
-                  initial={{ opacity: 0, y: 12 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.6, delay: 0.3 + i * 0.12 }}
-                  className={`absolute ${p.pos} card-soft elev-2 rounded-2xl px-4 py-2.5`}
-                >
-                  <span className="block font-serif text-xl text-earth-900">{p.t}</span>
-                  <span className="block text-sm text-earth-500">{p.s}</span>
-                </motion.span>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
@@ -538,21 +483,6 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
           </div>
         </Reveal>
 
-        <div className="mt-14 grid gap-5 sm:grid-cols-3">
-          {[
-            { t: "อ้างถ้อยคำต้นฉบับ", d: "ถ้าหาถ้อยคำนั้นไม่เจอในเสียง ระบบทิ้งทันที ไม่เอาเข้าหนังสือ" },
-            { t: "กดฟังเทียบได้", d: "คลิกย่อหน้าแล้วเสียงจริงเล่นที่วินาทีนั้นพอดี" },
-            { t: "คนยืนยันก่อนพิมพ์", d: "AI ไม่มีสิทธิ์พิมพ์อะไรเอง ครอบครัวต้องกดยืนยันทุกบท" },
-          ].map((c, i) => (
-            <Reveal key={c.t} delay={0.1 + i * 0.1}>
-              <Card className="h-full">
-                <ShieldCheck size={22} className="text-verified-600" />
-                <h3 className="mt-4 text-lg font-medium text-earth-900">{c.t}</h3>
-                <p className="mt-2 leading-relaxed text-earth-700">{c.d}</p>
-              </Card>
-            </Reveal>
-          ))}
-        </div>
       </section>
 
       {/* ══════════════ หนังสือ + QR ══════════════ */}
@@ -570,7 +500,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
             </p>
             <Link
               href={DEMO_BOOK}
-              className="mt-8 inline-flex min-h-14 items-center gap-2 rounded-2xl bg-ink-800 px-7 text-lg font-medium text-paper-50 transition hover:bg-ink-700"
+              className="mt-8 inline-flex min-h-14 items-center gap-2 rounded-2xl btn-warm px-7 text-lg font-medium transition"
             >
               <BookOpen size={19} /> เปิดดูตัวอย่างเล่มจริง
             </Link>
@@ -578,11 +508,19 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
 
           <Reveal delay={0.15}>
             <div className="relative">
-              {/* หนังสือ 3D ที่มีเสียงลอยออกมาจากหน้ากระดาษ */}
-              <Book3D className="h-80 w-full" />
+              {/* ภาพจริงจากหน้า /book ของหนังสือตัวอย่าง ไม่ใช่ภาพวาด */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/img/book-sample.jpg"
+                alt="หนังสือตัวอย่างของยายสมจิตเปิดอยู่สองหน้า มีปุ่มฟังเสียงข้างทุกย่อหน้า"
+                width={1200}
+                height={855}
+                loading="lazy"
+                className="elev-3 h-auto w-full rounded-3xl"
+              />
 
-              {/* QR จริงที่สแกนได้ วางคู่กับหนังสือ 3D */}
-              <div className="paper ring-glow mx-auto -mt-6 max-w-xs rounded-3xl p-6 text-center">
+              {/* QR จริงที่สแกนได้ */}
+              <div className="paper ring-glow relative mx-auto -mt-10 max-w-xs rounded-3xl p-6 text-center">
                 <p className="text-[10px] tracking-[0.3em] text-[#8a7a63] uppercase">
                   ลองสแกนด้วยมือถือตอนนี้
                 </p>
@@ -594,7 +532,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                         : "https://laowai-th.vercel.app"
                     }
                     size={118}
-                    caption="เสียงจริงจากบทตัวอย่าง"
+                    caption="ฟังเสียงจากบทตัวอย่าง"
                   />
                 </div>
               </div>
@@ -705,8 +643,8 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
                       href={p.cta.href}
                       className={
                         p.highlight
-                          ? "mt-7 flex min-h-12 items-center justify-center rounded-full bg-ink-800 px-5 font-medium text-paper-50 transition hover:bg-ink-700"
-                          : "mt-7 flex min-h-12 items-center justify-center rounded-full border-2 border-ink-800 px-5 font-medium text-ink-800 transition hover:bg-ink-800 hover:text-paper-50"
+                          ? "mt-7 flex min-h-12 items-center justify-center rounded-2xl btn-warm px-5 font-medium transition"
+                          : "mt-7 flex min-h-12 items-center justify-center rounded-2xl border-2 border-gold-400 px-5 font-medium text-earth-900 transition hover:bg-gold-200"
                       }
                     >
                       {p.cta.label}
@@ -799,7 +737,7 @@ export default function LandingClient({ contactUrl = "" }: { contactUrl?: string
       <div className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-paper-300 bg-paper-50/95 px-4 py-3 backdrop-blur-xl md:hidden">
         <Link
           href="/interview/new"
-          className="flex min-h-12 items-center justify-center gap-2 rounded-full btn-warm font-medium"
+          className="flex min-h-12 items-center justify-center gap-2 rounded-2xl btn-warm font-medium"
         >
           <Mic size={18} /> เริ่มเก็บเรื่อง
         </Link>
@@ -829,7 +767,7 @@ function StepRecord() {
           style={{ height: `${h}%`, opacity: 0.45 + (h / 100) * 0.55 }}
         />
       ))}
-      <span className="ml-3 grid h-11 w-11 place-items-center rounded-full bg-ink-800 text-paper-50">
+      <span className="ml-3 grid h-11 w-11 place-items-center rounded-full btn-warm">
         <Mic size={18} />
       </span>
     </div>

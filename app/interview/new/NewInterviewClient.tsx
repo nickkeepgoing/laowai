@@ -18,7 +18,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Mic, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Mic, Square, Trash2 } from "lucide-react";
 import {
   Button,
   Card,
@@ -55,6 +55,9 @@ const OTHER = "อื่น ๆ";
 const SPEAKER = {
   nu: { me: "หนู", stmt: "นะคะ", ask: "ไหมคะ", label: "หนู … ค่ะ" },
   phom: { me: "ผม", stmt: "นะครับ", ask: "ไหมครับ", label: "ผม … ครับ" },
+  // ลูกวัย 45–60 ถามพ่อแม่ ไม่เรียกตัวเองว่า "หนู" แล้ว และ "นะ/ไหม" ใช้ได้ทั้งชายหญิง
+  luk: { me: "ลูก", stmt: "นะ", ask: "ไหม", label: "ลูก … นะ" },
+  chan: { me: "ฉัน", stmt: "นะ", ask: "ไหม", label: "ฉัน … นะ" },
 } as const;
 type Speaker = keyof typeof SPEAKER;
 
@@ -80,6 +83,19 @@ const choice = (on: boolean) =>
       : "border-paper-300 text-earth-700 hover:border-gold-400"
   }`;
 
+/** หัวของกล่องที่พับไว้ — หน้าตาเดียวกันทุกอัน มีลูกศรบอกว่ากดกางได้ */
+function FoldHead({ title, hint }: { title: string; hint: string }) {
+  return (
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3">
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium text-earth-900">{title}</span>
+        <span className="block text-sm text-earth-700">{hint}</span>
+      </span>
+      <ChevronDown size={18} className="shrink-0 text-earth-500 transition group-open:rotate-180" aria-hidden />
+    </summary>
+  );
+}
+
 export default function NewInterviewClient({
   topics,
   needsLogin,
@@ -96,12 +112,15 @@ export default function NewInterviewClient({
   // null = อื่น ๆ / ไม่แน่ใจ (ไม่ส่งภาคไป ดีกว่าเดาผิดแล้วป้ายผิดในข้อมูลภาษาถิ่น)
   const [region, setRegion] = useState<Region | null>(null);
   const [province, setProvince] = useState("");
-  const [speaker, setSpeaker] = useState<Speaker>("nu");
+  const [pickedSpeaker, setSpeaker] = useState<Speaker | null>(null);
   const [method, setMethod] = useState<"written" | "voice">("written");
   const [agreed, setAgreed] = useState(false);
   const [visitFrequency, setVisitFrequency] =
     useState<VisitFrequency>("fewTimesAYear");
   const [topic, setTopic] = useState(topics[0]?.id ?? "childhood");
+  /** เลือกหัวข้อมาจากหน้าหลักแล้ว ไม่ต้องกางชิปทั้ง 11 อันให้เลือกซ้ำ (กินไปหนึ่งจอบนมือถือ) */
+  const [topicsOpen, setTopicsOpen] = useState(true);
+  const chosenTopic = topics.find((t) => t.id === topic);
   /*
    * ความยินยอมเพิ่ม 2 ข้อ — แยกจากเสียงยินยอม และ "ไม่ติ๊กไว้ก่อน" โดยตั้งใจ
    * ไม่ติ๊กก็ใช้งานได้ครบทุกอย่าง สองข้อนี้เป็นเรื่องการเอาข้อมูลไปใช้ต่อเท่านั้น
@@ -116,11 +135,16 @@ export default function NewInterviewClient({
    */
   useEffect(() => {
     const want = new URLSearchParams(window.location.search).get("topic");
-    if (want && topics.some((t) => t.id === want)) setTopic(want);
+    if (want && topics.some((t) => t.id === want)) {
+      setTopic(want);
+      setTopicsOpen(false);
+    }
   }, [topics]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  // ยังไม่ได้เลือกเอง: ถามพ่อแม่ขึ้นต้นด้วย "ลูก" ถามปู่ย่าตายายขึ้นต้นด้วย "หนู"
+  const speaker = pickedSpeaker ?? (kin === "แม่" || kin === "พ่อ" ? "luk" : "nu");
   const relation = kin === OTHER ? otherKin.trim() : kin;
   // เรียกท่านด้วยชื่อที่กรอก (ตาคมสัน) ถ้ายังไม่กรอกใช้คำเรียก (ตา) ถ้าไม่มีเลยใช้ "ท่าน"
   const who = elderName.trim() || relation || "ท่าน";
@@ -243,9 +267,19 @@ export default function NewInterviewClient({
           </div>
 
           <div>
-            <Label>อยากเริ่มจากหัวข้อไหน</Label>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="หัวข้อ">
-              {topics.map((t) => (
+            <Label>{topicsOpen ? "อยากเริ่มจากหัวข้อไหน" : "หัวข้อที่เลือกไว้"}</Label>
+            <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="หัวข้อ">
+              {!topicsOpen && (
+                <button
+                  type="button"
+                  onClick={() => setTopicsOpen(true)}
+                  className={`${choice(true)} gap-2 whitespace-nowrap !rounded-full`}
+                >
+                  {chosenTopic?.icon} {chosenTopic?.title}
+                  <span className="text-gold-600 underline underline-offset-4">เปลี่ยน</span>
+                </button>
+              )}
+              {topicsOpen && topics.map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -265,10 +299,7 @@ export default function NewInterviewClient({
            * (ผู้ใช้บอกว่าต้องเตรียมเยอะเกินไปก่อนจะได้อัด)
            */}
           <details className="group rounded-xl border border-paper-300 bg-paper-100 px-4 py-3">
-            <summary className="cursor-pointer list-none text-earth-700 marker:hidden">
-              <span className="font-medium text-earth-900">ข้อมูลเพิ่มเติม</span> ·
-              ไม่บังคับ — สำเนียง จังหวัด ความถี่ที่ได้เจอท่าน
-            </summary>
+            <FoldHead title="ข้อมูลเพิ่มเติม" hint="ไม่บังคับ · สำเนียง จังหวัด" />
             <div className="mt-4 space-y-5">
               <div>
                 <Label>ท่านพูดสำเนียงภาคไหน</Label>
@@ -353,7 +384,7 @@ export default function NewInterviewClient({
           role="group"
           aria-label="คุณเรียกตัวเองว่า"
         >
-          <span className="text-sm text-earth-700">คุณเรียกตัวเองว่า</span>
+          <span className="w-full text-sm text-earth-700 sm:w-auto">คุณเรียกตัวเองว่า</span>
           {(Object.keys(SPEAKER) as Speaker[]).map((k) => (
             <button
               key={k}
@@ -423,7 +454,7 @@ export default function NewInterviewClient({
               onChange={(e) => setAgreed(e.target.checked)}
             />
             <span>
-              {SPEAKER[speaker].me}อ่านข้อความข้างบนให้{who}ฟังครบแล้ว และ{who}ตอบตกลง
+              {SPEAKER[speaker].me}อ่านให้{who}ฟังครบแล้ว และ{who}ตอบตกลง
               <span className="block text-sm text-earth-500">
                 ระบบเก็บข้อความนี้ไว้เป็นหลักฐาน พร้อมวันและเวลา
               </span>
@@ -480,10 +511,8 @@ export default function NewInterviewClient({
           </div>
         )}
 
-        <details className="mt-6 border-t border-paper-300 pt-4">
-          <summary className="cursor-pointer text-earth-700">
-            ช่วยเราพัฒนาแอป · ไม่บังคับ ไม่ติ๊กก็ทำหนังสือได้ครบ
-          </summary>
+        <details className="group mt-6 rounded-xl border border-paper-300 bg-paper-100 px-4 py-3">
+          <FoldHead title="ช่วยเราพัฒนาแอป" hint="ไม่บังคับ · ไม่ติ๊กก็ใช้ได้ครบ" />
           <fieldset className="mt-3">
             <legend className="sr-only">ความยินยอมเพิ่มเติม ไม่บังคับ</legend>
             <label className="flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">

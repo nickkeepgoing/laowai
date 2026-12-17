@@ -38,7 +38,7 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
           className="group relative rounded-full"
         >
           <Avatar name={value} src={photo} size={96} />
-          <span className="absolute right-0 bottom-0 grid h-9 w-9 place-items-center rounded-full border-2 border-paper-50 bg-ink-800 text-paper-50 transition group-hover:bg-ink-700">
+          <span className="absolute right-0 bottom-0 grid h-9 w-9 place-items-center rounded-full border-2 border-paper-50 bg-gold-400 text-earth-900 transition group-hover:bg-gold-300">
             <Camera size={16} />
           </span>
         </button>
@@ -101,7 +101,7 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
           <button
             type="submit"
             disabled={busy || !value.trim()}
-            className="min-h-12 rounded-xl bg-ink-800 px-5 font-medium text-paper-50 transition hover:bg-ink-700 disabled:opacity-50"
+            className="min-h-12 rounded-2xl btn-warm px-5 font-medium transition disabled:opacity-50"
           >
             {busy ? "กำลังบันทึก…" : "บันทึก"}
           </button>

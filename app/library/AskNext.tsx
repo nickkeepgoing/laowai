@@ -18,7 +18,6 @@ type Topic = { id: string; title: string; icon: string };
 export default function AskNext({ elders, topics }: { elders: Elder[]; topics: Topic[] }) {
   const [who, setWho] = useState(elders[0]?.id);
   if (!who) return null;
-  const name = elders.find((e) => e.id === who)?.name ?? "";
 
   return (
     <section className="app-card mt-6 p-5 sm:p-6" aria-labelledby="ask-next">
@@ -40,7 +39,7 @@ export default function AskNext({ elders, topics }: { elders: Elder[]; topics: T
               className={clsx(
                 "min-h-11 rounded-full border px-4 transition",
                 who === e.id
-                  ? "border-ink-800 bg-ink-800 text-paper-50"
+                  ? "border-gold-400 bg-gold-200 font-medium text-earth-900"
                   : "border-paper-400 bg-paper-50 text-earth-800 hover:border-gold-400"
               )}
             >
@@ -51,19 +50,18 @@ export default function AskNext({ elders, topics }: { elders: Elder[]; topics: T
       )}
 
       {/* ห่อบรรทัดแทนการเลื่อนข้าง — ปุ่มไม่หลุดขอบกรอบบนมือถืออีก */}
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mt-4 flex flex-wrap gap-2">
         {topics.map((t) => (
           <Link
             key={t.id}
             href={`/interview/${who}?topic=${t.id}`}
-            className="flex min-h-12 items-center gap-2 rounded-2xl border border-paper-300 bg-paper-50 px-3 text-earth-800 transition hover:border-gold-400 hover:bg-paper-100"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 whitespace-nowrap text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60"
           >
             <span aria-hidden>{t.icon}</span>
-            <span className="leading-tight">{t.title}</span>
+            {t.title}
           </Link>
         ))}
       </div>
-      <p className="mt-3 text-sm text-earth-500">กำลังจะถาม: {name}</p>
     </section>
   );
 }

@@ -55,9 +55,6 @@ export function InterviewMockup() {
           <span className="rounded-full border border-verified-400/60 bg-verified-400/15 px-2 py-0.5 text-earth-700">
             ตรวจแล้ว 14
           </span>
-          <span className="rounded-full border border-warn-500/50 bg-warn-200/50 px-2 py-0.5 text-warn-900">
-            ทิ้ง 2
-          </span>
         </span>
       </div>
 
@@ -69,7 +66,7 @@ export function InterviewMockup() {
       </div>
 
       <div className="mt-3 flex items-center gap-2 rounded-xl border border-paper-300 bg-paper-50 p-3">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink-800 text-paper-50">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full btn-warm">
           <Mic size={13} />
         </span>
         <span className="flex flex-1 items-end gap-[2px]" aria-hidden>
@@ -124,7 +121,7 @@ export function ReviewMockup() {
           บ้านหลังแรกในความทรงจำของยายสมจิตอยู่ริมคลองแถวบางปะกง
         </p>
         <p className="mt-1.5 flex items-center gap-1 text-earth-500">
-          <Volume2 size={11} /> ฟังเสียงต้นฉบับ · อ้างอิง 1 ข้อ
+          <Volume2 size={11} /> ฟังเสียงจริง
         </p>
       </div>
 
@@ -141,7 +138,7 @@ export function ReviewMockup() {
       </div>
 
       <div className="mt-3 flex gap-2">
-        <span className="rounded-lg bg-ink-800 px-3 py-1.5 text-paper-50">
+        <span className="rounded-lg btn-warm px-3 py-1.5">
           ตรวจแล้ว ยืนยัน
         </span>
         <span className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-red-700">

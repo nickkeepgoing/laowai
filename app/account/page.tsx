@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BookOpen, ChevronRight, LayoutDashboard, LogOut, Settings, Shield, UserPlus } from "lucide-react";
+import { BookOpen, ChevronRight, LayoutDashboard, LayoutGrid, LogOut, Settings, Shield, UserPlus } from "lucide-react";
 import { myProfile } from "@/lib/store";
 import { currentAdmin } from "@/lib/admin";
+import { Page } from "@/components/layout";
 import ProfileForm from "./ProfileForm";
 import DeleteData from "./DeleteData";
 
@@ -19,13 +20,13 @@ export default async function AccountPage() {
   const admin = await currentAdmin();
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 pt-24 pb-16 sm:px-6">
+    <Page width="form">
       <h1 className="font-serif text-3xl text-earth-900">บัญชีของฉัน</h1>
 
       <ProfileForm name={me.name} email={me.email} avatar={me.avatar} />
 
       <Group title="ครอบครัวของฉัน">
-        <Row href="/library" icon={<BookOpen size={18} />} label="คลังความทรงจำ" sub="ผู้เล่าเรื่องและคลิปทั้งหมด" />
+        <Row href="/library" icon={<LayoutGrid size={18} />} label="คลังความทรงจำ" sub="ผู้เล่าเรื่องและคลิปทั้งหมด" />
         <Row href="/library#books" icon={<BookOpen size={18} />} label="หนังสือของครอบครัว" />
       </Group>
 
@@ -50,7 +51,7 @@ export default async function AccountPage() {
           <LogOut size={18} /> ออกจากระบบ
         </button>
       </form>
-    </main>
+    </Page>
   );
 }
 

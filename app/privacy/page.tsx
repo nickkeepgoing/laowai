@@ -31,7 +31,7 @@ export default async function PrivacyPage() {
           </div>
         ))}
       </dl>
-      <SiteFooterLinks className="mt-12" contactUrl={await getContactUrl()} />
+      <SiteFooterLinks className="mt-12" privacy={false} contactUrl={await getContactUrl()} />
     </Page>
   );
 }

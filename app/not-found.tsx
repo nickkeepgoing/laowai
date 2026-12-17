@@ -8,11 +8,11 @@ export default function NotFound() {
         <p className="font-serif text-6xl text-gold-600">404</p>
         <h1 className="mt-5 font-serif text-2xl text-earth-900">ไม่พบหน้านี้</h1>
         <p className="mt-3 max-w-sm leading-relaxed text-earth-700">
-          ลิงก์อาจถูกเพิกถอนแล้ว ซึ่งเป็นสิทธิ์ที่ครอบครัวใช้ได้ทุกเมื่อ
+          ลิงก์อาจพิมพ์ไม่ครบ หรือครอบครัวยกเลิกลิงก์นี้ไปแล้ว
         </p>
         <Link
           href="/"
-          className="mt-7 inline-block rounded-xl bg-ink-800 px-5 py-3 font-medium text-paper-50 transition hover:bg-ink-700"
+          className="mt-7 inline-block rounded-2xl btn-warm px-5 py-3 font-medium transition"
         >
           กลับหน้าแรก
         </Link>

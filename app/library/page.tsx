@@ -23,6 +23,9 @@ import RevokeLink from "./RevokeLink";
 
 export const metadata = { title: "หน้าหลัก — เล่าไว้" };
 
+/** หน้าส่วนตัวของแต่ละบ้าน ห้ามถูก cache เป็นหน้าเดียวให้ทุกคน ไม่ว่าตั้งค่า Supabase ไว้ตอน build หรือไม่ */
+export const dynamic = "force-dynamic";
+
 /**
  * หน้าหลักหลังเข้าสู่ระบบ
  *
@@ -56,9 +59,14 @@ export default async function DashboardPage() {
    */
   const sessions = await listSessionsOfUser(user.id);
 
-  const firstName = ((await myProfile())?.name ?? "คุณ").split(" ")[0];
+  const firstName = ((await myProfile())?.name ?? "").trim().split(" ")[0];
+  // "คุณแม่" ติดกันได้ แต่ชื่ออังกฤษต้องเว้นวรรค ไม่งั้นอ่านเป็นคำเดียว
+  const hello = firstName && `คุณ${/^[A-Za-z0-9]/.test(firstName) ? " " : ""}${firstName}`;
 
-  const hour = new Date().getHours();
+  // เซิร์ฟเวอร์ของ Vercel เป็นเวลา UTC ถ้าไม่ระบุโซน คนไทยจะเจอ "สวัสดีตอนเช้า" ตอนเย็น
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", timeZone: "Asia/Bangkok" }).format(new Date()),
+  );
   const greet =
     hour < 12 ? "สวัสดีตอนเช้า" : hour < 18 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนค่ำ";
 
@@ -70,7 +78,7 @@ export default async function DashboardPage() {
     return (
       <Page width="app">
         <Greeting
-          muted={`${greet} คุณ${firstName}`}
+          muted={`${greet} ${hello}`}
           strong="เริ่มเก็บเรื่องแรกของท่าน"
         />
         <StartCard />
@@ -90,7 +98,7 @@ export default async function DashboardPage() {
   return (
     <Page width="app">
       <Greeting
-        muted={`${greet} คุณ${firstName}`}
+        muted={`${greet} ${hello}`}
         strong="วันนี้อยากฟังเรื่องอะไรของท่าน?"
       />
 
@@ -100,7 +108,7 @@ export default async function DashboardPage() {
 
       {/* เฉพาะคนที่ใช้ไปแล้วอย่างน้อยหนึ่งเรื่อง คนที่ยังไม่เคยใช้ไม่มีอะไรให้ติ */}
       <div className="mt-10">
-        <FeedbackBox page="library" />
+        <FeedbackBox page="library" folded />
       </div>
     </Page>
   );
@@ -234,7 +242,7 @@ async function LibraryBody({
         <ActionCard
           href={`/interview/${latest.id}`}
           icon={<Mic size={20} />}
-          iconClass="bg-ink-800 text-paper-50"
+          iconClass=""
           title={
             latestStarted
               ? `ทำต่อ: คำถามถัดไปของ${latest.elderName}`
@@ -257,7 +265,7 @@ async function LibraryBody({
                 ? `ตรวจบทที่รอ ${pending.length} บท`
                 : `ตรวจบท "${pending[0].title}"`
             }
-            body="ตรวจและยืนยันแล้วจะได้หนังสือพร้อม QR ให้ทุกคนในบ้าน"
+            body="ยืนยันแล้วได้หนังสือพร้อม QR"
             highlight
           />
         )}
@@ -324,12 +332,15 @@ async function LibraryBody({
                   )}
                 </div>
 
-                <Link
-                  href={`/interview/${s.id}`}
-                  className="btn-warm mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-medium transition"
-                >
-                  <Mic size={17} /> {fresh ? "เริ่มเล่าเรื่องแรก" : "เล่าเรื่องต่อ"}
-                </Link>
+                {/* มีผู้เล่าคนเดียว การ์ด "ทำต่อ" บนสุดพาไปที่เดียวกันแล้ว */}
+                {sessions.length > 1 && (
+                  <Link
+                    href={`/interview/${s.id}`}
+                    className="btn-warm mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-medium transition"
+                  >
+                    <Mic size={17} /> {fresh ? "เริ่มเล่าเรื่องแรก" : "เล่าเรื่องต่อ"}
+                  </Link>
+                )}
               </article>
             );
           })}
@@ -349,7 +360,7 @@ async function LibraryBody({
             </p>
             <Link
               href={DEMO_BOOK}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-paper-400 px-5 text-earth-800 transition hover:border-gold-400"
+              className="inline-flex min-h-12 items-center gap-2 rounded-2xl border border-paper-400 px-5 text-earth-800 transition hover:border-gold-400"
             >
               <BookOpen size={17} /> ดูตัวอย่างหนังสือ
             </Link>
@@ -377,9 +388,9 @@ async function LibraryBody({
                       c.approved ? `/book/${c.shareToken}` : `/review/${c.id}`
                     }
                     className={clsx(
-                      "mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-2 px-5 font-medium transition",
+                      "mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 px-5 font-medium transition",
                       c.approved
-                        ? "border-ink-800 text-ink-800 hover:bg-ink-800 hover:text-paper-50"
+                        ? "border-gold-400 text-earth-900 hover:bg-gold-200"
                         : "border-gold-400 bg-gold-200 text-earth-900 hover:bg-gold-300",
                     )}
                   >
@@ -406,7 +417,8 @@ async function LibraryBody({
             [totalMinutes, "นาที", "เสียงของท่าน"],
             [chapters.length, "บท", "เรียบเรียงแล้ว"],
             [verifiedClaims, "เรื่อง", "ตรวจกับเสียงจริงแล้ว"],
-            [pairs, "คู่", "คำถิ่นที่ช่วยสอน AI"],
+            // 0 คู่ไม่ได้บอกอะไรกับครอบครัว ขึ้นเมื่อเคยแก้คำแล้วเท่านั้น
+            ...(pairs > 0 ? [[pairs, "คู่", "คำถิ่นที่คุณช่วยแก้"]] : []),
           ].map(([v, unit, label]) => (
             <div key={label as string}>
               <dt className="sr-only">{label}</dt>

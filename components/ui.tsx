@@ -17,7 +17,7 @@ export function Button({
   className,
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "warm" | "ghost" | "danger" | "quiet";
+  variant?: "primary" | "ghost" | "danger" | "quiet";
   size?: "sm" | "md" | "lg";
 }) {
   return (
@@ -29,9 +29,8 @@ export function Button({
         size === "sm" && "min-h-11 px-4 py-2 text-sm",
         size === "md" && "min-h-12 px-5 py-2.5",
         size === "lg" && "min-h-14 px-7 py-3.5 text-lg",
-        variant === "primary" &&
-          "bg-ink-800 text-paper-50 shadow-[0_8px_24px_-10px_rgba(33,26,18,0.6)] hover:bg-ink-700",
-        variant === "warm" && "btn-warm",
+        // ทองในแอปของครอบครัว กรมท่าในหน้าแอดมิน (ดู .btn-warm ใน globals.css)
+        variant === "primary" && "btn-warm",
         variant === "ghost" &&
           "border border-paper-400 bg-paper-50 text-earth-800 hover:border-gold-400 hover:bg-paper-100",
         variant === "danger" &&
