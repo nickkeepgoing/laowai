@@ -9,11 +9,12 @@
  *   /book   เครื่องอ่านล็อกความสูงจอและไม่เลื่อน แถบจะไปกินพื้นที่หน้ากระดาษ
  *   /deck   สไลด์ขนาดตายตัว
  *   /clip   คนที่สแกน QR เข้ามาไม่ใช่เจ้าของบัญชี
+ *   /review  แถบล่างเป็นปุ่มยืนยันของหน้าแทน (ดู ReviewClient)
  *   /interview/[id]  ถ้าเผลอแตะแท็บกลางคันจะเสียคลิปที่กำลังอัด
  */
 export function hidesBottomTabs(pathname: string): boolean {
   if (pathname.startsWith("/book") || pathname.startsWith("/deck")) return true;
-  if (pathname.startsWith("/clip")) return true;
+  if (pathname.startsWith("/clip") || pathname.startsWith("/review")) return true;
   // /admin มีเมนูของตัวเอง (ดู app/admin/layout.tsx) แถบของแอปจะซ้อนกัน
   if (pathname.startsWith("/admin")) return true;
   if (pathname.startsWith("/interview/") && pathname !== "/interview/new") return true;
