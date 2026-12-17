@@ -5,9 +5,10 @@
  * ใครเพิ่มหน้าหรือ route ใหม่ใต้ /admin จะถูกเทสต์ด่านตรวจสิทธิ์ให้อัตโนมัติ ลืมไม่ได้
  */
 
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { safeNext } from "../lib/chrome";
 
 const ADMIN = "admin@test.local";
 const USER = "family@test.local";
@@ -260,11 +261,15 @@ test.describe("สิทธิ์เจ้าของและลิงก์�
     expect(inv.status()).toBe(200);
     const token = (await inv.json()).url.split("/invite/")[1];
 
-    // เปิดหน้าเชิญเฉย ๆ (เหมือนบอทพรีวิวของ LINE) ต้องไม่ใช้ลิงก์ไป
-    await request.get(`/invite/${token}`, as(OWNER2));
+    // เปิดหน้าเชิญเฉย ๆ (เหมือนบอทพรีวิวของ LINE) ต้องไม่ใช้ลิงก์ไป และบอกว่าใครเชิญ
+    const look = async () => (await request.get(`/invite/${token}`, as(OWNER2))).text();
+    expect(await look()).toContain(ADMIN);
     expect((await request.post("/api/invite", post(OWNER2, { token }))).status()).toBe(200);
     // ใช้ซ้ำไม่ได้ แม้เป็นคนอื่น
     expect((await request.post("/api/invite", post(HELPER, { token }))).status()).toBe(410);
+    const used = await look();
+    expect(used).toContain("ลิงก์เชิญนี้ใช้ไม่ได้แล้ว");
+    expect(used).not.toContain(ADMIN);
 
     // เจ้าของคนใหม่เชิญคนอื่นต่อได้ (สิทธิ์เท่าเจ้าของเดิม)
     const add = await request.post("/api/admin/team", post(OWNER2, { action: "add", email: HELPER, role: "admin" }));
@@ -369,6 +374,12 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
       const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
       await request.post("/api/analyze", { ...as(email), multipart: { audio, question: "q", sessionId: id, durationMs: "60000" } });
       const c = await (await request.post("/api/compose", { ...as(email), data: { sessionId: id, title: "วัยเด็ก", elderName } })).json();
+      // ยังไม่ยืนยัน: เจ้าของเห็นปุ่มไปหน้าตรวจ คนอื่นที่ถือลิงก์ไม่เห็นทั้งปุ่มและชื่อท่าน
+      const draft = async (who: string | null) => (await request.get(`/book/${c.chapter.shareToken}`, as(who))).text();
+      expect(await draft(email)).toContain(`/review/${c.chapter.id}`);
+      const stranger = await draft(null);
+      expect(stranger).not.toContain(`/review/${c.chapter.id}`);
+      expect(stranger).not.toContain(elderName);
       await request.patch("/api/chapter", { ...as(email), data: { chapterId: c.chapter.id, approved: true } });
       return { id, chapterId: c.chapter.id as string, token: c.chapter.shareToken as string };
     };
@@ -407,11 +418,33 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
     const html = async () => (await (await request.get(`/interview/${id}`, O)).text()).replace(/<!-- -->/g, "");
     const before = await html();
     expect(before).toContain("คำถามที่ 1 จาก");
-    const q1 = before.match(/title="([^"]+)"[^>]*aria-label="ไปคำถามที่ 1"/)?.[1] ?? before.match(/title="([^"]+)"/)![1];
+    const q1 = JSON.parse(readFileSync("data/questions.json", "utf8")).find((t: { id: string }) => t.id === "childhood").questions[0].text as string;
     const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
     await request.post("/api/analyze", { ...O, multipart: { audio, question: q1, sessionId: id, durationMs: "60000" } });
     const after = await html();
     expect(after).toContain("คำถามที่ 2 จาก");
     expect(after).toContain("เรียบเรียงเป็นบทหนังสือ");
+  });
+});
+
+test("หนังสือตัวอย่างไม่มีประโยคที่ AI เขียนเกิน", async ({ request }) => {
+  const html = await (await request.get("/book/demo-token-7f3a9c2e")).text();
+  expect(html).toContain("ยายตื่นตีห้า");
+  expect(html).not.toContain("มากที่สุดในหนึ่งวัน");
+});
+
+test.describe("ลิงก์หลังล็อกอิน (open redirect)", () => {
+  test("?next= พาไปได้เฉพาะหน้าในเว็บเรา", async ({ request }) => {
+    const bad = ["//evil.com", "/\\evil.com", "https://evil.com", "/\t/evil.com", "javascript:alert(1)"];
+    for (const n of bad) expect(safeNext(n), n).toBe("/library");
+    expect(safeNext("/invite/abc?x=1")).toBe("/invite/abc?x=1");
+
+    // คนที่ล็อกอินอยู่แล้ว หน้า login จะพาไปต่อเอง และปุ่มออกจากระบบรับ next ด้วย
+    for (const n of bad) {
+      const login = await request.get(`/login?next=${encodeURIComponent(n)}`, { ...as("next@test.local"), maxRedirects: 0 });
+      expect(login.headers().location ?? "", n).not.toContain("evil.com");
+      const out = await request.post("/auth/signout", { form: { next: n }, maxRedirects: 0 });
+      expect(new URL(out.headers().location, "http://x").pathname, n).toBe("/library");
+    }
   });
 });

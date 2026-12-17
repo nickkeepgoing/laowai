@@ -1,9 +1,10 @@
 import Link from "next/link";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
 import { getContactUrl } from "@/lib/store";
-import { ArrowLeft, Mail, ShieldCheck } from "lucide-react";
+import { Mail, ShieldCheck } from "lucide-react";
 import Logo from "@/components/Logo";
 import { hasSupabase } from "@/lib/env";
+import { safeNext } from "@/lib/chrome";
 import { currentUser } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
@@ -16,22 +17,15 @@ export default async function LoginPage({
 }) {
   const { error, sent, next } = await searchParams;
   const user = await currentUser();
-  if (user) redirect(next ?? "/library");
+  if (user) redirect(safeNext(next));
 
-  const target = next ?? "/library";
+  const target = safeNext(next);
 
   return (
     <main className="relative grid min-h-screen place-items-center px-5 py-16">
       <div className="aurora" aria-hidden />
 
       <div className="relative w-full max-w-md">
-        <Link
-          href="/"
-          className="mb-8 inline-flex items-center gap-1.5 text-sm text-earth-700 hover:text-earth-900"
-        >
-          <ArrowLeft size={15} /> กลับหน้าแรก
-        </Link>
-
         <div className="ring-glow rounded-3xl border border-paper-300 bg-paper-50 p-8 backdrop-blur-xl">
           <Logo size={44} />
 
@@ -125,7 +119,7 @@ export default async function LoginPage({
             ดูตัวอย่างหนังสือ
           </Link>
         </p>
-        <SiteFooterLinks className="mt-6" contactUrl={await getContactUrl()} />
+        <SiteFooterLinks className="mt-6" privacy={false} contactUrl={await getContactUrl()} />
       </div>
     </main>
   );

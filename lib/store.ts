@@ -1968,6 +1968,32 @@ export async function adminInviteRevoke(
   await logAccess(admin, null, "ยกเลิกลิงก์เชิญเข้าทีม");
 }
 
+/** ดูคำเชิญโดยยังไม่รับ — ให้คนที่ถือลิงก์รู้ว่าใครเชิญและได้สิทธิ์อะไรก่อนกด · null = ใช้ไม่ได้แล้ว */
+export async function peekInvite(
+  token: string,
+): Promise<{ role: AdminRole; createdBy: string } | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const tokenHash = await sha256(token);
+  const now = new Date().toISOString();
+  if (!hasSupabase()) {
+    const inv = mem.invites.find(
+      (i) => i.tokenHash === tokenHash && !i.usedBy && i.expiresAt > now,
+    );
+    return inv ? { role: inv.role, createdBy: inv.createdBy } : null;
+  }
+  const c = supabaseAdmin();
+  if (!c) throw new Error("เซิร์ฟเวอร์ยังไม่ได้ตั้ง SUPABASE_SERVICE_ROLE_KEY");
+  const { data, error } = await c
+    .from("admin_invites")
+    .select("role, created_by")
+    .eq("token_hash", tokenHash)
+    .is("used_at", null)
+    .gt("expires_at", now)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? { role: data.role, createdBy: data.created_by } : null;
+}
+
 /**
  * รับคำเชิญ — คนรับยังไม่ใช่แอดมิน จึงไม่มี Admin ให้ส่ง ใช้ service client ตรง ๆ
  * "ใช้ได้ครั้งเดียว" ทำด้วย update แบบมีเงื่อนไข (used_at is null และยังไม่หมดอายุ) ในคำสั่งเดียว

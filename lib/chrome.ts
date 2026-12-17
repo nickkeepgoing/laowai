@@ -10,15 +10,26 @@
  *   /deck   สไลด์ขนาดตายตัว
  *   /clip   คนที่สแกน QR เข้ามาไม่ใช่เจ้าของบัญชี
  *   /review  แถบล่างเป็นปุ่มยืนยันของหน้าแทน (ดู ReviewClient)
+ *   /invite  หน้านี้มีเรื่องให้ตัดสินใจเรื่องเดียว คือรับหรือไม่รับ
  *   /interview/[id]  ถ้าเผลอแตะแท็บกลางคันจะเสียคลิปที่กำลังอัด
  */
 export function hidesBottomTabs(pathname: string): boolean {
   if (pathname.startsWith("/book") || pathname.startsWith("/deck")) return true;
   if (pathname.startsWith("/clip") || pathname.startsWith("/review")) return true;
+  if (pathname.startsWith("/invite")) return true;
   // /admin มีเมนูของตัวเอง (ดู app/admin/layout.tsx) แถบของแอปจะซ้อนกัน
   if (pathname.startsWith("/admin")) return true;
   if (pathname.startsWith("/interview/") && pathname !== "/interview/new") return true;
   return false;
+}
+
+/**
+ * กัน open redirect: ?next= รับเฉพาะ path ในเว็บเราเอง
+ * "//เว็บอื่น" และ "/\\เว็บอื่น" เบราว์เซอร์อ่านเป็นเว็บอื่นทั้งคู่ จึงต้องกันสองแบบ
+ */
+export function safeNext(v: unknown): string {
+  const s = typeof v === "string" ? v : "";
+  return /^\/(?![/\\])/.test(s) && !/[\t\r\n]/.test(s) ? s : "/library";
 }
 
 /** ลิงก์ตัวอย่างหนังสือ ใช้ร่วมกันหลายที่ */

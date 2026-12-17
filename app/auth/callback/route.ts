@@ -8,11 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
-
-function safeNext(v: string | null): string {
-  const s = v ?? "/library";
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/library";
-}
+import { safeNext } from "@/lib/chrome";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);

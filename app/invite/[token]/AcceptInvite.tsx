@@ -31,7 +31,7 @@ export default function AcceptInvite({ token }: { token: string }) {
         type="button"
         onClick={accept}
         disabled={busy}
-        className="mt-6 min-h-13 w-full rounded-full bg-ink-800 px-6 font-medium text-paper-50 transition hover:bg-ink-700 disabled:opacity-60"
+        className="mt-6 min-h-13 w-full rounded-2xl btn-warm px-6 font-medium transition disabled:opacity-60"
       >
         {busy ? "กำลังเข้าทีม…" : "ยอมรับคำเชิญ"}
       </button>

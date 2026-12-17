@@ -13,12 +13,7 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/env";
-
-/** กัน open redirect — ยอมเฉพาะ path ภายในเว็บเราเท่านั้น */
-function safeNext(v: unknown): string {
-  const s = String(v ?? "/library");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/library";
-}
+import { safeNext } from "@/lib/chrome";
 
 export async function POST(req: Request) {
   const form = await req.formData();
