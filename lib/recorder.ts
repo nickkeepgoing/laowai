@@ -177,6 +177,9 @@ export type PendingClip = {
   durationMs: number;
   blob: Blob;
   createdAt: number;
+  /** ที่มาของคำถาม เก็บไว้ตอนอัด เพราะตอนส่งคิวอาจอยู่ในหน้าของผู้เล่าคนอื่นหรือหัวข้ออื่นแล้ว */
+  source?: string;
+  questionId?: string;
 };
 
 function openDb(): Promise<IDBDatabase> {

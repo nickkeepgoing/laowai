@@ -8,11 +8,8 @@
 
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
-
-function safeNext(v: string | null): string {
-  const s = v ?? "/library";
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/library";
-}
+import { safeNext } from "@/lib/chrome";
+import { authErrorThai, loginUrl } from "@/lib/auth-error";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -22,27 +19,27 @@ export async function GET(req: Request) {
 
   if (oauthError) {
     return NextResponse.redirect(
-      `${url.origin}/login?error=${encodeURIComponent(oauthError)}`
+      loginUrl(url.origin, { error: authErrorThai(oauthError), next })
     );
   }
 
   if (!code) {
     return NextResponse.redirect(
-      `${url.origin}/login?error=${encodeURIComponent("ลิงก์เข้าสู่ระบบไม่สมบูรณ์")}`
+      loginUrl(url.origin, { error: "ลิงก์เข้าสู่ระบบไม่สมบูรณ์", next })
     );
   }
 
   const client = await supabaseServer();
   if (!client) {
     return NextResponse.redirect(
-      `${url.origin}/login?error=${encodeURIComponent("ยังไม่ได้ตั้งค่า Supabase")}`
+      loginUrl(url.origin, { error: "ยังไม่ได้ตั้งค่า Supabase", next })
     );
   }
 
   const { error } = await client.auth.exchangeCodeForSession(code);
   if (error) {
     return NextResponse.redirect(
-      `${url.origin}/login?error=${encodeURIComponent(error.message)}`
+      loginUrl(url.origin, { error: authErrorThai(error.message), next })
     );
   }
 

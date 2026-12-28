@@ -9,16 +9,19 @@
  */
 
 import { useState } from "react";
-import { MessageCircleHeart, Star } from "lucide-react";
+import { ChevronDown, MessageCircleHeart, Star } from "lucide-react";
 import clsx from "clsx";
 import { Button, inputClass } from "./ui";
 
 export default function FeedbackBox({
   page,
   sessionId,
+  folded = false,
 }: {
   page: "library" | "review";
   sessionId?: string;
+  /** พับไว้ให้เหลือบรรทัดเดียว — ใช้ท้ายหน้าที่คนเปิดทุกวัน */
+  folded?: boolean;
 }) {
   const [rating, setRating] = useState<number | null>(null);
   const [text, setText] = useState("");
@@ -55,11 +58,12 @@ export default function FeedbackBox({
   }
 
   return (
-    <section className="card-soft rounded-3xl p-6" aria-labelledby="feedback-title">
-      <h2 id="feedback-title" className="flex items-center gap-2 font-serif text-xl text-earth-900">
-        <MessageCircleHeart size={20} className="text-gold-500" />
+    <details open={!folded} className="card-soft group rounded-3xl px-6 py-3">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 font-serif text-xl text-earth-900">
+        <MessageCircleHeart size={20} className="text-gold-500" aria-hidden />
         อยากให้ปรับปรุงอะไร
-      </h2>
+        <ChevronDown size={18} className="ml-auto text-earth-500 transition group-open:rotate-180" aria-hidden />
+      </summary>
       <p className="mt-1 text-sm text-earth-700">ไม่บังคับ · ไม่ต้องใส่ชื่อ</p>
 
       <div className="mt-4 flex gap-1" role="radiogroup" aria-label="ให้คะแนนความพอใจ 1 ถึง 5 ดาว">
@@ -95,9 +99,9 @@ export default function FeedbackBox({
         aria-label="สิ่งที่อยากให้ปรับปรุง"
       />
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
-      <Button className="mt-3" variant="ghost" onClick={send} disabled={state === "sending"}>
+      <Button className="mt-3 mb-3" variant="ghost" onClick={send} disabled={state === "sending"}>
         {state === "sending" ? "กำลังส่ง…" : "ส่งให้ทีมงาน"}
       </Button>
-    </section>
+    </details>
   );
 }

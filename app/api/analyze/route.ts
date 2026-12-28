@@ -17,8 +17,9 @@
 
 import { NextResponse } from "next/server";
 import { analyzeAudio } from "@/lib/gemini";
-import { putAudio, saveClip, track } from "@/lib/store";
+import { getSession, putAudio, saveClip, track } from "@/lib/store";
 import { errorCode } from "@/lib/analytics";
+import { audioProblem, guard } from "@/lib/guard";
 import { keepVerified } from "@/lib/verify";
 import { GEMINI_MODEL, hasGemini, runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
 
@@ -29,11 +30,13 @@ export async function POST(req: Request) {
   let sessionId = "";
   let audioS = 0;
   try {
+    const denied = await guard(req, "analyze", 30, 10 * 60_000, { login: true });
+    if (denied) return denied;
     const form = await req.formData();
     const audio = form.get("audio");
-    const question = String(form.get("question") ?? "").trim();
+    const question = String(form.get("question") ?? "").trim().slice(0, 500);
     sessionId = String(form.get("sessionId") ?? "").trim();
-    const durationMs = Number(form.get("durationMs") ?? 0);
+    const durationMs = Math.max(0, Number(form.get("durationMs")) || 0);
     audioS = Math.round(durationMs / 1000);
     const SOURCES = ["bank", "ai_suggested", "custom"];
     const rawSource = String(form.get("questionSource") ?? "");
@@ -44,11 +47,17 @@ export async function POST(req: Request) {
     if (!(audio instanceof Blob)) {
       return NextResponse.json({ error: "ไม่พบไฟล์เสียง" }, { status: 400 });
     }
+    const bad = audioProblem(audio);
+    if (bad) return NextResponse.json({ error: bad }, { status: 400 });
     if (!question) {
       return NextResponse.json({ error: "ต้องระบุคำถาม" }, { status: 400 });
     }
     if (!sessionId) {
       return NextResponse.json({ error: "ต้องระบุ sessionId" }, { status: 400 });
+    }
+    // ตรวจสิทธิ์ก่อนอัปโหลดและก่อนเรียก AI — ไม่งั้นคนอื่นยิงไฟล์เข้าถังเสียงและเผาโควตา AI ได้ฟรี
+    if (!(await getSession(sessionId))) {
+      return NextResponse.json({ error: "ไม่พบ session นี้" }, { status: 404 });
     }
     // จำกัดความยาวเพื่อคุมเวลาประมวลผลและขนาดไฟล์ (ตามที่เขียนไว้ใน proposal)
     if (durationMs > 5 * 60_000) {

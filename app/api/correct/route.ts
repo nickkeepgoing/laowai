@@ -16,11 +16,14 @@
  */
 
 import { NextResponse } from "next/server";
+import { guard } from "@/lib/guard";
 import { countCorrections, saveCorrection } from "@/lib/store";
 import { normalizeThai } from "@/lib/verify";
 
 export async function POST(req: Request) {
   try {
+    const denied = await guard(req, "correct", 60, 10 * 60_000);
+    if (denied) return denied;
     const body = await req.json();
     const asrText = String(body.asrText ?? "").trim();
     const humanText = String(body.humanText ?? "").trim();

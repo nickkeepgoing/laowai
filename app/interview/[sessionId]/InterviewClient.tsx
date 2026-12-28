@@ -12,14 +12,16 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   BookOpen,
   CheckCircle2,
-  CloudUpload,
   Loader2,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
+  Check,
   Mic,
   Sparkles,
   Square,
@@ -37,33 +39,58 @@ import {
   queueAll,
   queueRemove,
   useRecorder,
+  type PendingClip,
 } from "@/lib/recorder";
 import type { Chapter, Clip, Session, Topic } from "@/lib/types";
 import clsx from "clsx";
 import { ApiError, postJson } from "@/lib/api";
-import { Page } from "@/components/layout";
+import { Page, PageHeader, Phrases } from "@/components/layout";
+import { useToast } from "@/components/toast";
+import JourneySteps from "@/components/JourneySteps";
+import TopicIcon from "@/components/TopicIcon";
 
 type Mode = { gemini: string; storage: string };
 
 export default function InterviewClient({
   session,
   topic,
+  initialClips,
+  draftId,
+  homeHref,
   mode,
 }: {
   session: Session;
   topic: Topic;
+  /** เรื่องที่เล่าไว้ครั้งก่อน ๆ — ไม่มีตัวนี้ปุ่ม "ทำต่อ" จะเริ่มข้อ 1 ใหม่ทุกครั้ง */
+  initialClips: Clip[];
+  /** มีบทของหัวข้อนี้รอตรวจอยู่แล้ว — เรียบเรียงใหม่จะทับบทนั้น */
+  draftId?: string;
+  /** ปลายทางของ "พอแค่นี้ก่อน" — คนที่ยังไม่ล็อกอินไม่มีคลังให้กลับไป */
+  homeHref: string;
   mode: Mode;
 }) {
   const router = useRouter();
   const rec = useRecorder();
 
-  const [qIndex, setQIndex] = useState(0);
+  const { success } = useToast();
+
+  /** ข้อความคำถามที่ตอบแล้ว (รวมคลิปที่รออยู่ในคิว) — ใช้หาข้อถัดไป และแยก "ข้าม" ออกจาก "ตอบแล้ว" */
+  const [answered, setAnswered] = useState(() => new Set(initialClips.map((c) => c.question)));
+  const allAnswered = topic.questions.every((q) => answered.has(q.text));
+  /** ข้อแรกที่ยังไม่ได้ตอบ นับจาก from แล้ววนกลับไปต้น · ตอบครบแล้วอยู่ที่เดิม */
+  function nextUnanswered(from: number, done: Set<string>) {
+    const n = topic.questions.length;
+    for (let k = 0; k < n; k++) {
+      const i = (from + k) % n;
+      if (!done.has(topic.questions[i].text)) return i;
+    }
+    return from;
+  }
+  const [qIndex, setQIndex] = useState(() => nextUnanswered(0, answered));
   const [customQ, setCustomQ] = useState<string | null>(null);
-  const [clips, setClips] = useState<Clip[]>([]);
+  const [clips, setClips] = useState<Clip[]>(initialClips);
   const [dropped, setDropped] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
-  /** คำถามจากชุดที่ตอบไปแล้ว — ใช้แยก "ข้าม" ออกจาก "ตอบแล้วไปข้อต่อไป" */
-  const answered = useRef(new Set<string>());
 
   /**
    * หลานกดไปข้ออื่นทั้งที่ยังไม่ได้อัดข้อนี้ = ข้ามคำถาม
@@ -71,8 +98,9 @@ export default function InterviewClient({
    * ยิงแล้วลืม ถ้าส่งไม่ถึงก็ไม่กระทบการสัมภาษณ์
    */
   function noteSkip(fromIndex: number) {
-    const id = topic.questions[fromIndex]?.id;
-    if (!id || answered.current.has(id)) return;
+    const from = topic.questions[fromIndex];
+    const id = from?.id;
+    if (!id || answered.has(from.text)) return;
     void fetch("/api/event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -114,7 +142,8 @@ export default function InterviewClient({
   const [queued, setQueued] = useState(0);
 
   const question = customQ ?? topic.questions[qIndex]?.text ?? "เล่าเรื่องนี้ให้ฟังหน่อยได้ไหมคะ";
-  const lastClip = clips.at(-1) ?? null;
+  // แสดงผลเฉพาะคลิปที่เพิ่งส่งในรอบนี้ ไม่งั้นเปิดมาทำต่อจะเจอผลของครั้งก่อนค้างอยู่
+  const lastClip = clips.length > initialClips.length ? clips.at(-1)! : null;
   const blobUrl = useRef<string | null>(null);
 
   // ขนาดไฟล์ระหว่างอัดต้องประมาณจาก bitrate เพราะ Blob ยังไม่ปิด
@@ -123,82 +152,118 @@ export default function InterviewClient({
   const refreshQueue = useCallback(async () => {
     setQueued((await queueAll())?.length ?? 0);
   }, []);
+  // เปิดหน้ามา: ข้อที่อัดแล้วแต่ยังค้างอยู่ในเครื่องก็นับว่าตอบแล้ว ไม่ต้องถามท่านซ้ำ
   useEffect(() => {
-    void refreshQueue();
-  }, [refreshQueue]);
+    void queueAll().then((items) => {
+      setQueued(items?.length ?? 0);
+      const mine = (items ?? []).filter((it) => it.sessionId === session.id);
+      if (mine.length === 0) return;
+      const done = new Set([...initialClips.map((c) => c.question), ...mine.map((it) => it.question)]);
+      setAnswered(done);
+      setQIndex(nextUnanswered(0, done));
+    });
+    // ทำครั้งเดียวตอนเปิดหน้า
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  /** ส่งคลิปขึ้นวิเคราะห์ — ล้มเหลวแล้วไม่ทิ้ง ต้องเข้าคิวไว้ */
-  const send = useCallback(
-    async (blob: Blob, durationMs: number, q: string) => {
-      setAnalyzing(true);
-      setErr(null);
-      try {
-        const fd = new FormData();
-        fd.set("audio", blob, "clip.webm");
-        fd.set("question", q);
-        fd.set("sessionId", session.id);
-        fd.set("durationMs", String(durationMs));
-        // ใช้ทำสถิติคำถามที่ /admin/questions — ส่งแค่ที่มาและ id ไม่ได้ส่งอะไรเพิ่มจากเดิม
-        const bankQ = topic.questions.find((x) => x.text === q);
-        fd.set(
-          "questionSource",
-          bankQ ? "bank" : clips.some((c) => c.nextQuestions.includes(q)) ? "ai_suggested" : "custom"
-        );
-        if (bankQ?.id) fd.set("questionId", bankQ.id);
+  /** จดว่าข้อนี้ตอบแล้ว และเลื่อนไปข้อที่ยังไม่ได้ตอบ เพื่อให้หลานไม่ต้องคิดว่าจะกดอะไรต่อ */
+  function markAnswered(q: string) {
+    const done = new Set(answered).add(q);
+    setAnswered(done);
+    setCustomQ(null);
+    setQIndex(nextUnanswered(qIndex, done));
+  }
 
-        const json = await postJson<{ clip: Clip; droppedClaims?: number }>("/api/analyze", {
-          method: "POST",
-          body: fd,
-        });
+  /** ส่งคลิปหนึ่งคลิปไปยังผู้เล่า "เจ้าของคลิป" ไม่ใช่ผู้เล่าของหน้าที่เปิดอยู่ */
+  async function upload(it: PendingClip) {
+    const fd = new FormData();
+    fd.set("audio", it.blob, "clip.webm");
+    fd.set("question", it.question);
+    fd.set("sessionId", it.sessionId);
+    fd.set("durationMs", String(it.durationMs));
+    // ใช้ทำสถิติคำถามที่ /admin/questions — ส่งแค่ที่มาและ id ไม่ได้ส่งอะไรเพิ่มจากเดิม
+    fd.set("questionSource", it.source ?? "custom");
+    if (it.questionId) fd.set("questionId", it.questionId);
+    const json = await postJson<{ clip: Clip; droppedClaims?: number }>("/api/analyze", {
+      method: "POST",
+      body: fd,
+    });
+    if (it.sessionId !== session.id) return;
+    setClips((c) => [...c, json.clip]);
+    setDropped((d) => d + (json.droppedClaims ?? 0));
+    // ถอดเสียงเสร็จแล้วผลอยู่ล่างสุด ถ้าไม่พาไปดู ผู้ใช้จะไม่รู้ว่าเสร็จ
+    window.setTimeout(
+      () => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      120
+    );
+  }
 
-        setClips((c) => [...c, json.clip]);
-        if (bankQ?.id) answered.current.add(bankQ.id);
-        setDropped((d) => d + (json.droppedClaims ?? 0));
+  /** ส่งคลิปที่เพิ่งอัด — ล้มเหลวแล้วไม่ทิ้ง ต้องเข้าคิวไว้ */
+  async function send(blob: Blob, durationMs: number, q: string) {
+    const bankQ = topic.questions.find((x) => x.text === q);
+    const item: PendingClip = {
+      id: crypto.randomUUID(),
+      sessionId: session.id,
+      question: q,
+      durationMs,
+      blob,
+      createdAt: Date.now(),
+      source: bankQ ? "bank" : clips.some((c) => c.nextQuestions.includes(q)) ? "ai_suggested" : "custom",
+      questionId: bankQ?.id,
+    };
+    setAnalyzing(true);
+    setErr(null);
+    try {
+      await upload(item);
+      rec.reset();
+      markAnswered(q);
+    } catch (e) {
+      // เน็ตหลุดกลางบ้านต่างจังหวัด — เรื่องที่ท่านเล่าต้องไม่หาย
+      const why = e instanceof Error ? e.message : "ส่งไม่สำเร็จ";
+      const saved = (await queueAdd(item)) !== null;
+      await refreshQueue();
+      if (saved) {
+        // อยู่ในเครื่องแน่แล้วจึงเอาออกจากจอ ถ้าค้างไว้ คนจะกดส่งซ้ำและได้เรื่องเดียวกันสองคลิป
         rec.reset();
-        // เลื่อนไปคำถามถัดไปให้เอง เพื่อให้หลานไม่ต้องคิดว่าจะกดอะไรต่อ
-        setCustomQ(null);
-        setQIndex((i) => Math.min(i + 1, topic.questions.length - 1));
-        // ถอดเสียงเสร็จแล้วผลอยู่ล่างสุด ถ้าไม่พาไปดู ผู้ใช้จะไม่รู้ว่าเสร็จ
-        window.setTimeout(
-          () => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-          120
-        );
-        return true;
-      } catch (e) {
-        // เน็ตหลุดกลางบ้านต่างจังหวัด — เรื่องที่ท่านเล่าต้องไม่หาย
-        await queueAdd({
-          id: crypto.randomUUID(),
-          sessionId: session.id,
-          question: q,
-          durationMs,
-          blob,
-          createdAt: Date.now(),
-        });
-        await refreshQueue();
-        // เก็บคลิปไว้เสมอไม่ว่าพังเพราะอะไร แต่บอกให้ถูกว่าต้องรออะไร
+        markAnswered(q);
         const reached = e instanceof ApiError && e.reachedServer;
         setErr(
-          (e instanceof Error ? e.message : "ส่งไม่สำเร็จ") +
+          why +
             (reached
               ? " — เก็บคลิปไว้ในเครื่องแล้ว กดส่งคิวใหม่ได้เลย"
               : " — เก็บคลิปไว้ในเครื่องแล้ว กดส่งคิวอีกครั้งได้เมื่อเน็ตกลับมา")
         );
-        return false;
-      } finally {
-        setAnalyzing(false);
+      } else {
+        // เบราว์เซอร์ไม่ให้เก็บไฟล์ (เช่นโหมดส่วนตัว) คลิปอยู่บนจอที่เดียว ห้ามล้าง
+        setErr(why + " — เครื่องนี้เก็บคลิปสำรองไม่ได้ อย่าเพิ่งปิดหน้านี้ แล้วกดส่งอีกครั้ง");
       }
-    },
-    [session.id, topic.questions, clips, rec, refreshQueue]
-  );
-
-  async function flushQueue() {
-    const items = (await queueAll()) ?? [];
-    for (const it of items) {
-      const ok = await send(it.blob, it.durationMs, it.question);
-      if (ok) await queueRemove(it.id);
-      else break; // ยังส่งไม่ได้ หยุดก่อน ไม่ต้องรัวให้เสียเวลา
+    } finally {
+      setAnalyzing(false);
     }
-    await refreshQueue();
+  }
+
+  /** ส่งทุกคลิปที่ค้างในเครื่อง — คลิปที่ยังส่งไม่ได้อยู่ในคิวเหมือนเดิม ไม่เพิ่มซ้ำ */
+  async function flushQueue() {
+    setAnalyzing(true);
+    setErr(null);
+    let others = 0;
+    try {
+      for (const it of (await queueAll()) ?? []) {
+        try {
+          await upload(it);
+          await queueRemove(it.id);
+          if (it.sessionId !== session.id) others++;
+        } catch (e) {
+          setErr((e instanceof Error ? e.message : "ส่งไม่สำเร็จ") + " — คลิปยังอยู่ในเครื่อง ลองส่งคิวอีกครั้งได้");
+          // เน็ตยังไม่มา ไม่ต้องลองต่อ · แต่ถ้าเซิร์ฟเวอร์ปฏิเสธแค่คลิปนี้ คลิปอื่นต้องได้ไปต่อ
+          if (!(e instanceof ApiError && e.reachedServer)) break;
+        }
+      }
+    } finally {
+      await refreshQueue();
+      setAnalyzing(false);
+    }
+    if (others > 0) success(`ส่ง ${others} คลิปเข้าเรื่องของผู้เล่าคนอื่นที่อัดค้างไว้แล้ว`);
   }
 
   async function compose() {
@@ -224,27 +289,24 @@ export default function InterviewClient({
   if (rec.blob && !blobUrl.current) blobUrl.current = URL.createObjectURL(rec.blob);
   if (!rec.blob) blobUrl.current = null;
 
+  // กำลังอัดหรือมีเสียงที่ยังไม่ได้ส่ง: เปลี่ยนคำถามตอนนี้ เสียงจะไปผูกกับคำถามผิดข้อ
+  const locked = rec.state === "recording" || rec.state === "done" || analyzing;
+
   const verifiedCount = clips.flatMap((c) => c.claims).length;
 
   return (
     <Page width="read">
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-earth-500">
-            {topic.icon} {topic.title}
-          </p>
-          <h1 className="font-serif text-2xl text-earth-900">
-            กำลังฟัง{session.elderName}เล่า
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <StatPill label="เรื่องที่เก็บแล้ว" value={clips.length} />
-          <StatPill label="ข้อมูลที่ตรวจแล้ว" value={verifiedCount} tone="good" />
-          {dropped > 0 && (
-            <StatPill label="AI แต่งเกิน ถูกทิ้ง" value={dropped} tone="warn" />
-          )}
-        </div>
-      </header>
+      <JourneySteps at={1} className="mb-5" />
+      <div className="mb-5">
+        <PageHeader
+          eyebrow={
+            <span className="flex items-center gap-2">
+              <TopicIcon id={topic.id} size={26} /> {topic.title}
+            </span>
+          }
+          title={`กำลังฟัง${session.elderName}เล่า`}
+        />
+      </div>
 
       {mode.gemini === "mock" && (
         <div className="mb-5">
@@ -259,8 +321,8 @@ export default function InterviewClient({
         <Card
           className={
             flash
-              ? "ring-2 ring-gold-400 transition-shadow duration-300"
-              : "transition-shadow duration-300"
+              ? "text-center ring-2 ring-gold-400 transition-shadow duration-300 sm:p-9"
+              : "text-center transition-shadow duration-300 sm:p-9"
           }
         >
           {customQ ? (
@@ -269,40 +331,25 @@ export default function InterviewClient({
               คำถามต่อที่ AI เสนอ — อ่านให้ท่านฟังแล้วกดอัด
             </p>
           ) : (
-            <p className="mb-1.5 text-sm text-earth-500">
-              คำถามที่ {qIndex + 1} จาก {topic.questions.length} — อ่านให้ท่านฟังแล้วกดอัด
+            <p className="mb-3 text-lg text-earth-700">
+              {allAnswered
+                ? `ตอบครบทั้ง ${topic.questions.length} ข้อแล้ว เรียบเรียงเป็นบทได้เลย หรือเล่าเพิ่มก็ได้`
+                : `คำถามที่ ${qIndex + 1} จาก ${topic.questions.length} · ${answered.has(question) ? "เล่าแล้ว เล่าเพิ่มได้" : "อ่านให้ท่านฟัง"}`}
             </p>
           )}
-          <p className="font-serif text-2xl leading-relaxed text-earth-900">{question}</p>
-
-        <div className="mt-5 flex flex-wrap gap-2">
-          {topic.questions.map((q, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => {
-                if (i !== qIndex && !customQ) noteSkip(qIndex);
-                setQIndex(i);
-                setCustomQ(null);
-              }}
-              title={q.text}
-              className={`h-2.5 w-2.5 rounded-full transition ${
-                i === qIndex && !customQ ? "bg-gold-400" : "bg-paper-300 hover:bg-paper-300"
-              }`}
-              aria-label={`ไปคำถามที่ ${i + 1}`}
-            />
-          ))}
-          </div>
+          <p className="font-serif text-[1.6rem] leading-[1.45] text-earth-900 sm:text-[2.1rem]" style={{ fontWeight: 700 }}>
+            <Phrases>{question}</Phrases>
+          </p>
         </Card>
       </div>
 
       {/* ── อัด ── */}
-      <Card className="mt-5">
+      <Card className="mt-4">
         {rec.state === "recording" && (
           <>
             <LiveWaveform level={rec.level} active />
-            <div className="mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
-              <span className="tabular-nums text-earth-900">{fmtDuration(rec.ms)}</span>
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+              <span className="text-2xl font-bold tabular-nums text-earth-900">{fmtDuration(rec.ms)}</span>
               <span className="text-earth-500">·</span>
               {/* ตัวเลขนี้คือคำตอบของคำถาม mentor เรื่องเน็ตกับแบต */}
               <span className="tabular-nums text-earth-700">ประมาณ {fmtBytes(liveBytes)}</span>
@@ -317,15 +364,23 @@ export default function InterviewClient({
         {rec.state !== "done" ? (
           <div className="flex flex-col items-center gap-4">
             {rec.state === "recording" ? (
-              <Button variant="danger" size="lg" onClick={rec.stop}>
+              <Button variant="danger" size="lg" className="max-lg:hidden" onClick={rec.stop}>
                 <Square size={18} /> หยุดอัด
               </Button>
             ) : (
-              <Button size="lg" onClick={rec.start} disabled={analyzing}>
-                <Mic size={18} /> กดอัดคำตอบ
-              </Button>
+              <button
+                type="button"
+                onClick={rec.start}
+                disabled={analyzing}
+                className="group flex flex-col items-center gap-4 rounded-3xl px-4 pt-3 disabled:opacity-40"
+              >
+                <span className="grid h-24 w-24 place-items-center rounded-full btn-warm sm:h-28 sm:w-28 ring-8 ring-gold-200/60 transition group-hover:scale-105">
+                  <Mic size={42} />
+                </span>
+                <span className="text-2xl font-bold text-earth-900">กดอัดคำตอบ</span>
+              </button>
             )}
-            <label className="cursor-pointer text-sm text-earth-700 underline decoration-paper-400 hover:text-earth-900">
+            <label className="cursor-pointer text-earth-700 underline decoration-paper-400 hover:text-earth-900">
               หรืออัปโหลดไฟล์เสียง
               <input
                 type="file"
@@ -334,9 +389,8 @@ export default function InterviewClient({
                 onChange={(e) => e.target.files?.[0] && rec.useFile(e.target.files[0])}
               />
             </label>
-            <p className="max-w-md text-center text-xs text-earth-500">
-              อัดทีละคำถาม ไม่ต้องเปิดแอปทิ้งไว้ — เสียง 3 นาทีใช้เน็ตประมาณ 0.7 MB
-              และจะอัปโหลดหลังกดหยุดเท่านั้น
+            <p className="text-center text-sm text-earth-500">
+              <Phrases>ส่งเสียงหลังกดหยุดเท่านั้น 3 นาทีใช้เน็ตราว 0.7 MB</Phrases>
             </p>
           </div>
         ) : (
@@ -355,7 +409,7 @@ export default function InterviewClient({
                   </>
                 ) : (
                   <>
-                    <CloudUpload size={16} /> ส่งให้ AI ถอดเสียง
+                    <Check size={18} /> ใช้คำตอบนี้
                   </>
                 )}
               </Button>
@@ -387,20 +441,50 @@ export default function InterviewClient({
         )}
       </Card>
 
+      {/* เดินหน้า/ถอยหลังด้วยคำ ไม่ใช่จุดเล็ก ๆ ที่ต้องเดาว่าคืออะไร · อยู่ใต้ปุ่มอัด ให้มือถือเห็นคำถามกับปุ่มอัดในจอเดียว */}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        {customQ ? (
+          <Button variant="ghost" size="md" disabled={locked} onClick={() => setCustomQ(null)}>
+            <ArrowLeft size={16} /> กลับไปคำถามเดิม
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={locked || qIndex === 0}
+              onClick={() => setQIndex(qIndex - 1)}
+            >
+              <ArrowLeft size={16} /> ก่อนหน้า
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={locked || qIndex === topic.questions.length - 1}
+              onClick={() => {
+                noteSkip(qIndex);
+                setQIndex(qIndex + 1);
+              }}
+            >
+              {answered.has(question) ? "ข้อถัดไป" : "ข้ามข้อนี้"} <ArrowRight size={16} />
+            </Button>
+          </>
+        )}
+      </div>
+
       {/* ── ผลจาก AI ── */}
       {lastClip && (
         <div ref={resultRef} className="scroll-mt-24">
         <Card className="mt-5">
-          <h2 className="mb-3 text-sm text-earth-500">
-            สิ่งที่ AI ได้ยินจากคำตอบล่าสุด
+          <h2 className="mb-3 font-serif text-[1.7rem] text-earth-900">
+            สิ่งที่ AI ได้ยิน
           </h2>
           <p className="mb-5 rounded-xl border border-paper-300 bg-paper-200 p-4 leading-relaxed text-earth-800">
             {lastClip.transcript}
           </p>
 
-          <h3 className="mb-2 text-sm text-earth-500">
-            ข้อมูลที่ดึงได้ — ทุกข้อตรวจแล้วว่ามีถ้อยคำนี้ในเสียงจริง
-          </h3>
+          <h3 className="text-xl text-earth-900">ใจความที่เก็บได้</h3>
+          <p className="mb-3 text-earth-700">ทุกข้อตรวจแล้วว่าท่านพูดจริง</p>
           <ul className="space-y-2">
             {lastClip.claims.map((c) => (
               <li
@@ -423,19 +507,16 @@ export default function InterviewClient({
           </ul>
 
           {dropped > 0 && (
-            <p className="mt-4 flex items-start gap-2 text-sm text-warn-900">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-              ทิ้งไป {dropped} ข้อ เพราะ AI เขียนถ้อยคำที่ไม่มีอยู่ในเสียงจริง
-              ระบบตรวจด้วยโค้ดแล้วคัดออกเอง
+            <p className="mt-4 flex items-start gap-2 text-sm text-earth-700">
+              <CheckCircle2 size={15} className="mt-1 shrink-0 text-verified-600" aria-hidden />
+              ระบบตัดออกให้แล้ว {dropped} ข้อ เพราะไม่ตรงกับคำที่ท่านพูดจริง
             </p>
           )}
 
           {lastClip.nextQuestions.length > 0 && (
             <>
-              <h3 className="mt-6 mb-2 flex items-center gap-1.5 text-sm font-medium text-earth-700">
-                <Sparkles size={15} className="text-gold-500" />
-                AI เสนอคำถามต่อจากที่ท่านเพิ่งเล่า — กดเลือกข้อที่อยากถาม
-              </h3>
+              <h3 className="mt-8 text-xl text-earth-900">ถามต่อจากที่ท่านเพิ่งเล่า</h3>
+              <p className="mb-3 text-earth-700">AI คิดคำถามให้จากเรื่องนี้ กดเลือกข้อที่อยากถาม</p>
               <div className="flex flex-col gap-2">
                 {lastClip.nextQuestions.map((q, i) => {
                   const picked = customQ === q;
@@ -443,6 +524,7 @@ export default function InterviewClient({
                     <button
                       key={i}
                       type="button"
+                      disabled={locked}
                       onClick={() => pickQuestion(q)}
                       aria-pressed={picked}
                       className={clsx(
@@ -465,7 +547,7 @@ export default function InterviewClient({
                 <button
                   type="button"
                   onClick={focusQuestion}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-ink-800 px-4 py-2 text-sm font-medium text-paper-50 transition hover:bg-ink-700"
+                  className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-2xl btn-warm px-4 py-2 text-sm font-medium transition"
                 >
                   <ArrowUp size={14} />
                   ขึ้นไปอ่านคำถามนี้ให้ท่านฟัง แล้วกดอัด
@@ -479,7 +561,13 @@ export default function InterviewClient({
 
       {/* ── เรียบเรียง ── */}
       {clips.length > 0 && (
-        <div className="mt-7 flex flex-wrap items-center gap-4">
+        <section id="compose" className="app-card mt-7 scroll-mt-28 p-6 sm:p-7">
+          <h2 className="font-serif text-[1.7rem] text-earth-900">ทำเป็นหนังสือ</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <StatPill label="เรื่องที่เก็บแล้ว" value={clips.length} />
+            <StatPill label="ข้อมูลที่ตรวจแล้ว" value={verifiedCount} tone="good" />
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
           <Button size="lg" onClick={compose} disabled={composing}>
             {composing ? (
               <>
@@ -487,13 +575,47 @@ export default function InterviewClient({
               </>
             ) : (
               <>
-                <BookOpen size={18} /> เรียบเรียงเป็นบทหนังสือ
+                <BookOpen size={18} /> {draftId ? "เรียบเรียงใหม่" : "เรียบเรียงเป็นบทหนังสือ"}
               </>
             )}
           </Button>
-          <span className="text-sm text-earth-500">
-            จากเรื่องที่เก็บไว้ {clips.length} เรื่อง · ครอบครัวจะได้ตรวจก่อนพิมพ์
+          <span className="text-earth-700">
+            {draftId ? (
+              <>
+                บทนี้มีร่างรอตรวจอยู่ ถ้าเรียบเรียงใหม่ ที่แก้ไว้จะถูกแทนที่{" "}
+                <Link href={`/review/${draftId}`} className="font-medium text-gold-600 underline underline-offset-4">
+                  ไปตรวจร่างเดิม
+                </Link>
+              </>
+            ) : (
+              "คุณได้อ่านทวนก่อนเป็นหนังสือ"
+            )}
           </span>
+          </div>
+        </section>
+      )}
+
+      {/* ซ่อนตอนมีเสียงค้างบนจอ ไม่งั้นกดออกแล้วเรื่องที่เพิ่งเล่าหาย */}
+      {!locked && (
+        <p className="mt-8 border-t border-paper-300 pt-5 text-earth-700">
+          <Link href={homeHref} className="inline-flex min-h-11 items-center font-medium text-gold-600 underline underline-offset-4">
+            พอแค่นี้ก่อน
+          </Link>
+          <span className="block text-sm text-earth-500">
+            {clips.length > 0 ? "เรื่องที่เล่าแล้วเก็บไว้ครบ กลับมาเล่าต่อได้ทุกเมื่อ" : "กลับมาเริ่มเมื่อไรก็ได้"}
+          </span>
+        </p>
+      )}
+
+      {/* มือถือ: ปุ่มหยุดอยู่กับนิ้วโป้งตลอดตอนอัด (class bottom-tabs ทำให้หน้าเผื่อที่ด้านล่างเอง) */}
+      {rec.state === "recording" && (
+        <div
+          className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 px-4 pt-2.5 lg:hidden"
+          style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
+        >
+          <Button variant="danger" size="lg" className="w-full" onClick={rec.stop}>
+            <Square size={18} /> หยุดอัด · <span className="tabular-nums">{fmtDuration(rec.ms)}</span>
+          </Button>
         </div>
       )}
     </Page>

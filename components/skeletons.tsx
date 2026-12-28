@@ -47,21 +47,6 @@ export function SkeletonCard({ className }: { className?: string }) {
   );
 }
 
-/** แถวสถิติ 4 ใบของหน้าคลัง */
-export function StatsSkeleton() {
-  return (
-    <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="app-card px-5 py-5">
-          <div className="h-5 w-5 animate-pulse rounded bg-paper-300" />
-          <SkeletonLine className="mt-3 h-7 w-20" />
-          <SkeletonLine className="mt-2 h-3 w-24" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function ElderListSkeleton() {
   return (
     <div className="grid gap-5 md:grid-cols-2">
@@ -72,37 +57,16 @@ export function ElderListSkeleton() {
   );
 }
 
-/**
- * ส่วนที่อยู่หลัง Suspense ในหน้าหลัก
- * ลำดับต้องตรงกับของจริง: การ์ดงาน 3 ใบ → แถบหัวข้อ → สถิติ → ผู้เล่า
- */
+/** ส่วนที่อยู่หลัง Suspense ในหน้าหลัก — การ์ดงานถัดไป → การ์ดหัวข้อ → ผู้เล่า */
 export function HomeBodySkeleton() {
   return (
     <>
-      <div className="mt-8 flex gap-4 overflow-hidden md:grid md:grid-cols-3 md:gap-5">
-        {[0, 1, 2].map((i) => (
-          <div
-            key={i}
-            className={clsx("app-card w-[78%] shrink-0 p-6 md:w-auto", i === 1 && "md:mt-6")}
-          >
-            <div className="h-11 w-11 animate-pulse rounded-2xl bg-paper-300" />
-            <SkeletonLine className="mt-5 h-5 w-3/4" />
-            <SkeletonLine className="mt-3 w-full" />
-            <SkeletonLine className="mt-2 w-2/3" />
-          </div>
+      <SkeletonBlock className="mt-6 h-96" />
+      <SkeletonLine className="mt-12 h-8 w-52" />
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <SkeletonBlock key={i} className="h-44" />
         ))}
-      </div>
-      <div className="app-card mt-6 p-6">
-        <SkeletonLine className="h-3 w-36" />
-        <SkeletonBlock className="mt-4 h-16 rounded-2xl" />
-        <div className="mt-4 flex gap-2">
-          {[24, 28, 22, 34, 20].map((w, i) => (
-            <div key={i} className="h-11 animate-pulse rounded-full bg-paper-300" style={{ width: `${w}%`, maxWidth: 150 }} />
-          ))}
-        </div>
-      </div>
-      <div className="mt-10">
-        <StatsSkeleton />
       </div>
       <Section title={<SkeletonLine className="h-7 w-40" />}>
         <ElderListSkeleton />

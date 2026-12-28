@@ -55,16 +55,21 @@ export default function ContactForm({ current }: { current: string }) {
         </button>
       </form>
       {saved && (
-        <p className="mt-3 text-sm text-earth-700">
-          ตอนนี้:{" "}
-          <a href={saved} target="_blank" rel="noreferrer" className="break-all underline underline-offset-2">
-            {saved}
-          </a>{" "}
-          ·{" "}
+        <div className="mt-5 text-sm text-earth-700">
+          ปุ่มที่ครอบครัวเห็น (กดลองได้)
+          <a
+            href={saved}
+            target="_blank"
+            rel="noreferrer"
+            className="my-2 flex min-h-12 w-fit items-center rounded-2xl border-2 border-gold-400 px-5 font-medium text-earth-900 transition hover:bg-gold-200"
+          >
+            ติดต่อเรา
+          </a>
+          <span className="break-all">ไปที่ {saved}</span> ·{" "}
           <button type="button" onClick={() => void save("")} className="text-red-700 underline underline-offset-2">
             ลบ
           </button>
-        </p>
+        </div>
       )}
       {msg && (
         <p role="status" className={msg.ok ? "mt-3 text-verified-600" : "mt-3 text-red-700"}>

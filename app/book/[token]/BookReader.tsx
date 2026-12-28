@@ -43,6 +43,8 @@ export type BookReaderProps = {
   chapterUrl: string;
   /** ปุ่มกลับ — คนในครอบครัวกลับไปคลัง คนที่ได้ลิงก์มากลับหน้าแรก */
   backHref?: string;
+  /** หนังสือตัวอย่างที่ยังใช้ไฟล์เสียงทดสอบ — ห้ามบอกว่าเป็นเสียงจริง */
+  sample?: boolean;
 };
 
 /** ชนิดของหน้าในเล่ม */
@@ -61,9 +63,11 @@ export default function BookReader({
   paragraphs,
   chapterUrl,
   backHref = "/",
+  sample = false,
 }: BookReaderProps) {
   /** ขนาดตัวอักษรที่ผู้อ่านเลือก — ผู้สูงอายุอ่านเองบ่อย ต้องขยายได้ */
-  const [zoom, setZoom] = useState(1);
+  // เริ่มที่ขนาดกลาง คนอ่านส่วนใหญ่วัยกลางคนขึ้นไป ปุ่ม ก ก ปรับเล็กหรือใหญ่กว่านี้ได้
+  const [zoom, setZoom] = useState(1.15);
   const [twoUp, setTwoUp] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [pageSize, setPageSize] = useState({ w: 420, h: 594 });
@@ -78,7 +82,9 @@ export default function BookReader({
     const fit = () => {
       const el = stageRef.current;
       if (!el) return;
-      const availW = el.clientWidth;
+      // หัก padding ของเวที ไม่งั้นหน้ากระดาษกว้างเกินที่จริงแล้วเบี้ยวไปทางขวา
+      const cs = getComputedStyle(el);
+      const availW = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       // เผื่อที่ให้แถบเครื่องมือบนและปุ่มล่าง
       const availH = Math.max(380, window.innerHeight - 196);
       const spread = window.innerWidth >= 900;
@@ -263,7 +269,7 @@ export default function BookReader({
   }, [sheet]);
 
   const tool =
-    "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-[#53432e] px-3 text-[12px] text-[#e2d3b4] transition hover:bg-[#2e241a]";
+    "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-paper-400 bg-paper-50 px-4 text-[16px] font-medium text-earth-900 transition hover:border-gold-500 hover:bg-gold-200";
 
   const [shared, setShared] = useState(false);
   const share = async () => {
@@ -286,13 +292,15 @@ export default function BookReader({
     paddingBottom: type.padBottom,
   };
 
+  const playSize = Math.min(36, type.padX - 7);
+
   /* ─────────── ส่วนแสดงผลของหน้าแต่ละชนิด ─────────── */
   const renderPage = (page: Page, index: number) => {
     const no = index + 1;
     if (page.kind === "cover") {
       return (
         <div className="page cover items-center justify-center text-center" style={pageStyle}>
-          <p className="text-[11px] tracking-[0.42em] text-gold-300/70 uppercase">เล่าไว้</p>
+          <p className="text-[15px] tracking-[0.2em] text-gold-300">เล่าไว้</p>
           {/* ยังไม่มีระบบอัปโหลดรูป ใช้อักษรแรกของชื่อในกรอบวงกลมแทนรูปท่าน */}
           <span className="mt-7 grid h-20 w-20 place-items-center rounded-full border-2 border-gold-300/60 font-serif text-4xl text-[#f0e4cc]">
             {elderName.slice(0, 1)}
@@ -300,12 +308,12 @@ export default function BookReader({
           <h1 className="cover__title mt-6 font-serif text-[clamp(28px,6.4vw,44px)] leading-tight">
             {elderName}
           </h1>
-          {relation && <p className="mt-3 text-sm text-[#c9b48c]">{relation}</p>}
-          <p className="mt-10 font-serif text-[clamp(15px,3vw,20px)] text-[#e8d9ba]">
+          {relation && <p className="mt-3 text-[17px] text-[#e8d9ba]">{relation}</p>}
+          <p className="mt-10 font-serif text-[clamp(19px,3.4vw,24px)] text-[#e8d9ba]">
             {chapterTitle}
           </p>
           <div className="cover__rule mt-9 w-full" />
-          <p className="mt-7 text-[11px] leading-relaxed text-[#b3a083]">
+          <p className="mt-7 text-[15px] leading-relaxed text-[#dccba6]">
             เรื่องเล่าด้วยเสียงของท่านเอง
           </p>
         </div>
@@ -321,11 +329,11 @@ export default function BookReader({
             อาจไม่ใช่วันที่ยังได้ฟัง
           </p>
           <div className="mx-auto my-9 h-px w-12 bg-[#cbb79a]" />
-          <p className="max-w-[80%] text-[13px] leading-[1.95] text-[#6b5c48]">
-            หนังสือเล่มนี้เกิดจากการที่มีคนในครอบครัวนั่งลงฟัง{elderName}เล่า
+          <p className="max-w-[80%] text-[15px] leading-[1.9] text-[#574634]">
+            หนังสือเล่มนี้เกิดจากการที่มีคนในครอบครัวนั่งลงฟัง<span className="inline-block">{elderName}</span>เล่า
             แล้วเก็บทุกถ้อยคำไว้ตามที่ท่านพูดจริง
           </p>
-          <p className="mt-8 text-[11px] text-[#9a8a72]">กดที่ย่อหน้าใดก็ได้ เพื่อฟังเสียงของท่าน</p>
+          <p className="mt-8 text-[16px] font-medium text-[#8f6415]">กดย่อหน้าไหนก็ได้ เพื่อฟังเสียงท่าน</p>
           <span className="page__no">{no}</span>
         </div>
       );
@@ -334,12 +342,12 @@ export default function BookReader({
     if (page.kind === "chapter") {
       return (
         <div className="page items-center justify-center text-center" style={pageStyle}>
-          <p className="text-[11px] tracking-[0.34em] text-[#a1917a] uppercase">บทที่หนึ่ง</p>
+          <p className="text-[15px] text-[#6b5945]">บทที่หนึ่ง</p>
           <h2 className="mt-7 font-serif text-[clamp(22px,4.6vw,32px)] leading-snug text-[#241d14]">
             {chapterTitle}
           </h2>
           <div className="mt-8 h-[2px] w-14 rounded-full bg-gradient-to-r from-[#f0cd7c] to-[#b0822f]" />
-          <p className="mt-8 text-[12px] text-[#8a7a63]">{paragraphs.length} ย่อหน้า</p>
+          <p className="mt-8 text-[15px] text-[#6b5945]">{paragraphs.length} ย่อหน้า</p>
           <span className="page__no">{no}</span>
         </div>
       );
@@ -364,15 +372,15 @@ export default function BookReader({
             {page.items.map((p, i) => {
               const can = Boolean(p.audioUrl);
               const on = playing === p.id;
-              // ย่อหน้าแรกของบทไม่ร่น เพราะมีอักษรตัวโตนำอยู่แล้ว ตามธรรมเนียมหนังสือ
+              // ย่อหน้าแรกของบทไม่ร่น ตามธรรมเนียมหนังสือ · ไม่ใช้อักษรตัวโต เพราะมันฉีกพยางค์ไทย ("บ้" กับ "านหลังแรก")
               const lead = page.first && i === 0;
               return (
                 <div key={p.id} className="group relative" style={{ marginBottom: type.gap }}>
                   <p
                     onClick={() => can && play(p)}
+                    data-audio={can || undefined}
                     className={clsx(
                       "font-serif text-[#241d14] transition-colors",
-                      lead && "dropcap",
                       can && "cursor-pointer hover:text-[#5b4420]",
                       on && "rounded-md bg-[#f6e7c4] text-[#3d2c12] shadow-[0_0_0_4px_#f6e7c4]"
                     )}
@@ -398,16 +406,17 @@ export default function BookReader({
                         on
                           ? "bg-[#e3b254] text-[#2c2110] opacity-100"
                           : // เห็นตลอดแบบจาง ๆ — ของเดิมโผล่เฉพาะตอนชี้เมาส์ บนมือถือจึงไม่มีใครรู้ว่าย่อหน้ากดฟังได้
-                            "bg-[#eadcc0] text-[#7d6c53] opacity-70 group-hover:opacity-100 focus-visible:opacity-100"
+                            "bg-[#eadcc0] text-[#5b4420] hover:bg-[#e3cfa3]"
                       )}
                       style={{
-                        left: -Math.round(type.padX * 0.62),
-                        top: Math.round(type.fs * 0.5),
-                        width: Math.round(type.fs * 1.25),
-                        height: Math.round(type.fs * 1.25),
+                        // เต็มขอบกระดาษเท่าที่มี (มือถือราว 32px) กดด้วยนิ้วได้โดยไม่ทับตัวหนังสือ
+                        left: -(playSize + 4),
+                        top: Math.round((type.fs * type.lh - playSize) / 2),
+                        width: playSize,
+                        height: playSize,
                       }}
                     >
-                      {on ? <Pause size={9} /> : <Play size={9} />}
+                      {on ? <Pause size={14} /> : <Play size={14} />}
                     </button>
                   )}
                 </div>
@@ -425,15 +434,21 @@ export default function BookReader({
           <h3 className="font-serif text-[clamp(16px,3.2vw,21px)] text-[#241d14]">
             ฟังเสียงของ{elderName}
           </h3>
-          <p className="mt-2.5 max-w-[78%] text-[12px] leading-[1.9] text-[#6b5c48]">
-            สแกนเพื่อฟังเสียงจริงที่ท่านเล่าเรื่องในบทนี้
-            <br />
-            เสียงนี้ไม่ได้สังเคราะห์ขึ้น เป็นเสียงของท่านเอง
+          <p className="mt-2.5 max-w-[78%] text-[15px] leading-[1.85] text-[#574634]">
+            {sample ? (
+              "สแกนเพื่อลองฟัง บทตัวอย่างนี้ยังใช้ไฟล์เสียงทดสอบ"
+            ) : (
+              <>
+                สแกนเพื่อฟังเสียงจริงที่ท่านเล่าเรื่องในบทนี้
+                <br />
+                เสียงนี้ไม่ได้สังเคราะห์ขึ้น เป็นเสียงของท่านเอง
+              </>
+            )}
           </p>
           <div className="mt-6">
             <QRBox value={chapterUrl} size={Math.min(124, Math.floor(pageSize.w * 0.34))} />
           </div>
-          <p className="mt-8 text-[10.5px] leading-relaxed text-[#9a8a72]">
+          <p className="mt-8 text-[14px] leading-relaxed text-[#6b5945]">
             จัดทำด้วย เล่าไว้
             <br />
             ครอบครัวตรวจและยืนยันเนื้อหาทุกย่อหน้าแล้ว
@@ -446,11 +461,11 @@ export default function BookReader({
     if (page.kind === "colophon") {
       return (
         <div className="page items-center justify-center text-center" style={pageStyle}>
-          <p className="text-[11px] tracking-[0.34em] text-[#a1917a] uppercase">เกี่ยวกับเล่มนี้</p>
-          <p className="mt-6 max-w-[80%] text-[13px] leading-[1.95] text-[#6b5c48]">
-            ทุกย่อหน้าเรียบเรียงจากถ้อยคำที่{elderName}พูดจริง และครอบครัวตรวจทานแล้วก่อนพิมพ์
+          <p className="text-[15px] text-[#6b5945]">เกี่ยวกับเล่มนี้</p>
+          <p className="mt-6 max-w-[80%] text-[15px] leading-[1.9] text-[#574634]">
+            ทุกย่อหน้าเรียบเรียงจากถ้อยคำที่<span className="inline-block">{elderName}</span>พูดจริง และครอบครัวตรวจทานแล้วก่อนพิมพ์
           </p>
-          <p className="mt-6 text-[12px] text-[#9a8a72]">{paragraphs.length} ย่อหน้า · กดย่อหน้าใดก็ได้เพื่อฟังเสียง</p>
+          <p className="mt-6 text-[15px] text-[#6b5945]">{paragraphs.length} ย่อหน้า · กดย่อหน้าใดก็ได้เพื่อฟังเสียง</p>
           <span className="page__no">{no}</span>
         </div>
       );
@@ -504,13 +519,13 @@ export default function BookReader({
           <Link
             href={backHref}
             aria-label="กลับ"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#53432e] text-[#e2d3b4] transition hover:bg-[#2e241a]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-paper-400 bg-paper-50 text-earth-900 transition hover:border-gold-500 hover:bg-gold-200"
           >
             <ArrowLeft size={18} />
           </Link>
           <div className="min-w-0">
-            <p className="truncate font-serif text-[15px] text-[#f0e4cc]">{elderName}</p>
-            <p className="truncate text-[11px] text-[#9d8a6d]">{chapterTitle}</p>
+            <p className="truncate text-[18px] leading-snug font-bold text-earth-900">{elderName}</p>
+            <p className="truncate text-[15px] leading-snug text-earth-700">{chapterTitle}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -520,19 +535,19 @@ export default function BookReader({
             aria-label="เปลี่ยนขนาดตัวอักษร"
             className={tool}
           >
-            <span className="font-serif text-[13px]">ก</span>
-            <span className="font-serif text-[17px]">ก</span>
+            <span className="font-serif text-[15px]">ก</span>
+            <span className="font-serif text-[21px]">ก</span>
           </button>
           <a href={chapterUrl} className={tool} aria-label="ฟังเสียงทั้งบทต่อเนื่อง">
-            <Headphones size={14} />
+            <Headphones size={18} />
             <span className="hidden sm:inline">ฟังทั้งบท</span>
           </a>
           <button type="button" onClick={share} className={tool} aria-label="แชร์หนังสือ">
-            <Share2 size={14} />
+            <Share2 size={18} />
             <span className="hidden sm:inline">{shared ? "คัดลอกลิงก์แล้ว" : "แชร์"}</span>
           </button>
-          <button type="button" onClick={() => window.print()} className={tool} aria-label="สั่งพิมพ์เล่มจริง">
-            <Printer size={14} />
+          <button type="button" onClick={() => window.print()} className={clsx(tool, "max-sm:hidden")} aria-label="สั่งพิมพ์เล่มจริง">
+            <Printer size={18} />
             <span className="hidden sm:inline">พิมพ์</span>
           </button>
         </div>
@@ -543,13 +558,23 @@ export default function BookReader({
         ref={stageRef}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="flex flex-1 items-center justify-center px-3 py-6 sm:px-7"
+        className="flex flex-1 items-center justify-center overflow-x-clip px-3 py-6 sm:px-7"
       >
         {mounted && textPages ? (
           <div
             className={clsx("book", !twoUp && "book--single", twoUp && sheet === 0 && "book--closed",
               twoUp && sheet === maxSheet && "book--finished")}
             style={{ width: bookW, height: pageSize.h }}
+            /*
+             * กดพื้นที่ว่างของหน้ากระดาษ = พลิกหน้า · กดย่อหน้าหรือปุ่ม = ฟังเสียง
+             * ของเดิมเป็นปุ่มใสสองอันวางทับทั้งหน้า กดย่อหน้าแล้วจึงพลิกหน้าแทนที่จะได้ยินเสียงท่าน
+             * คีย์บอร์ดและ screen reader ใช้ปุ่มลูกศรด้านล่างกับปุ่มลูกศรบนแป้นได้อยู่แล้ว
+             */
+            onClick={(e) => {
+              if ((e.target as Element).closest("button, a, [data-audio]")) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              go(e.clientX < r.left + r.width / 2 ? -1 : 1);
+            }}
           >
             <div className="book__spine" />
 
@@ -575,26 +600,9 @@ export default function BookReader({
               );
             })}
 
-            {/* โซนกดพลิก วางทับหน้ากระดาษแต่ไม่บังปุ่มฟังเสียง */}
-            {!atStart && (
-              <button
-                type="button"
-                aria-label="หน้าก่อนหน้า"
-                onClick={() => go(-1)}
-                className="turn-zone turn-zone--prev"
-              />
-            )}
-            {!atEnd && (
-              <button
-                type="button"
-                aria-label="หน้าถัดไป"
-                onClick={() => go(1)}
-                className="turn-zone turn-zone--next"
-              />
-            )}
           </div>
         ) : (
-          <p className="text-sm text-[#8a7862]">กำลังจัดหน้าหนังสือ…</p>
+          <p className="text-earth-700">กำลังจัดหน้าหนังสือ…</p>
         )}
       </div>
 
@@ -605,26 +613,26 @@ export default function BookReader({
           onClick={() => go(-1)}
           disabled={atStart}
           aria-label="หน้าก่อนหน้า"
-          className="grid h-11 w-11 place-items-center rounded-full border border-[#53432e] text-[#e2d3b4] transition enabled:hover:bg-[#2e241a] disabled:opacity-25"
+          className="btn-warm grid h-14 w-14 place-items-center rounded-full transition disabled:opacity-30"
         >
-          <ChevronLeft size={19} />
+          <ChevronLeft size={26} />
         </button>
 
         <div className="text-center">
-          <p className="font-serif text-[13px] text-[#e2d3b4]">
+          <p className="text-[16px] font-semibold text-earth-900 tabular-nums">
             {shownLabel} / {pages.length}
           </p>
           {playing ? (
             <button
               type="button"
               onClick={() => audioRef.current?.pause()}
-              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#e3b254] px-3 py-1 text-[12px] font-medium text-[#2c2110]"
+              className="mt-1 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#e3b254] px-4 text-[15px] font-medium text-[#2c2110]"
             >
-              <Pause size={11} /> กำลังเล่นเสียงของ{elderName} · หยุด
+              <Pause size={14} /> หยุดเสียง{elderName}
             </button>
           ) : (
-            <p className="mt-0.5 flex items-center justify-center gap-1 text-[11px] text-[#a8957a]">
-              <Volume2 size={11} />
+            <p className="mt-0.5 flex items-center justify-center gap-1.5 text-[16px] text-earth-800">
+              <Volume2 size={16} />
               กดย่อหน้าเพื่อฟังเสียง
             </p>
           )}
@@ -635,9 +643,9 @@ export default function BookReader({
           onClick={() => go(1)}
           disabled={atEnd}
           aria-label="หน้าถัดไป"
-          className="grid h-11 w-11 place-items-center rounded-full border border-[#53432e] text-[#e2d3b4] transition enabled:hover:bg-[#2e241a] disabled:opacity-25"
+          className="btn-warm grid h-14 w-14 place-items-center rounded-full transition disabled:opacity-30"
         >
-          <ChevronRight size={19} />
+          <ChevronRight size={26} />
         </button>
       </div>
     </div>

@@ -78,7 +78,10 @@ export default function AudioPlayer({
           out.push(peak);
         }
         const max = Math.max(...out, 0.01);
-        if (!dead) setPeaks(out.map((v) => Math.max(0.08, v / max)));
+        if (dead) return;
+        setPeaks(out.map((v) => Math.max(0.08, v / max)));
+        // ไฟล์ที่เพิ่งอัดไม่มีความยาวในหัวไฟล์ (เบราว์เซอร์บอก Infinity) เวลาจึงค้าง 0:00 ใช้ความยาวที่ถอดได้แทน
+        setDur(audio.duration);
       } catch {
         if (!dead) setPeaks(Array.from({ length: BARS }, () => 0.35));
       }
@@ -179,7 +182,7 @@ export default function AudioPlayer({
         onClick={toggle}
         aria-label={playing ? "หยุด" : label ? `ฟังเสียงต้นฉบับ: ${label}` : "ฟังเสียงต้นฉบับ"}
         className={clsx(
-          "grid shrink-0 place-items-center rounded-full bg-ink-800 text-paper-50 transition hover:bg-ink-700",
+          "grid shrink-0 place-items-center rounded-full btn-warm transition",
           compact ? "h-11 w-11" : "h-12 w-12"
         )}
       >
@@ -196,7 +199,8 @@ export default function AudioPlayer({
         aria-valuemax={100}
         tabIndex={0}
         className={clsx(
-          "flex flex-1 cursor-pointer items-center gap-[2px]",
+          // min-w-0 + ซ่อนแท่งเว้นแท่งบนมือถือ: 56 แท่งรวมช่องว่างกว้างกว่าที่มี แท่งเลยเหลือ 0px มองไม่เห็นคลื่น
+          "flex min-w-0 flex-1 cursor-pointer items-center gap-[2px]",
           compact ? "h-9" : "h-10"
         )}
       >
@@ -204,7 +208,7 @@ export default function AudioPlayer({
           <span
             key={i}
             className={clsx(
-              "flex-1 rounded-full transition-colors",
+              "flex-1 rounded-full transition-colors max-sm:even:hidden",
               i / BARS <= progress ? "bg-gold-500" : "bg-paper-300"
             )}
             style={{ height: `${Math.round(p * 100)}%`, minHeight: 2 }}
@@ -229,7 +233,6 @@ export default function AudioPlayer({
         onPause={() => setPlaying(false)}
         onEnded={onEnded}
         onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDur(e.currentTarget.duration || 0)}
       />
     </div>
   );

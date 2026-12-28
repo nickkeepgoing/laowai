@@ -79,7 +79,7 @@ export default async function DialectPage({
 
       <StatGrid>
         <Stat label="รอตรวจ" value={fmtNum(count("pending"))} use="งานที่ทีมต้องทำ ยิ่งค้างน้อย ข้อมูลยิ่งพร้อมใช้" />
-        <Stat label="รับแล้ว" value={fmtNum(count("accepted"))} use="จำนวนคู่ที่พร้อมส่งออกไปฝึก AI" tone="good" />
+        <Stat label="รับแล้ว" value={fmtNum(count("accepted"))} use="จำนวนคู่ที่พร้อมส่งออกไปฝึก AI" tone={count("accepted") > 0 ? "good" : "plain"} />
         <Stat label="ผูกกับเสียงได้" value={fmtNum(audioReady)} use="คู่ที่ครอบครัวยอมให้ใช้เสียงฝึก AI ด้วย มีค่าที่สุดสำหรับการฝึก" />
         <Stat label="ปัดตก" value={fmtNum(count("rejected"))} use="ถ้าสูงมาก ช่องแก้คำในหน้าตรวจอาจทำให้ครอบครัวเข้าใจผิด" />
       </StatGrid>
@@ -136,6 +136,7 @@ export default async function DialectPage({
           />
           <ExportCard
             title="สำหรับฝึกโมเดล (JSONL)"
+            note="สำหรับโปรแกรมฝึก AI เปิดใน Excel ไม่ได้"
             href="/api/admin/export?kind=dialect&format=jsonl"
             rows={accepted.length}
             includes="ข้อมูลชุดเดียวกัน 1 บรรทัดต่อ 1 คู่"

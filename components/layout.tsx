@@ -53,33 +53,43 @@ export function Page({
   );
 }
 
-/**
- * หัวหน้า — คำทักทาย/หมวด, ชื่อหน้า, คำอธิบาย และปุ่มหลักของหน้า
- * บนมือถือปุ่มลงไปอยู่บรรทัดล่างเต็มความกว้าง จะได้กดด้วยนิ้วโป้งง่าย
- */
+/** แท่งเสียงสีทอง — อยู่เหนือหัวข้อใหญ่ทุกหน้า เห็นแล้วรู้ทันทีว่าตรงนี้คือหัวข้อ */
+export function WaveBars({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={clsx("flex h-8 items-center gap-1.5", className)}>
+      {[12, 22, 32, 18, 26].map((h, i) => (
+        <span key={i} className="w-1.5 rounded-full bg-gold-500" style={{ height: h }} />
+      ))}
+    </span>
+  );
+}
+
+/** ขึ้นบรรทัดใหม่ตรงช่องไฟเท่านั้น — เบราว์เซอร์ตัดคำไทยเองแล้วมักได้ "คะ" หรือ "คุณ" ไปค้างบรรทัดถัดไป */
+export function Phrases({ children }: { children: string }) {
+  return children.split(" ").map((p, i) => (
+    <span key={i}>
+      {i > 0 && " "}
+      <span className="inline-block">{p}</span>
+    </span>
+  ));
+}
+
+/** หัวของทุกหน้าหลังล็อกอิน — แท่งเสียง, หมวด, ชื่อหน้าตัวหนาใหญ่, คำอธิบายหนึ่งบรรทัด */
 export function PageHeader({
   eyebrow,
   title,
   subtitle,
-  actions,
 }: {
   eyebrow?: React.ReactNode;
   title: React.ReactNode;
   subtitle?: React.ReactNode;
-  actions?: React.ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div className="min-w-0">
-        {eyebrow && <p className="text-earth-500">{eyebrow}</p>}
-        <h1 className="mt-1 font-serif text-3xl leading-tight text-earth-900 sm:text-4xl">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="mt-3 max-w-xl text-lg leading-relaxed text-earth-700">{subtitle}</p>
-        )}
-      </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-3">{actions}</div>}
+    <header>
+      <WaveBars className="mb-3" />
+      {eyebrow && <div className="text-lg text-earth-700">{eyebrow}</div>}
+      <h1 className="font-serif text-[2rem] leading-[1.3] text-earth-900 sm:text-[2.6rem]">{title}</h1>
+      {subtitle && <p className="mt-2 text-lg leading-relaxed text-earth-700">{typeof subtitle === "string" ? <Phrases>{subtitle}</Phrases> : subtitle}</p>}
     </header>
   );
 }
@@ -96,7 +106,7 @@ export function Section({
 }) {
   return (
     <section className={clsx("mt-8 sm:mt-10", className)}>
-      {title && <h2 className="mb-4 font-serif text-2xl text-earth-900">{title}</h2>}
+      {title && <h2 className="mb-4 font-serif text-[1.7rem] text-earth-900">{title}</h2>}
       {children}
     </section>
   );

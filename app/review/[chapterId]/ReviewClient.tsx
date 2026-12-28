@@ -29,8 +29,9 @@ import StatPill from "@/components/StatPill";
 import { Button, Card, Notice, inputClass } from "@/components/ui";
 import Sheet from "@/components/Sheet";
 import FeedbackBox from "@/components/FeedbackBox";
-import { Page } from "@/components/layout";
+import { Page, PageHeader, Phrases } from "@/components/layout";
 import { useToast } from "@/components/toast";
+import JourneySteps from "@/components/JourneySteps";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
 import type { Chapter, Clip, Paragraph, Region } from "@/lib/types";
 
@@ -39,6 +40,16 @@ function flaggedFragments(flags: string[]): string[] {
   return flags
     .map((f) => f.match(/["“”'](.+?)["“”']/)?.[1]?.trim())
     .filter((s): s is string => Boolean(s && s.length > 3));
+}
+
+/**
+ * จุดเริ่มของ "หางประโยค" ราว 14 ตัวอักษรที่ผูกให้อยู่บรรทัดเดียวกับไอคอน
+ * ไม่งั้นบรรทัดสุดท้ายเหลือคำเดียวค้างข้างไอคอน · ไม่ตัดหน้าสระ/วรรณยุกต์ที่เกาะตัวก่อนหน้า
+ */
+function tailStart(text: string): number {
+  let i = Math.max(0, text.length - 14);
+  while (i > 0 && /[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/.test(text[i])) i--;
+  return i;
 }
 
 /** ตัดข้อความออกเป็นชิ้น แล้วบอกว่าชิ้นไหนต้องไฮไลต์ */
@@ -102,7 +113,9 @@ export default function ReviewClient({
     return m;
   }, [clips]);
 
-  const flaggedCount = chapter.paragraphs.filter((p) => p.flags.length > 0).length;
+  const flaggedCount = chapter.paragraphs.filter(
+    (p) => p.flags.length > 0,
+  ).length;
 
   /** คลิกย่อหน้า → เล่นเสียงต้นฉบับที่วินาทีที่ประโยคนั้นมา */
   function playParagraph(p: Paragraph) {
@@ -114,12 +127,17 @@ export default function ReviewClient({
     announce(`กำลังเล่นเสียงต้นฉบับของย่อหน้านี้ ${clip.question}`);
   }
 
+  function startEdit(p: Paragraph) {
+    setEditing(p.id);
+    setDraft(p.text);
+  }
+
   async function saveParagraph(id: string) {
     setBusy(true);
     setErr(null);
     try {
       const next = chapter.paragraphs.map((p) =>
-        p.id === id ? { ...p, text: draft.trim(), flags: [] } : p
+        p.id === id ? { ...p, text: draft.trim(), flags: [] } : p,
       );
       const res = await fetch("/api/chapter", {
         method: "PATCH",
@@ -179,7 +197,7 @@ export default function ReviewClient({
       if (json.chapter) setChapter(json.chapter);
       setPairs((n) => Math.max(0, n - (json.removedCorrections ?? 0)));
       success(
-        `ลบแล้ว — ย่อหน้าในหนังสือหายไป ${json.removedParagraphs} ย่อหน้า และข้อมูลการแก้คำ ${json.removedCorrections ?? 0} รายการ`
+        `ลบแล้ว — ย่อหน้าในหนังสือหายไป ${json.removedParagraphs} ย่อหน้า และข้อมูลการแก้คำ ${json.removedCorrections ?? 0} รายการ`,
       );
     } catch (e) {
       setErr(e instanceof Error ? e.message : "ลบไม่สำเร็จ");
@@ -188,12 +206,31 @@ export default function ReviewClient({
     }
   }
 
+  const approveButton = (
+    <Button
+      size="lg"
+     
+      className="max-lg:w-full"
+      onClick={approve}
+      disabled={busy}
+    >
+      {busy ? (
+        <>
+          <Loader2 size={18} className="animate-spin" /> กำลังบันทึก…
+        </>
+      ) : (
+        <>
+          <Check size={18} /> ตรวจแล้ว ยืนยันเนื้อหานี้
+        </>
+      )}
+    </Button>
+  );
+
   return (
     <Page width="read">
-      <header className="mb-6">
-        <p className="text-sm text-earth-500">ครอบครัวตรวจก่อนพิมพ์</p>
-        <h1 className="font-serif text-3xl text-earth-900">{chapter.title}</h1>
-        <p className="mt-1 text-earth-700">เรื่องของ{elderName}</p>
+      <JourneySteps at={approved ? 4 : 2} className="mb-7" />
+      <div className="mb-6">
+        <PageHeader eyebrow={`เรื่องของ${elderName}`} title={chapter.title} subtitle={approved ? "ยืนยันแล้ว เปิดหนังสือหรือแก้เพิ่มได้" : "อ่านทวน ตรงไหนไม่ใช่ก็แก้ได้ แล้วกดยืนยัน"} />
 
         <div className="mt-4 flex flex-wrap gap-2">
           <StatPill
@@ -204,9 +241,9 @@ export default function ReviewClient({
           {flaggedCount > 0 && (
             <StatPill label="ต้องตรวจ" value={flaggedCount} tone="warn" />
           )}
-          <StatPill label="คู่คำภาษาถิ่นที่เก็บได้" value={pairs} />
+          {pairs > 0 && <StatPill label="คำถิ่นที่คุณช่วยแก้" value={pairs} />}
         </div>
-      </header>
+      </div>
 
       {flaggedCount > 0 && (
         <div className="mb-5">
@@ -225,9 +262,17 @@ export default function ReviewClient({
         </div>
       )}
 
-      {/* ── บทหนังสือ ── */}
-      <Card>
-        <div className="space-y-5">
+      {/* ── บทหนังสือ: อ่านต่อเนื่องเหมือนหน้าหนังสือ กล่องมีเฉพาะย่อหน้าที่ต้องตรวจ ── */}
+      <Card className="max-sm:p-4">
+        <p className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-paper-300 pb-3 text-earth-700">
+          <span className="inline-flex items-center gap-1.5">
+            <Volume2 size={16} aria-hidden /> ฟังเสียงจริง
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Pencil size={15} aria-hidden /> แก้ข้อความ
+          </span>
+        </p>
+        <div className="space-y-3">
           {chapter.paragraphs.map((p) => {
             const frags = flaggedFragments(p.flags);
             const anchor = paragraphAudioAnchor(p, byId);
@@ -236,11 +281,11 @@ export default function ReviewClient({
             return (
               <div
                 key={p.id}
-                className={`rounded-xl border p-4 transition ${
+                className={
                   p.flags.length > 0
-                    ? "border-warn-500/40 bg-warn-900/10"
-                    : "border-paper-300 hover:border-paper-300"
-                }`}
+                    ? "rounded-xl border border-warn-500/40 bg-warn-900/10 p-4"
+                    : undefined
+                }
               >
                 {isEditing ? (
                   <div className="space-y-3">
@@ -250,25 +295,64 @@ export default function ReviewClient({
                       onChange={(e) => setDraft(e.target.value)}
                     />
                     <div className="flex gap-2">
-                      <Button size="sm" onClick={() => saveParagraph(p.id)} disabled={busy}>
+                      <Button
+                        size="sm"
+                        onClick={() => saveParagraph(p.id)}
+                        disabled={busy}
+                      >
                         <Check size={14} /> บันทึก
                       </Button>
-                      <Button size="sm" variant="quiet" onClick={() => setEditing(null)}>
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        onClick={() => setEditing(null)}
+                      >
                         <X size={14} /> ยกเลิก
                       </Button>
                     </div>
                   </div>
                 ) : (
                   <>
-                    <p className="font-serif text-lg leading-relaxed text-earth-900">
-                      {splitByFragments(p.text, frags).map((part, i) =>
+                    <p className="text-xl leading-[1.8] text-earth-900">
+                      {splitByFragments(
+                        p.flags.length
+                          ? p.text
+                          : p.text.slice(0, tailStart(p.text)),
+                        frags,
+                      ).map((part, i) =>
                         part.warn ? (
                           <Highlight key={i} level="warn" reason={p.flags[0]}>
                             {part.text}
                           </Highlight>
                         ) : (
-                          <span key={i}>{part.text}</span>
-                        )
+                          <span key={i}>{keepRepeat(part.text)}</span>
+                        ),
+                      )}
+                      {/* ปุ่มต่อท้ายบรรทัด ไม่กินแถวเพิ่ม · -my ให้เป้ากดสูง 44px โดยไม่ดันบรรทัด */}
+                      {p.flags.length === 0 && (
+                        <span className="whitespace-nowrap">
+                          {keepRepeat(p.text.slice(tailStart(p.text)))}
+                          <span className="-my-3 ml-1 inline-flex align-middle text-earth-500">
+                            {anchor && (
+                              <button
+                                type="button"
+                                onClick={() => playParagraph(p)}
+                                aria-label="ฟังเสียงจริงของย่อหน้านี้"
+                                className="grid h-11 w-11 place-items-center rounded-full hover:bg-paper-200 hover:text-earth-900"
+                              >
+                                <Volume2 size={18} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => startEdit(p)}
+                              aria-label="แก้ข้อความของย่อหน้านี้"
+                              className="grid h-11 w-11 place-items-center rounded-full hover:bg-paper-200 hover:text-earth-900"
+                            >
+                              <Pencil size={16} />
+                            </button>
+                          </span>
+                        </span>
                       )}
                     </p>
 
@@ -279,38 +363,37 @@ export default function ReviewClient({
                             key={i}
                             className="flex items-start gap-2 text-sm text-warn-900"
                           >
-                            <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                            <AlertTriangle
+                              size={14}
+                              className="mt-0.5 shrink-0"
+                            />
                             {f}
                           </li>
                         ))}
                       </ul>
                     )}
 
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      {anchor && (
+                    {p.flags.length > 0 && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {anchor && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => playParagraph(p)}
+                            title={`เล่นที่ ${(anchor.startMs / 1000).toFixed(1)} วินาที`}
+                          >
+                            <Volume2 size={14} /> ฟังเสียงจริง
+                          </Button>
+                        )}
                         <Button
                           size="sm"
-                          variant="ghost"
-                          onClick={() => playParagraph(p)}
-                          title={`เล่นที่ ${(anchor.startMs / 1000).toFixed(1)} วินาที`}
+                          variant="quiet"
+                          onClick={() => startEdit(p)}
                         >
-                          <Volume2 size={14} /> ฟังเสียงต้นฉบับของย่อหน้านี้
+                          <Pencil size={14} /> แก้ข้อความ
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="quiet"
-                        onClick={() => {
-                          setEditing(p.id);
-                          setDraft(p.text);
-                        }}
-                      >
-                        <Pencil size={14} /> แก้ข้อความ
-                      </Button>
-                      <span className="text-xs text-earth-500">
-                        อ้างอิง {p.claimIds.length} ข้อจากเสียงจริง
-                      </span>
-                    </div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -320,7 +403,11 @@ export default function ReviewClient({
       </Card>
 
       {/* ── เสียงต้นฉบับ + แก้คำที่ถอดผิด ── */}
-      <h2 className="mt-9 mb-3 font-serif text-xl text-earth-900">เสียงต้นฉบับทั้งหมด</h2>
+      <h2 className="mt-12 font-serif text-[1.7rem] text-earth-900">เสียงต้นฉบับทั้งหมด</h2>
+      <p className="mt-1 mb-5 text-earth-700">
+        ถ้าท่านเผลอเล่าเรื่องที่ไม่อยากให้บันทึก กด &quot;ลืมเรื่องนี้&quot; แล้วหายทั้งเสียง ข้อความ
+        และย่อหน้าในหนังสือ
+      </p>
       <div className="space-y-4">
         {clips.map((clip) => (
           <ClipCard
@@ -336,40 +423,44 @@ export default function ReviewClient({
       </div>
 
       {/* ── ยืนยัน ── */}
-      <Card className="mt-9">
-        <h2 className="flex items-center gap-2 font-serif text-xl text-earth-900">
-          <ShieldCheck size={20} className="text-verified-400" /> ยืนยันก่อนทำหนังสือ
+      <Card className="mt-12">
+        <h2 className="flex items-center gap-2.5 font-serif text-[1.7rem] text-earth-900">
+          <ShieldCheck size={26} className="text-verified-600" />
+          {approved ? "เสร็จแล้ว หนังสือพร้อมเปิด" : "ยืนยันก่อนทำหนังสือ"}
         </h2>
         <p className="mt-2 text-earth-700">
-          AI ไม่มีสิทธิ์พิมพ์อะไรเองทั้งสิ้น หนังสือจะสร้างได้เมื่อคนในครอบครัวกดยืนยันเท่านั้น
+          {approved
+            ? `ในหน้าหนังสือกดแชร์ให้พี่น้องฟังเสียงของ${elderName}ได้เลย`
+            : "AI ไม่มีสิทธิ์พิมพ์อะไรเอง หนังสือจะเกิดเมื่อคนในครอบครัวกดยืนยันเท่านั้น"}
         </p>
 
         {approved ? (
           <div className="mt-5 flex flex-wrap items-center gap-4">
+            {/* มือถือมีปุ่มนี้ในแถบล่างแล้ว */}
             <a
               href={`/book/${chapter.shareToken}`}
-              className="inline-flex items-center gap-2 rounded-xl bg-ink-800 px-6 py-3.5 text-lg font-medium text-paper-50 hover:bg-gold-300"
+              className="hidden items-center gap-2 rounded-2xl btn-warm px-6 py-3.5 text-lg font-medium transition lg:inline-flex"
             >
               <BookOpen size={18} /> เปิดหนังสือ
             </a>
             <span className="break-all text-sm text-earth-500">
               {siteUrl}/book/{chapter.shareToken}
             </span>
+            <a
+              href={`/interview/${chapter.sessionId}`}
+              className="inline-flex min-h-12 items-center font-medium text-gold-600 underline underline-offset-4"
+            >
+              เล่าเรื่องต่อไป
+            </a>
+            <a
+              href="/library"
+              className="inline-flex min-h-12 items-center text-earth-700 underline underline-offset-4"
+            >
+              กลับหน้าหลัก
+            </a>
           </div>
         ) : (
-          <div className="mt-5">
-            <Button size="lg" onClick={approve} disabled={busy}>
-              {busy ? (
-                <>
-                  <Loader2 size={18} className="animate-spin" /> กำลังยืนยัน…
-                </>
-              ) : (
-                <>
-                  <Check size={18} /> ตรวจแล้ว ยืนยันเนื้อหานี้
-                </>
-              )}
-            </Button>
-          </div>
+          <div className="mt-5 hidden lg:block">{approveButton}</div>
         )}
       </Card>
       {/* ช่วงที่เพิ่งผ่านทั้งเส้นทางมาคือช่วงที่จำได้ชัดที่สุดว่าตรงไหนติดขัด */}
@@ -378,6 +469,27 @@ export default function ReviewClient({
           <FeedbackBox page="review" sessionId={chapter.sessionId} />
         </div>
       )}
+      {/*
+       * มือถือ: ปุ่มยืนยันอยู่กับนิ้วโป้งตลอด ไม่ต้องเลื่อนหาท้ายหน้า
+       * ใช้ class bottom-tabs เพื่อให้หน้าเผื่อที่ด้านล่างเอง แถบแท็บปกติถูกซ่อนในหน้านี้ (lib/chrome.ts)
+       */}
+      <div
+        className="bottom-tabs no-print fixed inset-x-0 bottom-0 z-50 border-t border-paper-300 bg-paper-50/97 px-4 pt-2.5 lg:hidden"
+        style={{
+          paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))",
+        }}
+      >
+        {approved ? (
+          <a
+            href={`/book/${chapter.shareToken}`}
+            className="flex min-h-14 items-center justify-center gap-2 rounded-2xl btn-warm text-lg font-medium"
+          >
+            <BookOpen size={18} /> เปิดหนังสือ
+          </a>
+        ) : (
+          approveButton
+        )}
+      </div>
       {/*
        * ยืนยันการลบ — แทน window.confirm() ที่แสดงได้แค่ข้อความเปล่า
        * การลบนี้ลบพร้อมกัน 4 ชั้นและกู้คืนไม่ได้ ครอบครัวควรเห็นเป็นรายการว่าจะเสียอะไรบ้าง
@@ -401,7 +513,11 @@ export default function ReviewClient({
             >
               <Trash2 size={18} /> ลบถาวร
             </Button>
-            <Button variant="ghost" size="lg" onClick={() => setPendingDelete(null)}>
+            <Button
+              variant="ghost"
+              size="lg"
+              onClick={() => setPendingDelete(null)}
+            >
               เก็บไว้ก่อน
             </Button>
           </>
@@ -425,6 +541,9 @@ export default function ReviewClient({
     </Page>
   );
 }
+
+/** "ๆ" ต้องอยู่ติดคำที่มันซ้ำ ห้ามขึ้นต้นบรรทัด */
+const keepRepeat = (t: string) => t.replaceAll(" ๆ", "\u00a0ๆ");
 
 /* ───────────────── การ์ดเสียง 1 คลิป + ฟอร์มแก้คำที่ถอดผิด ───────────────── */
 
@@ -479,27 +598,30 @@ function ClipCard({
 
   return (
     <Card>
-      <p className="mb-3 text-earth-700">{clip.question}</p>
+      <h3 className="mb-4 text-xl leading-snug text-earth-900"><Phrases>{clip.question}</Phrases></h3>
       <AudioPlayer
         ref={registerPlayer}
         src={clip.audioUrl}
         clipId={clip.id}
         label={clip.question}
       />
-      <p className="mt-3 text-sm leading-relaxed text-earth-700">{clip.transcript}</p>
-
-      <details className="group mt-4">
-        <summary className="cursor-pointer text-sm text-gold-300 hover:text-gold-400">
-          AI ถอดคำไหนผิด? ช่วยแก้ให้เราหน่อย
+      <details className="group mt-2">
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-gold-600 underline underline-offset-4">
+          อ่านที่ AI ถอดได้ และแก้คำที่ผิด
         </summary>
+        <p className="mt-1 leading-relaxed text-earth-800">
+          {clip.transcript}
+        </p>
         <div className="mt-3 space-y-3 rounded-xl border border-paper-300 bg-paper-200 p-4">
-          <p className="text-xs text-earth-500">
-            ทุกคำที่คุณแก้ทำให้เราถอดเสียงภาษาถิ่นได้แม่นขึ้นสำหรับครอบครัวอื่น
-            — เราเก็บเฉพาะคู่ข้อความ ไม่เก็บเสียงและไม่เก็บชื่อ
+          <p className="text-sm text-earth-700">
+            ทุกคำที่คุณแก้ทำให้เราถอดเสียงภาษาถิ่นได้แม่นขึ้นสำหรับครอบครัวอื่น —
+            เราเก็บเฉพาะคู่ข้อความ ไม่เก็บเสียงและไม่เก็บชื่อ
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-xs text-earth-500">AI ถอดว่า</span>
+              <span className="mb-1 block text-sm text-earth-700">
+                AI ถอดว่า
+              </span>
               <input
                 className={inputClass}
                 value={wrong}
@@ -508,7 +630,9 @@ function ClipCard({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-earth-500">ที่จริงท่านพูดว่า</span>
+              <span className="mb-1 block text-sm text-earth-700">
+                ที่จริงท่านพูดว่า
+              </span>
               <input
                 className={inputClass}
                 value={right}
@@ -518,7 +642,7 @@ function ClipCard({
             </label>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2 text-xs text-earth-700">
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-earth-700">
             <input
               type="checkbox"
               checked={optIn}
@@ -526,8 +650,8 @@ function ClipCard({
               className="mt-0.5"
             />
             <span>
-              ยินยอมให้เก็บช่วงเสียงของคำนี้ไว้พัฒนาการถอดเสียงภาษาถิ่นด้วย
-              (ไม่ติ๊กก็ช่วยเราได้ เพราะเราเก็บคู่ข้อความอยู่แล้ว)
+              ยินยอมให้เก็บช่วงเสียงของคำนี้ไว้พัฒนาการถอดเสียงภาษาถิ่นด้วย (ไม่ติ๊กก็ช่วยเราได้
+              เพราะเราเก็บคู่ข้อความอยู่แล้ว)
             </span>
           </label>
 
@@ -539,19 +663,22 @@ function ClipCard({
             >
               {sending ? "กำลังเก็บ…" : "ส่งคำที่แก้"}
             </Button>
-            {saved && <span className="text-xs text-verified-400">{saved}</span>}
+            {saved && (
+              <span className="text-sm text-earth-800">{saved}</span>
+            )}
           </div>
         </div>
       </details>
 
-      <div className="mt-4 border-t border-paper-300 pt-3">
-        <Button size="sm" variant="danger" onClick={onForget} disabled={busy}>
-          ลืมเรื่องนี้ทั้งหมด
-        </Button>
-        <p className="mt-2 text-xs text-earth-500">
-          ถ้าท่านเผลอเล่าเรื่องที่ไม่อยากให้บันทึก กดนี่แล้วหายทั้งเสียง ข้อความ และย่อหน้าในหนังสือ
-        </p>
-      </div>
+      <Button
+        size="sm"
+        variant="quiet"
+        className="-ml-3 text-red-700"
+        onClick={onForget}
+        disabled={busy}
+      >
+        <Trash2 size={14} /> ลืมเรื่องนี้
+      </Button>
     </Card>
   );
 }

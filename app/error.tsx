@@ -40,7 +40,7 @@ export default function GlobalError({
           <button
             type="button"
             onClick={reset}
-            className="inline-flex min-h-14 items-center gap-2 rounded-2xl bg-ink-800 px-7 font-medium text-paper-50 transition hover:bg-ink-700"
+            className="inline-flex min-h-14 items-center gap-2 rounded-2xl btn-warm px-7 font-medium transition"
           >
             <RefreshCw size={18} /> ลองใหม่
           </button>

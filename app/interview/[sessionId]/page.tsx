@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { getSession, listTopics } from "@/lib/store";
+import { getSession, listChaptersOfSession, listClips, listTopics } from "@/lib/store";
+import { clipsForTopic } from "@/lib/journey";
 import { runtimeMode } from "@/lib/env";
+import { currentUser } from "@/lib/supabase/server";
 import InterviewClient from "./InterviewClient";
 
 /**
@@ -24,20 +26,25 @@ export default async function InterviewPage({
       <main className="mx-auto max-w-xl px-4 py-20 text-center">
         <h1 className="font-serif text-2xl text-earth-900">ไม่พบการสัมภาษณ์นี้</h1>
         <p className="mt-3 text-earth-700">
-          อาจเป็นเพราะเซิร์ฟเวอร์รีสตาร์ท (โหมดเก็บข้อมูลในหน่วยความจำ) หรือลิงก์ไม่ถูกต้อง
+          ลิงก์อาจไม่ครบ หรือเรื่องนี้อยู่ในอีกบัญชีหนึ่ง ลองเปิดจากคลังความทรงจำดูนะคะ
         </p>
         <Link
-          href="/interview/new"
-          className="mt-6 inline-block rounded-xl bg-ink-800 px-5 py-2.5 font-medium text-paper-50"
+          href="/library"
+          className="mt-6 inline-block rounded-2xl btn-warm px-5 py-3 font-medium"
         >
-          เริ่มใหม่
+          ไปคลังความทรงจำ
         </Link>
       </main>
     );
   }
 
-  const topics = await listTopics();
+  const [topics, clips, chapters] = await Promise.all([
+    listTopics(),
+    listClips(sessionId),
+    listChaptersOfSession(sessionId),
+  ]);
   const chosen = topics.find((t) => t.id === (topic ?? session.topic)) ?? topics[0];
 
-  return <InterviewClient session={session} topic={chosen} mode={runtimeMode()} />;
+  return <InterviewClient session={session} topic={chosen} draftId={chapters.find((c) => c.title === chosen.title && !c.approved)?.id}
+      initialClips={clipsForTopic(clips, chosen.title, topics, chapters)} homeHref={(await currentUser()) ? "/library" : "/"} mode={runtimeMode()} />;
 }

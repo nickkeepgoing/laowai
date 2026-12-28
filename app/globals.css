@@ -36,7 +36,8 @@
   --color-earth-900: #211a12;
   --color-earth-800: #3a2e20;
   --color-earth-700: #574634;
-  --color-earth-500: #83705a;
+  /* คำอธิบายประกอบ เข้มพอให้วัยกลางคนอ่านได้ไม่ต้องเพ่ง (≈6.5:1) */
+  --color-earth-500: #6b5945;
   --color-earth-400: #a08d76;
 
   /* ── พื้น ── */
@@ -65,6 +66,8 @@
   --color-gold-300: #f0cd7c;
   --color-gold-400: #e3b254;
   --color-gold-500: #c9953a;
+  /* ทองสำหรับ "ตัวหนังสือ" บนพื้นกระดาษ คอนทราสต์ ≥4.5:1 · ทอง 200–500 ใช้เป็นพื้น/ไอคอนเท่านั้น */
+  --color-gold-600: #8f6415;
 
   /**
    * ── สีสำหรับปุ่มหลัก ──
@@ -88,8 +91,10 @@
   --color-warn-500: #d97706;
   --color-warn-900: #5c3703;
 
-  --font-sans: var(--font-plex-thai), system-ui, sans-serif;
-  --font-serif: var(--font-trirong), Georgia, serif;
+  --font-sans: var(--font-plex-thai), var(--font-plex-latin), system-ui, sans-serif;
+  /* หัวเรื่องในแอปใช้ Anuphan (ตัวหนาไม่มีหัว อ่านง่าย ดูทันสมัย) · หนังสือ /book ยังใช้ Trirong ตัวมีเชิง */
+  --font-serif: var(--font-anuphan-thai), var(--font-anuphan-latin), var(--font-plex-thai), system-ui, sans-serif;
+  --font-book: var(--font-trirong-thai), var(--font-trirong-latin), Georgia, serif;
 
   /* ── ขั้นตัวอักษรเล็ก — ยกขึ้นจากค่าเริ่มต้นของ Tailwind ──
    *
@@ -163,6 +168,41 @@ body {
  */
 :where(h1, h2, h3) {
   letter-spacing: -0.01em;
+  /* ตัดบรรทัดให้สมดุล ไม่ให้เหลือคำเดียวโดด ๆ บรรทัดล่าง */
+  /* -style เท่านั้น: text-wrap เฉย ๆ จะเปิดการขึ้นบรรทัดกลับมา ทำให้ truncate ใช้ไม่ได้ทั้งเว็บ */
+  text-wrap-style: balance;
+}
+
+/* ย่อหน้าสั้น ๆ: ไม่ให้คำสุดท้ายตกไปอยู่บรรทัดใหม่คำเดียว */
+/* จอแคบ: pretty ยังทิ้งคำไทยสั้น ๆ ค้างบรรทัดท้าย balance เฉลี่ยความยาวบรรทัดแทน
+ * เฉพาะในแอปกับหน้าแรก · หน้าหนังสือต้องเรียงเต็มบรรทัดเหมือนเล่มจริง */
+@media (max-width: 40rem) {
+  :is(.app-shell, .landing) :where(p, li, dd) {
+    text-wrap-style: balance;
+  }
+}
+
+:where(p, li, dd, label, summary, button, a) {
+  text-wrap-style: pretty;
+}
+
+.font-serif {
+  font-weight: 600;
+}
+
+/*
+ * หัวเรื่องทุกตัวในแอปใช้ฟอนต์หัวเรื่องเดียวกัน — ของเดิมบางหัว (เช่น "ท่านคือใคร" ในหน้าเริ่มสัมภาษณ์)
+ * ไม่ได้ใส่ font-serif จึงเป็นฟอนต์เนื้อหาบางเฉียบ ปนกับหัวอื่นที่หนา ดูไม่เป็นชุดเดียวกัน
+ * ยกเว้นหน้าหนังสือ ซึ่งใช้ตัวมีเชิงของตัวเอง
+ */
+body:not(:has(.book-reader)) :where(h1, h2, h3) {
+  font-family: var(--font-serif);
+  font-weight: 600;
+}
+
+/* ในแอป: หัวข้อหน้าและหัวข้อส่วนต้องหนากว่าข้อความทุกตัวบนจอ แยกออกได้ในแวบเดียว */
+.app-shell :is(h1, h2) {
+  font-weight: 700;
 }
 
 h1 {
@@ -243,6 +283,39 @@ body:has(.app-shell) {
 }
 
 /* ป้ายเล็กหัวหมวด — ยืมจากหน้า landing แนว fintech ที่ใช้ป้าย "Key Features" */
+/* ปุ่มหลัก — ทองอุ่น ตัวอักษรเข้ม
+ * ของเดิมเป็นกรมท่าเข้มจัด เจ้าของโปรเจกต์บอกว่าหนักและไม่เข้ากับโทนกระดาษทอง
+ * กติกาเดียว: ปุ่มหลักของครอบครัวเป็นทองทุกหน้า · หน้าแอดมินเป็นกรมท่า จะได้รู้ว่าอยู่คนละที่กัน
+ * รูปทรง: ปุ่ม = มุมมน rounded-2xl · ชิปตัวเลือก = แคปซูล rounded-full */
+.btn-warm {
+  background: linear-gradient(180deg, #f4d68c 0%, #e3b254 100%);
+  color: var(--color-earth-900);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 10px 24px -12px rgba(140, 104, 58, 0.75);
+}
+.btn-warm:hover {
+  background: linear-gradient(180deg, #f7df9f 0%, #e9bd63 100%);
+}
+
+.admin-shell .btn-warm {
+  background: var(--color-ink-800);
+  color: var(--color-paper-50);
+  box-shadow: none;
+}
+.admin-shell .btn-warm:hover {
+  background: var(--color-ink-700);
+}
+
+/* ตารางที่กว้างกว่าจอ: เงาที่ขอบบอกว่าเลื่อนดูต่อได้ และหายไปเองเมื่อเลื่อนสุด (ไม่ใช้ JS) */
+.scroll-hint {
+  background:
+    linear-gradient(90deg, #fffefb 40%, transparent) left / 3rem 100% no-repeat local,
+    linear-gradient(270deg, #fffefb 40%, transparent) right / 3rem 100% no-repeat local,
+    linear-gradient(90deg, rgba(87, 70, 52, 0.28), transparent) left / 0.9rem 100% no-repeat scroll,
+    linear-gradient(270deg, rgba(87, 70, 52, 0.28), transparent) right / 0.9rem 100% no-repeat scroll;
+}
+
 .pill-badge {
   display: inline-flex;
   align-items: center;
@@ -482,7 +555,7 @@ body:has(dialog[open]) {
 }
 
 .text-gradient-gold {
-  background: linear-gradient(100deg, #f8e3ad 0%, #e3b254 45%, #f0cd7c 100%);
+  background: linear-gradient(100deg, #7a530d 0%, #946714 55%, #8f6415 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -532,6 +605,8 @@ body:has(dialog[open]) {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* ภาพที่ขยับวนต้องหยุดจริง ไม่ใช่วนเร็วจนกะพริบ */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -548,4 +623,56 @@ body:has(.admin-shell) {
 }
 body:has(.admin-shell) > header {
   display: none;
+}
+
+/* ───────────────── หน้าแรก ─────────────────
+ * จอแรกมีลูกเล่นชิ้นเดียว คือคลื่นเสียงที่บานเป็นภาพ (LandingHero) ช้าและหยุดเองได้
+ * ใต้จอแรกลงไปอยู่นิ่งทั้งหมด เน้นอ่านง่าย — ขยับเยอะแล้วคนที่เข้าบ่อยจะรำคาญ
+ * (ฉากวาดกับพาสเทล = เหมือนการ์ตูน · ไม่มีลูกเล่นเลย = จืด เจ้าของโปรเจกต์ไม่เอาทั้งคู่)
+ */
+/* ข้อความในหน้าแรกสั้นทุกชิ้น เฉลี่ยบรรทัดเสมอ คำสุดท้ายจะไม่ตกไปอยู่บรรทัดใหม่คำเดียว */
+.landing :where(p, dt, dd, span, h2, h3) {
+  text-wrap-style: balance;
+}
+.hero-glow {
+  background:
+    radial-gradient(42rem 26rem at 12% 62%, rgba(255, 208, 138, 0.75), transparent 70%),
+    radial-gradient(46rem 28rem at 88% 40%, rgba(250, 214, 122, 0.7), transparent 70%),
+    linear-gradient(180deg, #fffaf0 0%, #fdeec9 68%, var(--color-paper-50) 100%);
+}
+/* ลายตารางจาง ๆ ใต้แสง จางหายไปก่อนถึงขอบ */
+.hero-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.75) 1px, transparent 1px) 0 0 / 100% 4.5rem,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.75) 1px, transparent 1px) 50% 0 / 4.5rem 100%;
+  mask-image: radial-gradient(70% 65% at 50% 40%, #000 20%, transparent);
+}
+.hero-word {
+  /* เผื่อที่ให้สระบนล่าง ไม่งั้นสีไล่เฉดถูกตัดขอบ */
+  padding: 0.2em 0.06em;
+  font-weight: 700;
+  background: linear-gradient(100deg, #8a5a12 0%, #c98a1d 45%, #a8590f 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-card {
+  position: absolute;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 1.25rem;
+  background: var(--color-paper-50);
+  box-shadow: 0 24px 48px -20px rgba(96, 66, 20, 0.45);
+  animation: fade-in 1.2s 1.6s ease-out both;
+}
+.fade-in {
+  animation: fade-in 1.2s ease-out both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }

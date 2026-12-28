@@ -14,7 +14,7 @@ import { forbidden, redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { ADMIN_EMAILS, hasSupabase } from "./env";
 import { DEV_EMAIL_COOKIE, currentUser } from "./supabase/server";
-import { isTeamMember } from "./store";
+import { teamRole } from "./store";
 
 /**
  * หลักฐานว่าผ่านด่านแล้ว — สร้างได้จากไฟล์นี้เท่านั้น
@@ -26,7 +26,7 @@ declare const adminBrand: unique symbol;
 export type Admin = {
   email: string;
   userId: string;
-  /** อยู่ใน ADMIN_EMAILS (ตั้งที่ Vercel) — เพิ่ม/ลบคนในทีมได้ · ทีมงานที่ถูกเชิญเข้ามาทำไม่ได้ */
+  /** เจ้าของ — เพิ่ม/เอาออก/เปลี่ยนสิทธิ์คนในทีมได้ (ADMIN_EMAILS หรือ role = owner ในตาราง) */
   owner: boolean;
   readonly [adminBrand]: true;
 };
@@ -65,8 +65,10 @@ const check = cache(async (): Promise<Check> => {
 
   if (!email) return { kind: "forbidden" };
   // เจ้าของมาจาก env (กู้คืนได้เสมอแม้ฐานข้อมูลพัง) · ทีมงานที่ถูกเชิญมาจากตาราง admin_members
-  const owner = ADMIN_EMAILS.includes(email);
-  if (!owner && !(await isTeamMember(email))) return { kind: "forbidden" };
+  // เจ้าของ = อยู่ใน ADMIN_EMAILS (ทางสำรองตอนตั้งระบบครั้งแรก) หรือถูกตั้งเป็นเจ้าของจากหน้าทีมงาน
+  const role = ADMIN_EMAILS.includes(email) ? "owner" : await teamRole(email);
+  if (!role) return { kind: "forbidden" };
+  const owner = role === "owner";
   return { kind: "ok", admin: { email, userId, owner } as Admin };
 });
 

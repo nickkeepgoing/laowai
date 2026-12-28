@@ -13,12 +13,8 @@
 import { NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/env";
-
-/** กัน open redirect — ยอมเฉพาะ path ภายในเว็บเราเท่านั้น */
-function safeNext(v: unknown): string {
-  const s = String(v ?? "/library");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/library";
-}
+import { safeNext } from "@/lib/chrome";
+import { authErrorThai, loginUrl } from "@/lib/auth-error";
 
 export async function POST(req: Request) {
   const form = await req.formData();
@@ -29,7 +25,7 @@ export async function POST(req: Request) {
   const client = await supabaseServer();
   if (!client) {
     return NextResponse.redirect(
-      `${origin}/login?error=${encodeURIComponent("ยังไม่ได้ตั้งค่า Supabase")}`,
+      loginUrl(origin, { error: "ยังไม่ได้ตั้งค่า Supabase", next }),
       { status: 303 }
     );
   }
@@ -43,9 +39,7 @@ export async function POST(req: Request) {
     });
     if (error || !data?.url) {
       return NextResponse.redirect(
-        `${origin}/login?error=${encodeURIComponent(
-          error?.message ?? "เปิดหน้าเข้าสู่ระบบด้วย Google ไม่ได้"
-        )}`,
+        loginUrl(origin, { error: authErrorThai(error?.message), next }),
         { status: 303 }
       );
     }
@@ -55,7 +49,7 @@ export async function POST(req: Request) {
   const email = String(form.get("email") ?? "").trim();
   if (!email) {
     return NextResponse.redirect(
-      `${origin}/login?error=${encodeURIComponent("กรุณากรอกอีเมล")}`,
+      loginUrl(origin, { error: "กรุณากรอกอีเมล", next }),
       { status: 303 }
     );
   }
@@ -67,12 +61,12 @@ export async function POST(req: Request) {
 
   if (error) {
     return NextResponse.redirect(
-      `${origin}/login?error=${encodeURIComponent(error.message)}`,
+      loginUrl(origin, { error: authErrorThai(error.message), next }),
       { status: 303 }
     );
   }
 
-  return NextResponse.redirect(`${origin}/login?sent=${encodeURIComponent(email)}`, {
+  return NextResponse.redirect(loginUrl(origin, { sent: email, next }), {
     status: 303,
   });
 }

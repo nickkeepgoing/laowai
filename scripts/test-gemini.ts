@@ -43,7 +43,7 @@ if (!apiKey) {
   process.exit(1);
 }
 
-const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 const mimeType = MIME[extname(file).toLowerCase()] ?? "audio/mpeg";
 const bytes = readFileSync(file);
 
@@ -66,7 +66,7 @@ const res = await ai.models.generateContent({
   ],
   config: {
     temperature: 0.2,
-    thinkingConfig: { thinkingBudget: 0 },
+    ...(/2\.5-flash$/.test(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     responseMimeType: "application/json",
     responseSchema: ANALYZE_SCHEMA,
   },

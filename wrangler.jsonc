@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "laowai",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "laowai" }],
+  "observability": { "enabled": true },
+  // เสียงเป็นเรื่องส่วนตัว ค่าลับทั้งหมดใส่ด้วย `npx wrangler secret put ชื่อ` ห้ามเขียนไว้ในไฟล์นี้
+  // ต้องใช้แพ็กเกจ Workers Paid: แพ็กเกจฟรีให้ CPU 10 มิลลิวินาทีต่อครั้ง ไม่พอสำหรับหน้าเว็บนี้
+  "limits": { "cpu_ms": 30000 }
+}

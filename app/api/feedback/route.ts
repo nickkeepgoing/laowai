@@ -6,12 +6,15 @@
  */
 
 import { NextResponse } from "next/server";
+import { guard } from "@/lib/guard";
 import { saveFeedback } from "@/lib/store";
 
 const PAGES = ["library", "review"];
 
 export async function POST(req: Request) {
   try {
+    const denied = await guard(req, "feedback", 20, 10 * 60_000);
+    if (denied) return denied;
     const body = await req.json();
     const n = Number(body.rating);
     const rating = Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;

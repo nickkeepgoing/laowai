@@ -104,7 +104,7 @@ export default async function AdminHome({
             label="หนังสือที่ครอบครัวยืนยัน"
             value={fmtNum(total.approved)}
             use="ตัวชี้วัดหลัก: ครอบครัวได้หนังสือจริงกี่เล่ม"
-            tone="good"
+            tone={total.approved > 0 ? "good" : "plain"}
           />
         </StatGrid>
       </div>
@@ -169,7 +169,7 @@ export default async function AdminHome({
         <Table head={["ภาค", "ผู้เล่า", "คลิป", "นาทีเสียง", "บท", "ยืนยันแล้ว", "คู่คำถิ่น"]}>
           {regions.map((r) => (
             <tr key={r.region}>
-              <td>{r.region === "unknown" ? "ไม่ได้ระบุ" : REGION_LABEL[r.region]}</td>
+              <td>{r.region === "unknown" ? "ไม่ได้ระบุ" : REGION_LABEL[r.region].replace("ภาค", "")}</td>
               <td className="tabular-nums">{fmtNum(r.sessions)}</td>
               <td className="tabular-nums">{fmtNum(r.clips)}</td>
               <td className="tabular-nums">{fmtNum(r.audioMinutes, 1)}</td>
