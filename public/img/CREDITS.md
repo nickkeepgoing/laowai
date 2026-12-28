@@ -8,6 +8,8 @@
 |---|---|
 | `granddaughter.webp` | https://unsplash.com/photos/o7UdmqD_Sq0 |
 | `photo-album.webp` | https://unsplash.com/photos/N6pFPf65q50 |
+| `krathong.webp` | https://unsplash.com/photos/atT4LDr69Ko |
+| `old-town.webp` | https://unsplash.com/photos/qppLWWH3XE0 |
 | `old-photos.webp` | https://unsplash.com/photos/jtKMyOjH9tc |
 | `grandpa-smile.webp` | https://unsplash.com/photos/vectnOQ4U1k |
 | `grandpa-baby.webp` | https://unsplash.com/photos/_7l2FS4FicM |

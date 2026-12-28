@@ -1,15 +1,32 @@
 import Link from "next/link";
-import { ArrowRight, Check, EyeOff, MessageCircleHeart, Mic, MicOff, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowRight, EyeOff, MessageCircleHeart, Mic, MicOff, Plus, Trash2, TriangleAlert } from "lucide-react";
 import SiteFooter from "@/components/SiteFooter";
 import { DEMO_BOOK } from "@/lib/chrome";
 import type { Topic } from "@/lib/types";
 import LandingHero from "./LandingHero";
-import { QuestionPicker, StepTour } from "./LandingParts";
+import { Compare, QuestionPicker, StepTour } from "./LandingParts";
 
 const H2 = "font-serif text-[1.8rem] leading-[1.35] text-earth-900 sm:text-[2.4rem] sm:leading-[1.3]";
 const H3 = "font-serif text-2xl leading-snug text-earth-900 sm:text-[1.75rem]";
 const LEAD = "mt-2 max-w-2xl text-lg text-earth-700";
-const TILE = "flex min-w-0 flex-col overflow-hidden rounded-3xl p-6 sm:p-8 lg:min-h-[20rem]";
+const TILE = "flex min-w-0 flex-col overflow-hidden rounded-3xl border border-paper-300 bg-paper-50 p-6 sm:p-7 lg:min-h-[21rem]";
+
+const CARDS = [
+  ["work", "floating-market", "คุณยายสวมงอบพายเรือขายผักในตลาดน้ำ", "50% 30%", "ท่านผ่านอะไรมาบ้างกว่าจะถึงวันนี้"],
+  ["recipe", "cooking", "คุณยายนั่งเด็ดผักหน้าบ้าน", "50% 30%", "สูตรประจำบ้านที่ไม่เคยจดไว้"],
+  ["parenting", "grandpa-boy", "คุณตาอุ้มหลานชาย", "60% 20%", "ให้ลูกได้ยินจากปากปู่ย่าตายาย"],
+  ["festival", "krathong", "หญิงสาวกำลังลอยกระทงริมน้ำ", "60% 50%", "งานบุญและเทศกาลสมัยท่านยังเด็ก"],
+  ["olddays", "old-town", "ตึกแถวเก่าริมถนนในเมืองไทย", "50% 50%", "บ้านเมืองที่เปลี่ยนไปในความทรงจำ"],
+] as const;
+
+/** ภาพในจอแรก คู่กับหัวข้อที่จะดึงคำถามมาโชว์ */
+const HERO: [string, string, [number, number], string][] = [
+  ["childhood", "granddaughter", [0.6, 0.2], "หลานสาวนั่งซบคุณยายบนโซฟาที่บ้าน ยิ้มให้กล้องทั้งคู่"],
+  ["work", "floating-market", [0.5, 0.33], "คุณยายสวมงอบพายเรือขายผักในตลาดน้ำ"],
+  ["parenting", "grandpa-baby", [0.5, 0.25], "คุณปู่อุ้มหลานหัวเราะอยู่ในสวน"],
+  ["festival", "krathong", [0.5, 0.5], "หญิงสาวกำลังลอยกระทงริมน้ำ"],
+  ["olddays", "photo-album", [0.5, 0.5], "มือของผู้สูงอายุถืออัลบั้มภาพเก่า"],
+];
 
 /**
  * หน้าแรก — คนอ่านคือคนที่ "มีท่านให้ถาม": ลูกวัยทำงาน พ่อแม่ที่มีลูกเล็ก และหลานวัยเรียน
@@ -28,15 +45,21 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
     return t && q ? [{ topicId: t.id, topic: t.title, text: q.text }] : [];
   });
 
+  const photos = HERO.flatMap(([id, img, pos, alt]) => {
+    const t = topics.find((x) => x.id === id);
+    const q = t?.questions.find((x) => !x.sensitive);
+    return t && q ? [{ img, pos, alt, topicId: t.id, topic: t.title, text: q.text }] : [];
+  });
+
   return (
     <main className="landing">
-      <LandingHero />
+      <LandingHero photos={photos} />
 
       {/* ครอบตั้งแต่ใต้จอแรกลงไป แถบปุ่มล่าง (sticky) จึงไม่ซ้ำกับปุ่มใหญ่บนจอแรก */}
       <div>
       {/* ── ตัวเลขจริงจากในแอป (ไม่ใช่จำนวนผู้ใช้ ซึ่งยังไม่มี) ── */}
-      <section aria-label="สรุปสั้น ๆ" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 lg:pt-24">
-        <dl className="grid grid-cols-2 border-y border-paper-300 lg:grid-cols-4">
+      <section aria-label="สรุปสั้น ๆ" className="mx-auto max-w-6xl px-4 sm:px-6">
+        <dl className="grid grid-cols-2 border-b border-paper-300 lg:grid-cols-4">
           {[
             [`${total} คำถาม`, "เตรียมไว้ให้พร้อมอ่าน"],
             [`${topics.length} หัวข้อ`, "ตั้งแต่วัยเด็กถึงวันนี้"],
@@ -56,107 +79,83 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
 
       {/* ── ทำยังไง ── */}
       <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16 sm:px-6 sm:pt-24">
-        <h2 className={H2}>ใช้งานอย่างไร</h2>
-        <p className={LEAD}>สี่ขั้นตอน หยุดเมื่อไรระบบจำไว้ให้ กลับมาทำต่อได้ทันที</p>
+        <h2 className={H2}>
+          <span className="inline-block">จากคำถามแรก</span> <span className="inline-block">ถึงหนังสือหนึ่งเล่ม</span>
+        </h2>
+        <p className={LEAD}>มีสี่ขั้นตอน พักเมื่อไรก็ได้ ระบบจำไว้ให้</p>
         <StepTour />
       </section>
 
       {/* ── ต่างตรงไหน ── */}
-      <section id="proof" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16 sm:px-6 sm:pt-24">
-        <h2 className={H2}>ต่างจากอัดเสียงเก็บไว้เองอย่างไร</h2>
-        <p className={LEAD}>ไฟล์เสียงมักไม่มีใครเปิดฟังซ้ำ หนังสือที่กดฟังได้เปิดอ่านกันได้ทั้งบ้าน</p>
+      <section id="proof" className="mt-16 scroll-mt-16 bg-paper-200 py-16 sm:mt-24 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid items-center gap-8 lg:grid-cols-[0.75fr_1.25fr] lg:gap-14">
+            <div>
+              <h2 className={H2}>ไฟล์เสียงเก็บไว้ หนังสือเปิดอ่านได้</h2>
+              <p className={LEAD}>อ่านถึงย่อหน้าไหน กดฟังเสียงท่านตรงนั้นได้เลย ไม่ต้องไล่หาในไฟล์ยาวเป็นชั่วโมง</p>
+              <Link
+                href={DEMO_BOOK}
+                className="mt-3 inline-flex min-h-12 w-fit items-center gap-2 font-medium text-gold-600 underline-offset-6 hover:underline"
+              >
+                เปิดเล่มตัวอย่าง <ArrowRight size={18} />
+              </Link>
+            </div>
+            <Compare />
+          </div>
 
-        <div className="mt-8 grid gap-4 sm:mt-10 lg:grid-cols-5 lg:gap-5">
-          <div className={`${TILE} bg-paper-200 lg:col-span-3`}>
-            <h3 className={H3}>อ่านย่อหน้าไหน กดฟังตรงนั้น</h3>
-            <p className="mt-2 max-w-md text-lg text-earth-700">เสียงจริงของท่านอยู่ข้างทุกย่อหน้า ไม่ต้องไล่หาในไฟล์ยาวเป็นชั่วโมง</p>
-            <Link
-              href={DEMO_BOOK}
-              className="mt-2 inline-flex min-h-12 w-fit items-center gap-2 font-medium text-gold-600 underline-offset-6 hover:underline"
-            >
-              เปิดเล่มตัวอย่าง <ArrowRight size={18} />
-            </Link>
-            {/* ภาพจริงจากหน้าหนังสือตัวอย่าง */}
-            <div className="elev-3 mx-auto mt-5 -mb-20 w-full max-w-xl overflow-hidden rounded-xl border-8 border-paper-50 sm:-mb-28">
-              {/* ขยายเกินกรอบนิดหนึ่ง ตัดขอบปกสีเข้มออก */}
+          <div className="mt-6 grid gap-4 lg:mt-10 lg:grid-cols-3 lg:gap-5">
+            <div className={TILE}>
+              <h3 className={H3}>ตรวจกับเสียงจริง</h3>
+              <p className="mt-2 text-lg text-earth-700">ถ้า AI เขียนเกินจากที่ท่านเล่า ระบบจะขึ้นสีเตือนให้คุณแก้หรือลบ</p>
+              <p aria-hidden className="mt-auto pt-6 font-book text-lg leading-loose text-earth-900">
+                ยายตื่นตีห้าไปช่วยแม่หาบขนม และ
+                <mark className="mark-sweep px-1 text-warn-900">รักช่วงเวลานั้นที่สุด</mark>
+                <span className="mt-1.5 flex items-center gap-2 font-sans text-base text-warn-900">
+                  <TriangleAlert size={18} className="shrink-0" /> ไม่มีคำนี้ในเสียงท่าน
+                </span>
+              </p>
+            </div>
+
+            <div className={TILE}>
+              <h3 className={H3}>มีคำถามต่อให้ทันที</h3>
+              <p className="mt-2 text-lg text-earth-700">ท่านเล่าจบ ระบบเสนอคำถามต่อจากเรื่องที่เพิ่งเล่า</p>
+              <div aria-hidden className="mt-auto space-y-3 pt-6 text-[1.05rem] text-earth-900">
+                <p className="chat-in w-fit rounded-2xl rounded-bl-md bg-paper-200 px-4 py-2.5">ตอนเด็กยายหาบขนมกล้วยไปขาย</p>
+                <p className="chat-in chat-late ml-auto w-fit rounded-2xl rounded-br-md bg-gold-200 px-4 py-2.5">ขนมกล้วยสูตรนั้นทำยังไงคะ</p>
+              </div>
+            </div>
+
+            <div className="relative flex min-h-[21rem] min-w-0 flex-col justify-end overflow-hidden rounded-3xl">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/img/book-sample.jpg"
-                alt="หนังสือตัวอย่างเปิดอยู่สองหน้า มีปุ่มฟังเสียงข้างทุกย่อหน้า"
+                src="/img/family-meal.webp"
+                alt="ครอบครัวช่วยกันจัดอาหารบนโต๊ะกลม"
                 width={1200}
-                height={855}
+                height={800}
                 loading="lazy"
-                className="h-auto w-full scale-[1.09]"
+                className="absolute inset-0 h-full w-full object-cover object-[60%_70%]"
               />
-            </div>
-          </div>
-
-          <div className={`${TILE} border border-paper-300 bg-paper-50 lg:col-span-2`}>
-            <h3 className={H3}>ตรวจทานกับเสียงจริง</h3>
-            <p className="mt-2 text-lg text-earth-700">ข้อความที่ AI เขียนไม่ตรงกับเสียงท่านจะมีสีเตือน ให้คุณแก้หรือลบก่อนเป็นหนังสือ</p>
-            <div aria-hidden className="mt-auto space-y-3 text-[1.02rem] text-earth-900 max-lg:mt-6">
-              <div className="rounded-2xl border border-paper-300 p-4">
-                บ้านหลังแรกของยายอยู่ริมคลองบางปะกง
-                <span className="mt-2.5 flex items-center gap-2 text-sm text-verified-600">
-                  <Check size={17} className="shrink-0" /> ตรงกับเสียงท่าน
-                </span>
+              <div className="relative bg-gradient-to-t from-black/85 via-black/60 to-transparent p-6 pt-24 text-white sm:p-7 sm:pt-24">
+                <h3 className="font-serif text-2xl leading-snug">ส่งต่อได้ทั้งบ้าน</h3>
+                <p className="mt-2 text-lg text-white/90">ส่งลิงก์ในกลุ่ม LINE เปิดได้โดยไม่ต้องโหลดแอป</p>
               </div>
-              <div className="rounded-2xl border border-warn-500/50 p-4 leading-loose">
-                ยายตื่นตีห้าไปช่วยแม่หาบขนม และ
-                <mark className="rounded bg-warn-200 px-1 text-warn-900">รักช่วงเวลานั้นที่สุด</mark>
-                <span className="mt-1.5 flex items-center gap-2 text-sm text-warn-900">
-                  <TriangleAlert size={17} className="shrink-0" /> ไม่มีคำนี้ในเสียงท่าน
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className={`${TILE} border border-paper-300 bg-paper-50 lg:col-span-2`}>
-            <h3 className={H3}>มีคำถามต่อให้ทันที</h3>
-            <p className="mt-2 text-lg text-earth-700">ท่านเล่าจบ ระบบเสนอคำถามต่อจากเรื่องนั้น บทสนทนาไม่สะดุด</p>
-            <div aria-hidden className="mt-auto space-y-3 text-[1.02rem] text-earth-900 max-lg:mt-6">
-              <p className="w-fit max-w-[88%] rounded-2xl rounded-bl-md bg-paper-200 px-4 py-2.5">ตอนเด็กยายหาบขนมกล้วยไปขาย</p>
-              <p className="ml-auto w-fit max-w-[88%] rounded-2xl rounded-br-md bg-gold-200 px-4 py-2.5">ขนมกล้วยสูตรนั้นทำยังไงคะ</p>
-            </div>
-          </div>
-
-          <div className="relative flex min-h-[24rem] min-w-0 flex-col justify-end overflow-hidden rounded-3xl lg:col-span-3 lg:min-h-[22rem]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/img/family-meal.webp"
-              alt="ครอบครัวช่วยกันจัดอาหารบนโต๊ะกลม"
-              width={1200}
-              height={800}
-              loading="lazy"
-              className="absolute inset-0 h-full w-full object-cover object-[50%_70%]"
-            />
-            <div className="relative bg-gradient-to-t from-black/85 via-black/60 to-transparent p-6 pt-28 text-white sm:p-8 sm:pt-32">
-              <h3 className="font-serif text-2xl leading-snug sm:text-[1.75rem]">แบ่งปันให้ทั้งครอบครัว</h3>
-              <p className="mt-2 max-w-lg text-lg text-white/90">ส่งลิงก์ในกลุ่ม LINE ของบ้าน เปิดได้เลยไม่ต้องโหลดแอป และยกเลิกลิงก์ได้ทุกเมื่อ</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ── เหมาะกับบ้านเราไหม ── */}
-      <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 sm:pt-24">
-        <h2 className={H2}>เลือกเรื่องที่อยากเริ่มฟัง</h2>
-        <p className={LEAD}>แต่ละหัวข้อมีคำถามเตรียมไว้ให้แล้ว</p>
-        <ul className="mt-8 grid gap-3 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
-          {(
-            [
-              ["อยากรู้ว่าท่านผ่านอะไรมา", "work", "floating-market", "คุณยายสวมงอบพายเรือขายผักในตลาดน้ำ", "50% 30%"],
-              ["อยากให้ลูกได้ยินเสียงปู่ย่า", "parenting", "grandpa-boy", "คุณตาอุ้มหลานชาย", "50% 20%"],
-              ["อยากมีเรื่องคุยกับท่าน", "friends", "grandpa-baby", "คุณปู่อุ้มหลานหัวเราะอยู่ในสวน", "62% 40%"],
-              ["อยากเก็บสูตรของท่านไว้", "recipe", "cooking", "คุณยายนั่งเด็ดผักหน้าบ้าน", "50% 30%"],
-            ] as const
-          ).map(([why, id, img, alt, pos]) => {
+      {/* ── เหมาะกับบ้านเราไหม ── จอใหญ่: ชี้แผ่นไหนแผ่นนั้นกางออก · จอเล็ก: ปัดดูทีละแผ่น */}
+      <section className="mx-auto max-w-6xl pt-16 sm:px-6 sm:pt-24">
+        <h2 className={`${H2} max-sm:px-4`}>อยากฟังเรื่องไหนก่อน</h2>
+        <p className={`${LEAD} max-sm:px-4`}>แตะเรื่องที่สนใจ มีคำถามเตรียมไว้ให้แล้ว</p>
+        <ul className="fan mt-8 flex gap-3 max-lg:snap-x max-lg:overflow-x-auto max-lg:pb-3 max-sm:px-4 sm:mt-10 lg:h-[30rem]">
+          {CARDS.map(([id, img, alt, pos, why]) => {
             const t = topics.find((x) => x.id === id);
             return (
-              <li key={id} className="rise">
+              <li key={id} className="max-lg:w-[72%] max-lg:shrink-0 max-lg:snap-center max-lg:sm:w-[40%]">
                 <Link
                   href={t ? `/interview/new?topic=${t.id}` : "/interview/new"}
-                  className="group relative flex aspect-[16/11] flex-col justify-end overflow-hidden rounded-3xl sm:aspect-[4/5]"
+                  className="relative flex h-full flex-col justify-end overflow-hidden rounded-3xl max-lg:aspect-[4/5]"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -165,12 +164,12 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
                     width={900}
                     height={1200}
                     loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                    className="absolute inset-0 h-full w-full object-cover"
                     style={{ objectPosition: pos }}
                   />
-                  <span className="relative bg-gradient-to-t from-black/85 via-black/55 to-transparent p-5 pt-20 text-white">
+                  <span className="relative block bg-gradient-to-t from-black/85 via-black/50 to-transparent p-5 pt-24 text-white">
                     <span className="block font-serif text-xl leading-snug">{t?.title ?? "เริ่มเก็บเรื่อง"}</span>
-                    <span className="mt-1 block text-white/90">{why}</span>
+                    <span className="fan-more mt-1 block text-white/90">{why}</span>
                   </span>
                 </Link>
               </li>
@@ -189,7 +188,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             width={1000}
             height={1500}
             loading="lazy"
-            className="h-72 w-full object-cover object-[50%_22%] sm:h-96 lg:h-full"
+            className="blinds-view h-72 w-full object-cover object-[50%_22%] sm:h-96 lg:h-full"
           />
           <div className="p-6 sm:p-10 lg:p-14">
             <h2 className={H2}>

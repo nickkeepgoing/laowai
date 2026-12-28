@@ -620,24 +620,12 @@ body:has(.admin-shell) > header {
 }
 
 /* ───────────────── หน้าแรก ─────────────────
- * เรียบ เป็นทางการ ภาพถ่ายเป็นตัวเล่า พื้นขาวครีม ทองใช้เฉพาะปุ่มและจุดเน้น
- * (เคยลองฉากวาดกับบล็อกพาสเทล เจ้าของโปรเจกต์บอกว่าเหมือนการ์ตูน ไม่เข้ากับงาน)
+ * ภาพถ่ายเป็นตัวเล่า ลูกเล่นทุกชิ้นมาจากเรื่องเดียวกัน คือแท่งเสียงที่เปิดออกเป็นภาพ
+ * (ฉากวาดกับบล็อกพาสเทล = เหมือนการ์ตูน · เรียบล้วนไม่มีลูกเล่น = จืด เจ้าของโปรเจกต์ไม่เอาทั้งคู่)
  */
 /* ข้อความในหน้าแรกสั้นทุกชิ้น เฉลี่ยบรรทัดเสมอ คำสุดท้ายจะไม่ตกไปอยู่บรรทัดใหม่คำเดียว */
 .landing :where(p, dt, dd, span, h2, h3) {
   text-wrap-style: balance;
-}
-.wave-bar {
-  transform-origin: center;
-  animation: wave-bar 1.3s ease-in-out infinite alternate;
-}
-@keyframes wave-bar {
-  from {
-    transform: scaleY(0.45);
-  }
-  to {
-    transform: scaleY(1);
-  }
 }
 .screen-in {
   animation: screen-in 0.45s ease-out;
@@ -661,5 +649,159 @@ body:has(.admin-shell) > header {
 @keyframes rise {
   from {
     transform: translateY(24px);
+  }
+}
+.hero-glow {
+  background:
+    radial-gradient(42rem 26rem at 12% 62%, rgba(255, 208, 138, 0.75), transparent 70%),
+    radial-gradient(46rem 28rem at 88% 40%, rgba(250, 214, 122, 0.7), transparent 70%),
+    linear-gradient(180deg, #fffaf0 0%, #fdeec9 68%, var(--color-paper-50) 100%);
+}
+/* ลายตารางจาง ๆ ใต้แสง จางหายไปก่อนถึงขอบ */
+.hero-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.75) 1px, transparent 1px) 0 0 / 100% 4.5rem,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.75) 1px, transparent 1px) 50% 0 / 4.5rem 100%;
+  mask-image: radial-gradient(70% 65% at 50% 40%, #000 20%, transparent);
+}
+.hero-word {
+  /* เผื่อที่ให้สระบนล่าง ไม่งั้นสีไล่เฉดถูกตัดขอบ */
+  padding: 0.2em 0.06em;
+  font-weight: 700;
+  background: linear-gradient(100deg, #8a5a12 0%, #c98a1d 45%, #a8590f 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.hero-card {
+  position: absolute;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 1.25rem;
+  background: rgba(255, 253, 248, 0.88);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 48px -20px rgba(96, 66, 20, 0.45);
+  rotate: var(--tilt);
+  translate: calc(var(--mx, 0) * var(--d) * 1px) calc(var(--my, 0) * var(--d) * 1px);
+  transition: translate 0.5s ease-out;
+  animation: hero-card 0.8s 1.3s cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+}
+@keyframes hero-card {
+  from {
+    transform: translateY(26px) scale(0.94);
+    opacity: 0;
+  }
+}
+/* คำถามค่อย ๆ ปรากฏจากซ้ายไปขวา เหมือนกำลังถอดเสียง */
+.write-in {
+  animation: write-in 0.9s 0.25s ease-out both;
+}
+@keyframes write-in {
+  from {
+    clip-path: inset(-20% 100% -20% 0);
+  }
+  to {
+    clip-path: inset(-20% 0 -20% 0);
+  }
+}
+/* ภาพเปิดออกเป็นซี่ — 29px กว้างกว่าช่อง 28px นิดหนึ่ง ตอนจบจึงไม่เหลือเส้นรอยต่อ */
+@property --slat {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 29px;
+}
+.blinds,
+.blinds-view {
+  mask-image: repeating-linear-gradient(90deg, #000 0 var(--slat), transparent var(--slat) 28px);
+}
+.blinds {
+  animation: blinds 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+@keyframes blinds {
+  from {
+    --slat: 0px;
+  }
+  to {
+    --slat: 29px;
+  }
+}
+/* ลากเทียบ */
+@property --cut {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+.compare-auto {
+  transition: --cut 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.compare-top {
+  clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+}
+.compare-line {
+  left: var(--cut);
+}
+.compare:has(:focus-visible) {
+  outline: 3px solid var(--color-gold-500);
+  outline-offset: 3px;
+}
+.mark-sweep {
+  border-radius: 4px;
+  background: linear-gradient(var(--color-warn-200), var(--color-warn-200)) no-repeat 0 0 / 100% 100%;
+}
+/* แผ่นภาพหัวข้อ: แผ่นแรกกางไว้ก่อน ชี้หรือกด Tab ไปแผ่นไหน แผ่นนั้นกางแทน */
+@media (min-width: 64rem) {
+  .fan > li {
+    flex: 1 1 0;
+    min-width: 0;
+    transition: flex-grow 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .fan-more {
+    width: 17rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .fan:not(:has(li:hover, li:focus-within)) > li:first-child,
+  .fan > li:is(:hover, :focus-within) {
+    flex-grow: 2.9;
+  }
+  .fan:not(:has(li:hover, li:focus-within)) > li:first-child .fan-more,
+  .fan > li:is(:hover, :focus-within) .fan-more {
+    opacity: 1;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .blinds-view {
+      animation: blinds linear both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 40%;
+    }
+    .mark-sweep {
+      animation: mark-sweep linear both;
+      animation-timeline: view();
+      animation-range: cover 20% cover 45%;
+    }
+    .chat-in {
+      animation: chat-in ease-out both;
+      animation-timeline: view();
+      animation-range: cover 8% cover 24%;
+    }
+    .chat-late {
+      animation-range: cover 22% cover 38%;
+    }
+  }
+}
+@keyframes mark-sweep {
+  from {
+    background-size: 0 100%;
+  }
+}
+@keyframes chat-in {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
   }
 }

@@ -134,8 +134,8 @@ export default function NavBar({
   return (
     <header
       className={clsx(
-        "no-print fixed inset-x-0 top-0 z-50 border-b bg-paper-50/95 backdrop-blur-xl transition-[transform,border-color] duration-300",
-        scrolled || open ? "border-paper-300" : "border-transparent",
+        "no-print fixed inset-x-0 top-0 z-50 border-b transition-[transform,border-color,background-color] duration-300",
+        scrolled || open ? "border-paper-300 bg-paper-50/95 backdrop-blur-xl" : "border-transparent",
         hidden && !open && "-translate-y-full",
       )}
     >
