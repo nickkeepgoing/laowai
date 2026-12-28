@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, ClipboardCheck, Mic, UserPlus } from "lucide-reac
 import { Suspense } from "react";
 import clsx from "clsx";
 import { Progress } from "@/components/ui";
-import { Page } from "@/components/layout";
+import { Page, PageHeader, Phrases } from "@/components/layout";
 import FeedbackBox from "@/components/FeedbackBox";
 import { HomeBodySkeleton } from "@/components/skeletons";
 import { currentUser } from "@/lib/supabase/server";
@@ -23,6 +23,7 @@ import JourneySteps from "@/components/JourneySteps";
 import AskNext from "./AskNext";
 import RevokeLink from "./RevokeLink";
 import TopicIcon from "@/components/TopicIcon";
+import TopicTile from "@/components/TopicTile";
 
 export const metadata = { title: "หน้าหลัก — เล่าไว้" };
 
@@ -81,10 +82,7 @@ export default async function DashboardPage() {
   if (sessions.length === 0) {
     return (
       <Page width="app">
-        <Greeting
-          muted={`${greet} ${hello}`}
-          strong="เริ่มเก็บเรื่องแรกของท่าน"
-        />
+        <PageHeader eyebrow={`${greet} ${hello}`} title="เริ่มเก็บเรื่องแรกของท่าน" />
         <StartCard topics={topics} />
         <p className="mt-6 text-center">
           <Link
@@ -101,10 +99,7 @@ export default async function DashboardPage() {
   /* ───────── มีข้อมูลแล้ว ───────── */
   return (
     <Page width="app">
-      <Greeting
-        muted={`${greet} ${hello}`}
-        strong="มาทำต่อกันค่ะ"
-      />
+      <PageHeader eyebrow={`${greet} ${hello}`} title="มาทำต่อกันค่ะ" />
 
       <Suspense fallback={<HomeBodySkeleton />}>
         <LibraryBody userId={user.id} sessions={sessions} topics={topics} />
@@ -120,75 +115,54 @@ export default async function DashboardPage() {
 
 /* ═══════════════════════ ชิ้นส่วนของหน้า ═══════════════════════ */
 
-/**
- * คำทักทาย — สั้นและเล็กกว่าเดิม (ของเดิมเป็น hero ใหญ่ + ฟองคำพูด + โลโก้ ซึ่งผู้ทดสอบบอกว่าไม่เห็นความสำคัญ)
- * ปุ่ม "เล่าเรื่องใหม่" อยู่ในแถบบน (จอคอม) และปุ่มไมค์กลางแท็บล่าง (มือถือ) จึงไม่ต้องมีซ้ำตรงนี้
- */
-function Greeting({
-  muted,
-  strong,
-  sub,
-}: {
-  muted: string;
-  strong: string;
-  sub?: string;
-}) {
+/** ภาพข้างการ์ดใหญ่ — บนมือถืออยู่เหนือข้อความ บนคอมอยู่ขวา ไม่มีตัวหนังสือทับบนรูป */
+function SidePhoto({ src, alt, at = "50% 30%" }: { src: string; alt: string; at?: string }) {
   return (
-    <header className="flex items-start justify-between gap-4">
-      <div className="min-w-0">
-        <p className="text-earth-500">{muted}</p>
-        <h1 className="mt-1 font-serif text-3xl leading-tight text-earth-900 sm:text-4xl">
-          {strong}
-        </h1>
-        {sub && (
-          <p className="mt-3 max-w-xl text-lg leading-relaxed text-earth-700">
-            {sub}
-          </p>
-        )}
-      </div>
-    </header>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/img/${src}.webp`}
+      alt={alt}
+      width={900}
+      height={600}
+      className="h-44 w-full object-cover sm:h-56 md:order-last md:h-full md:min-h-72"
+      style={{ objectPosition: at }}
+    />
   );
 }
 
 /**
- * การ์ดเริ่มอัด — ปุ่มไมค์ใหญ่ทางซ้าย หัวข้อชีวิตทางขวา อยู่ในการ์ดเดียว
+ * เริ่มอัด — ปุ่มไมค์ใหญ่ปุ่มเดียวข้างภาพถ่าย แล้วตามด้วยหัวข้อเป็นการ์ดภาพ
  * กดไมค์ = เริ่มเลยโดยไม่ต้องเลือก · กดหัวข้อ = เริ่มโดยเปิดคำถามหัวข้อนั้นไว้ให้
  */
 function StartCard({ topics }: { topics: Topic[] }) {
   return (
-    <section className="app-card mt-6 grid gap-6 p-5 sm:p-7 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
-      <Link
-        href="/interview/new"
-        className="group flex items-center gap-4 md:flex-col md:gap-3 md:text-center"
-      >
-        <span className="grid h-20 w-20 shrink-0 place-items-center rounded-full btn-warm ring-8 ring-gold-200/60 transition group-hover:scale-105 md:h-28 md:w-28">
-          <Mic size={36} />
-        </span>
-        <span>
-          <span className="block text-xl font-semibold text-earth-900">
-            เริ่มอัดเสียงเลย
-          </span>
-          <span className="block text-earth-500">ใช้เวลาไม่ถึงนาทีก็เริ่มได้</span>
-        </span>
-      </Link>
+    <>
+      <section className="app-card mt-6 grid overflow-hidden md:grid-cols-[1.15fr_1fr]">
+        <SidePhoto src="granddaughter" alt="หลานสาวนั่งซบไหล่คุณยาย" />
+        <div className="p-6 sm:p-9">
+          <Link href="/interview/new" className="group flex flex-col items-center gap-4 text-center">
+            <span className="grid h-28 w-28 place-items-center rounded-full btn-warm ring-8 ring-gold-200/60 transition group-hover:scale-105">
+              <Mic size={42} />
+            </span>
+            <span>
+              <span className="block text-2xl font-bold text-earth-900">เริ่มอัดเสียงเลย</span>
+              <span className="mt-1 block text-lg text-earth-700">ใช้เวลาไม่ถึงนาทีก็เริ่มได้</span>
+            </span>
+          </Link>
+          <JourneySteps at={0} className="mt-7 border-t border-paper-300 pt-6" />
+        </div>
+      </section>
 
-      <div className="md:border-l md:border-paper-300 md:pl-10">
-        <p className="font-medium text-earth-900">หรือเลือกหัวข้อที่อยากฟัง</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <section className="mt-12">
+        <h2 className="font-serif text-[1.7rem] text-earth-900">หรือเลือกเรื่องที่อยากฟัง</h2>
+        <p className="mt-1 text-lg text-earth-700">ทุกเรื่องมีคำถามเตรียมไว้ให้แล้ว</p>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
           {topics.map((t) => (
-            <Link
-              key={t.id}
-              href={`/interview/new?topic=${t.id}`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60"
-            >
-              <TopicIcon id={t.id} /> {t.title}
-            </Link>
+            <TopicTile key={t.id} id={t.id} title={t.title} href={`/interview/new?topic=${t.id}`} />
           ))}
         </div>
-        <p className="mt-3 text-sm text-earth-700">ทุกหัวข้อมีคำถามเตรียมไว้ให้แล้ว</p>
-      </div>
-      <JourneySteps at={0} className="border-t border-paper-300 pt-5 md:col-span-2" />
-    </section>
+      </section>
+    </>
   );
 }
 
@@ -232,10 +206,10 @@ async function LibraryBody({
       />
 
       {/* ── ผู้เล่าแต่ละคน ── */}
-      <section id="elders" className="mt-10 scroll-mt-24">
+      <section id="elders" className="mt-12 scroll-mt-24">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-serif text-2xl text-earth-900 sm:text-3xl">
-            ผู้เล่าในคลัง
+          <h2 className="font-serif text-[1.7rem] text-earth-900">
+            ผู้เล่าของบ้านนี้
           </h2>
           <span className="pill-badge">{sessions.length} ท่าน</span>
         </div>
@@ -265,21 +239,21 @@ async function LibraryBody({
                       {s.relation || "ผู้เล่า"} ·{" "}
                       {fresh
                         ? "ยังไม่ได้เล่า"
-                        : `${clips.length} คลิป · ${mins} นาที`}
+                        : `${clips.length} เรื่อง · ${mins} นาที`}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-4">
-                  <div className="mb-1.5 flex items-baseline justify-between text-sm text-earth-700">
-                    <span>หัวข้อชีวิตที่เล่าแล้ว</span>
+                  <div className="mb-1.5 flex items-baseline justify-between text-earth-700">
+                    <span>หัวข้อที่เล่าแล้ว</span>
                     <span className="tabular-nums">
                       {done.size}/{topics.length}
                     </span>
                   </div>
                   <Progress value={done.size} max={topics.length} />
                   {done.size > 0 && (
-                    <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-earth-700">
+                    <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-earth-800">
                       {topics
                         .filter((t) => done.has(t.title))
                         .map((t) => (
@@ -313,8 +287,8 @@ async function LibraryBody({
       </section>
 
       {/* ── หนังสือ: ปลายทางของทั้งหมด มีที่ของตัวเอง ── */}
-      <section id="books" className="mt-10 scroll-mt-24">
-        <h2 className="mb-4 font-serif text-2xl text-earth-900 sm:text-3xl">
+      <section id="books" className="mt-12 scroll-mt-24">
+        <h2 className="mb-4 font-serif text-[1.7rem] text-earth-900">
           หนังสือของครอบครัว
         </h2>
         {chapters.length === 0 ? (
@@ -336,24 +310,22 @@ async function LibraryBody({
               const elder = sessions.find((s) => s.id === c.sessionId);
               return (
                 <article key={c.id} className="app-card flex flex-col p-5">
-                  <p className="text-sm text-earth-500">{elder?.elderName}</p>
-                  <h3 className="mt-1 font-serif text-xl leading-snug text-earth-900">
-                    {c.title}
-                  </h3>
-                  <p
-                    className={clsx(
-                      "mt-1 text-sm",
-                      c.approved ? "text-verified-600" : "text-earth-700",
-                    )}
-                  >
-                    {c.approved ? "✓ ยืนยันแล้ว แชร์ได้" : "รอคุณตรวจก่อนแชร์"}
-                  </p>
+                  <div className="flex gap-5">
+                    <BookCover elder={elder?.elderName ?? ""} title={c.title} topicId={topics.find((t) => t.title === c.title)?.id} />
+                    <div className="min-w-0 flex-1 self-center">
+                      <h3 className="font-serif text-2xl leading-snug text-earth-900">{c.title}</h3>
+                      <p className="mt-0.5 text-lg text-earth-700">{elder?.elderName}</p>
+                      <p className={clsx("mt-2 font-medium", c.approved ? "text-verified-600" : "text-gold-600")}>
+                        {c.approved ? "✓ พร้อมแชร์แล้ว" : "รอคุณตรวจ"}
+                      </p>
+                    </div>
+                  </div>
                   <Link
                     href={
                       c.approved ? `/book/${c.shareToken}` : `/review/${c.id}`
                     }
                     className={clsx(
-                      "mt-4 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 px-5 font-medium transition",
+                      "mt-5 inline-flex min-h-13 items-center justify-center gap-2 rounded-2xl border-2 px-5 text-lg font-medium transition",
                       c.approved
                         ? "border-gold-400 text-earth-900 hover:bg-gold-200"
                         : "border-gold-400 bg-gold-200 text-earth-900 hover:bg-gold-300",
@@ -375,9 +347,9 @@ async function LibraryBody({
       </section>
 
       {/* ── สรุปตัวเลข: ไว้ล่างสุด เพราะเป็นความภูมิใจ ไม่ใช่งานที่ต้องทำ ── */}
-      <section className="app-card mt-10 p-5" aria-label="สรุปคลังของคุณ">
-        <p className="mb-3 text-sm text-earth-500">ที่เก็บไว้แล้วทั้งหมด</p>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+      <section className="mt-12">
+        <h2 className="mb-4 font-serif text-[1.7rem] text-earth-900">ที่เก็บไว้แล้วทั้งหมด</h2>
+        <dl className="app-card grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-4 sm:p-7">
           {[
             [totalMinutes, "นาที", "เสียงของท่าน"],
             [chapters.length, "บท", "เรียบเรียงแล้ว"],
@@ -387,23 +359,43 @@ async function LibraryBody({
           ].map(([v, unit, label]) => (
             <div key={label as string}>
               <dt className="sr-only">{label}</dt>
-              <dd className="font-serif text-3xl leading-none text-earth-900">
+              <dd className="font-serif text-4xl leading-none text-earth-900">
                 {(v as number).toLocaleString("th-TH")}
-                <span className="ml-1 text-base text-earth-700">{unit}</span>
+                <span className="ml-1.5 text-lg text-earth-700">{unit}</span>
               </dd>
-              <dd className="mt-1 text-sm text-earth-700">{label}</dd>
+              <dd className="mt-2 text-earth-700">{label}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <p className="mt-8 text-sm leading-relaxed text-earth-500">
-        คุณเห็นเฉพาะเรื่องที่ผูกกับบัญชีนี้ · ลิงก์หนังสือที่แชร์ออกไปใช้รหัสที่เดาไม่ได้
-        ยกเลิกได้ที่การ์ดของหนังสือแต่ละเล่ม
+      <p className="mt-6 leading-relaxed text-earth-700">
+        เฉพาะบัญชีนี้ที่เห็นเรื่องของบ้านคุณ คนอื่นเห็นได้เฉพาะหนังสือที่คุณส่งลิงก์ให้
+        และยกเลิกลิงก์ได้ทุกเมื่อ
       </p>
     </>
   );
 }
+
+/** ปกหนังสือย่อ — ของที่ได้จริงควรหน้าตาเหมือนหนังสือ ไม่ใช่แค่แถวข้อความ */
+function BookCover({ elder, title, topicId }: { elder: string; title: string; topicId?: string }) {
+  return (
+    <span
+      aria-hidden
+      className="flex aspect-[3/4] w-28 shrink-0 flex-col items-center justify-center gap-1.5 rounded-r-lg rounded-l-sm border-l-[7px] border-gold-500 bg-gradient-to-br from-[#fbedc6] to-gold-300 px-1.5 text-center shadow-[0_14px_24px_-14px_rgba(87,70,52,0.7)]"
+    >
+      <TopicIcon id={topicId} size={34} className="text-earth-800" />
+      <span className="font-book text-[0.95rem] leading-snug font-medium text-earth-900">{title}</span>
+      <span className="text-[0.8rem] leading-tight text-earth-800">{elder}</span>
+    </span>
+  );
+}
+
+/** ภาพของแต่ละขั้น — เห็นแล้วรู้ว่ากำลังจะทำอะไร */
+const STEP_PHOTO: Record<number, [src: string, alt: string]> = {
+  2: ["photo-album", "มือของผู้สูงอายุถืออัลบั้มภาพเก่า"],
+  4: ["grandpa-baby", "คุณปู่อุ้มหลานหัวเราะอยู่ในสวน"],
+};
 
 /** งานถัดไป — ปุ่มทองปุ่มเดียวของหน้า กับแถบบอกว่าเหลืออีกกี่ขั้นถึงได้หนังสือ */
 function NextCard({
@@ -418,17 +410,19 @@ function NextCard({
   topics: Topic[];
 }) {
   const n = nextStep(elder, clips, chapters, topics);
+  const [photo, alt] = STEP_PHOTO[n.at] ?? ["granddaughter", "หลานสาวนั่งซบไหล่คุณยาย"];
   return (
-    <section className="app-card mt-6 p-5 sm:p-7" aria-labelledby="next-step">
-      <JourneySteps at={n.at} />
-      <div className="mt-6 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-        <div className="min-w-0">
-          <h2 id="next-step" className="font-serif text-2xl leading-snug text-earth-900">
-            {n.title}
-          </h2>
-          <p className="mt-1 text-earth-700">{n.body}</p>
-        </div>
-        <div className="flex shrink-0 flex-col gap-1 md:items-center">
+    <section className="app-card mt-6 grid overflow-hidden md:grid-cols-[1.35fr_1fr]" aria-labelledby="next-step">
+      <SidePhoto src={photo} alt={alt} />
+      <div className="p-5 sm:p-8">
+        <JourneySteps at={n.at} />
+        <h2 id="next-step" className="mt-7 font-serif text-[1.7rem] leading-snug text-earth-900 sm:text-3xl">
+          {n.title}
+        </h2>
+        <p className="mt-2 text-lg text-earth-700">
+          <Phrases>{n.body}</Phrases>
+        </p>
+        <div className="mt-6 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
           <Link
             href={n.href}
             className="btn-warm inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-7 text-lg font-medium transition"

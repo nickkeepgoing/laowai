@@ -5,17 +5,14 @@ import { DEMO_BOOK } from "@/lib/chrome";
 import type { Topic } from "@/lib/types";
 import LandingHero from "./LandingHero";
 import { QuestionPicker } from "./LandingParts";
-import LandingSteps, { BookPage, Phrases } from "./LandingSteps";
+import LandingSteps, { BookPage } from "./LandingSteps";
+import { Phrases, WaveBars } from "@/components/layout";
 
 /** หัวข้อของทุกส่วนหน้าตาเดียวกันหมด: แท่งเสียงทอง + ตัวใหญ่กลางหน้า เลื่อนผ่านแล้วรู้ทันทีว่าขึ้นเรื่องใหม่ */
 function Head({ children, lead }: { children: React.ReactNode; lead?: string }) {
   return (
     <div className="text-center">
-      <span aria-hidden className="mb-4 flex h-8 items-center justify-center gap-1.5">
-        {[12, 22, 32, 18, 26].map((h, i) => (
-          <span key={i} className="w-1.5 rounded-full bg-gold-500" style={{ height: h }} />
-        ))}
-      </span>
+      <WaveBars className="mb-4 justify-center" />
       <h2 className="font-serif text-[2rem] leading-[1.3] text-earth-900 sm:text-[2.9rem] sm:leading-[1.25]" style={{ fontWeight: 700 }}>
         {children}
       </h2>

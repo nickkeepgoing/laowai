@@ -29,7 +29,7 @@ import {
 } from "@/components/ui";
 import AudioPlayer from "@/components/AudioPlayer";
 import { fmtBytes, fmtDuration, useRecorder } from "@/lib/recorder";
-import { Page } from "@/components/layout";
+import { Page, PageHeader } from "@/components/layout";
 import type { Region, Topic, VisitFrequency } from "@/lib/types";
 import { postJson } from "@/lib/api";
 import { SPEAKER, type Speaker } from "@/lib/speaker";
@@ -72,8 +72,8 @@ const PROVINCES =
 const choice = (on: boolean) =>
   `inline-flex min-h-12 items-center justify-center rounded-xl border px-4 transition ${
     on
-      ? "border-gold-400 bg-gold-400/15 text-earth-900"
-      : "border-paper-300 text-earth-700 hover:border-gold-400"
+      ? "border-gold-500 bg-gold-200 font-semibold text-earth-900"
+      : "border-paper-400 bg-paper-50 text-earth-800 hover:border-gold-400"
   }`;
 
 /** หัวของกล่องที่พับไว้ — หน้าตาเดียวกันทุกอัน มีลูกศรบอกว่ากดกางได้ */
@@ -81,8 +81,8 @@ function FoldHead({ title, hint }: { title: string; hint: string }) {
   return (
     <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3">
       <span className="min-w-0 flex-1">
-        <span className="block font-medium text-earth-900">{title}</span>
-        <span className="block text-sm text-earth-700">{hint}</span>
+        <span className="block text-lg font-semibold text-earth-900">{title}</span>
+        <span className="block text-earth-700">{hint}</span>
       </span>
       <ChevronDown size={18} className="shrink-0 text-earth-500 transition group-open:rotate-180" aria-hidden />
     </summary>
@@ -189,18 +189,17 @@ export default function NewInterviewClient({
     <Page width="form">
       <Link
         href={homeHref}
-        className="mb-8 inline-flex items-center gap-1.5 text-sm text-earth-700 hover:text-earth-900"
+        className="mb-6 inline-flex min-h-11 items-center gap-1.5 text-earth-700 hover:text-earth-900"
       >
-        <ArrowLeft size={15} /> กลับ
+        <ArrowLeft size={18} /> กลับ
       </Link>
 
       <JourneySteps at={0} className="mb-7" />
-      <h1 className="font-serif text-3xl text-earth-900">เริ่มเก็บเรื่องของท่าน</h1>
-      <p className="mt-2 text-earth-700">ใส่ชื่อท่าน ขอความยินยอม แล้วเริ่มได้เลย</p>
+      <PageHeader title="เริ่มเก็บเรื่องของท่าน" subtitle="ใส่ชื่อท่าน ขอความยินยอม แล้วเริ่มได้เลย" />
 
       {/* ── ขั้น 1 ── */}
       <Card className="mt-8">
-        <h2 className="mb-5 flex items-center gap-2 text-lg text-earth-900">
+        <h2 className="mb-5 font-serif text-[1.7rem] text-earth-900">
           ท่านคือใคร
         </h2>
 
@@ -239,7 +238,7 @@ export default function NewInterviewClient({
               onChange={(e) => setElderName(e.target.value)}
               placeholder={`${kin === OTHER ? otherKin || "ยาย" : kin}สมจิต`}
             />
-            <p className="mt-1.5 text-xs text-earth-500">
+            <p className="mt-2 text-sm text-earth-500">
               ชื่อนี้ขึ้นบนปกหนังสือ และใช้ในประโยคขอความยินยอมข้างล่าง
             </p>
           </div>
@@ -314,7 +313,7 @@ export default function NewInterviewClient({
                     <option key={p} value={p} />
                   ))}
                 </datalist>
-                <p className="mt-1.5 text-xs text-earth-500">
+                <p className="mt-2 text-sm text-earth-500">
                   ช่วยให้ AI ถอดเสียงสำเนียงของท่านได้แม่นขึ้น ไม่แสดงในหนังสือ
                 </p>
               </div>
@@ -333,7 +332,7 @@ export default function NewInterviewClient({
                     </button>
                   ))}
                 </div>
-                <p className="mt-1.5 text-xs text-earth-500">
+                <p className="mt-2 text-sm text-earth-500">
                   ใช้ดูว่าเล่าไว้ช่วยครอบครัวที่อยู่ห่างกันได้แค่ไหน เพื่อปรับแอปให้เหมาะ
                   ไม่แสดงในหนังสือ
                 </p>
@@ -345,12 +344,12 @@ export default function NewInterviewClient({
 
       {/* ── ขั้น 2 ── */}
       <Card className="mt-5">
-        <h2 className="mb-2 flex items-center gap-2 text-lg text-earth-900">
+        <h2 className="mb-2 font-serif text-[1.7rem] text-earth-900">
           ขอความยินยอมจาก{who}
         </h2>
-        <p className="mb-4 text-sm text-earth-700">
+        <p className="mb-5 text-earth-700">
           อ่าน 4 ประโยคนี้ให้{who}ฟัง —{" "}
-          <strong className="text-earth-900">ข้ามขั้นนี้ไม่ได้</strong>{" "}
+          <strong className="inline-block text-earth-900">ข้ามขั้นนี้ไม่ได้</strong>{" "}
           เพราะเรื่องของท่านต้องเริ่มจากการที่ท่านอนุญาตเอง
         </p>
 
@@ -359,7 +358,7 @@ export default function NewInterviewClient({
           role="group"
           aria-label="คุณเรียกตัวเองว่า"
         >
-          <span className="w-full text-sm text-earth-700 sm:w-auto">คุณเรียกตัวเองว่า</span>
+          <span className="w-full text-lg font-semibold text-earth-900">คุณเรียกตัวเองว่า</span>
           {(Object.keys(SPEAKER) as Speaker[]).map((k) => (
             <button
               key={k}
@@ -394,7 +393,7 @@ export default function NewInterviewClient({
           )}
         </ol>
 
-        <p className="mb-2 text-earth-800">{who}ตอบรับแบบไหน</p>
+        <p className="mb-2.5 text-lg font-semibold text-earth-900">{who}ตอบรับแบบไหน</p>
         <div
           className="mb-5 grid gap-2 sm:grid-cols-2"
           role="radiogroup"
@@ -414,8 +413,8 @@ export default function NewInterviewClient({
               onClick={() => setMethod(id)}
               className={`${choice(method === id)} flex-col !items-start py-3 text-left`}
             >
-              <span className="font-medium text-earth-900">{title}</span>
-              <span className="text-sm text-earth-500">{hint}</span>
+              <span className="text-lg font-semibold text-earth-900">{title}</span>
+              <span className="font-normal text-earth-700">{hint}</span>
             </button>
           ))}
         </div>
@@ -424,7 +423,7 @@ export default function NewInterviewClient({
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-paper-300 bg-paper-50 p-4 text-earth-900">
             <input
               type="checkbox"
-              className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
+              className="mt-1 h-6 w-6 shrink-0 accent-gold-600"
               checked={agreed}
               onChange={(e) => setAgreed(e.target.checked)}
             />
@@ -450,7 +449,7 @@ export default function NewInterviewClient({
                 <Mic size={16} /> อัดคำตอบของ{who}
               </Button>
             )}
-            <label className="block cursor-pointer text-center text-sm text-earth-700 underline decoration-paper-400 hover:text-earth-900">
+            <label className="block cursor-pointer text-center text-earth-700 underline decoration-paper-400 hover:text-earth-900">
               หรืออัปโหลดไฟล์เสียงที่อัดไว้
               <input
                 type="file"
@@ -493,7 +492,7 @@ export default function NewInterviewClient({
             <label className="flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">
               <input
                 type="checkbox"
-                className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
+                className="mt-1 h-6 w-6 shrink-0 accent-gold-600"
                 checked={researchConsent}
                 onChange={(e) => setResearchConsent(e.target.checked)}
               />
@@ -507,7 +506,7 @@ export default function NewInterviewClient({
             <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-xl p-2 text-earth-800 hover:bg-paper-200">
               <input
                 type="checkbox"
-                className="mt-1 h-5 w-5 shrink-0 accent-ink-800"
+                className="mt-1 h-6 w-6 shrink-0 accent-gold-600"
                 checked={audioTrainingConsent}
                 onChange={(e) => setAudioTrainingConsent(e.target.checked)}
               />
@@ -539,7 +538,7 @@ export default function NewInterviewClient({
           {busy ? "กำลังเริ่ม…" : "เริ่มสัมภาษณ์"}
         </Button>
         {!ready && (
-          <p className="mt-2 text-center text-sm text-earth-500">
+          <p className="mt-3 text-center text-earth-700">
             ยังต้อง{missing.join(" และ")}
           </p>
         )}

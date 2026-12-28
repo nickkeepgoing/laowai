@@ -54,7 +54,7 @@ export function Card({
 
 export function Label({ children }: { children: React.ReactNode }) {
   return (
-    <span className="mb-2 block text-sm font-medium text-earth-700">{children}</span>
+    <span className="mb-2.5 block text-lg font-semibold text-earth-900">{children}</span>
   );
 }
 

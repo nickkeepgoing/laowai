@@ -36,7 +36,8 @@
   --color-earth-900: #211a12;
   --color-earth-800: #3a2e20;
   --color-earth-700: #574634;
-  --color-earth-500: #83705a;
+  /* คำอธิบายประกอบ เข้มพอให้วัยกลางคนอ่านได้ไม่ต้องเพ่ง (≈6.5:1) */
+  --color-earth-500: #6b5945;
   --color-earth-400: #a08d76;
 
   /* ── พื้น ── */
@@ -197,6 +198,11 @@ body {
 body:not(:has(.book-reader)) :where(h1, h2, h3) {
   font-family: var(--font-serif);
   font-weight: 600;
+}
+
+/* ในแอป: หัวข้อหน้าและหัวข้อส่วนต้องหนากว่าข้อความทุกตัวบนจอ แยกออกได้ในแวบเดียว */
+.app-shell :is(h1, h2) {
+  font-weight: 700;
 }
 
 h1 {

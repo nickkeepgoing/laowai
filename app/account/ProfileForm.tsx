@@ -74,7 +74,7 @@ export default function ProfileForm({
           }}
         />
         <div className="min-w-0">
-          <p className="text-xl font-semibold text-earth-900">{saved}</p>
+          <p className="text-2xl font-bold text-earth-900">{saved}</p>
           <p className="text-earth-500">{email}</p>
           {photo && (
             <button
@@ -102,7 +102,7 @@ export default function ProfileForm({
           void send(fd, "บันทึกชื่อแล้ว");
         }}
       >
-        <label htmlFor="display-name" className="text-sm font-medium text-earth-700">
+        <label htmlFor="display-name" className="text-lg font-semibold text-earth-900">
           ให้เราเรียกคุณว่าอะไร
         </label>
         <div className="mt-1.5 flex gap-2">
@@ -125,8 +125,8 @@ export default function ProfileForm({
       </form>
 
       <fieldset className="mt-6">
-        <legend className="text-sm font-medium text-earth-700">คุณเรียกตัวเองกับท่านว่า</legend>
-        <p className="text-sm text-earth-500">ใช้ในคำขออนุญาตที่อ่านให้ท่านฟัง ไม่เลือกก็ได้</p>
+        <legend className="text-lg font-semibold text-earth-900">คุณเรียกตัวเองกับท่านว่า</legend>
+        <p className="text-earth-700">ใช้ในคำขออนุญาตที่อ่านให้ท่านฟัง ไม่เลือกก็ได้</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {(Object.keys(SPEAKER) as Speaker[]).map((k) => (
             <button

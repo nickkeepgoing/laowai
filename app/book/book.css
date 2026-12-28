@@ -19,10 +19,10 @@ body:has(.book-reader) header {
 }
 
 .bookshelf {
-  /* ไล่เฉดให้เหมือนวางหนังสือบนโต๊ะไม้ใต้ไฟอุ่น ๆ */
+  /* แสงอุ่นบนพื้นครีม โทนเดียวกับทั้งเว็บ — ของเดิมเป็นห้องมืด ปุ่มกับตัวหนังสือรอบเล่มจึงจางและอ่านยาก */
   background:
-    radial-gradient(130% 80% at 50% -10%, rgba(240, 205, 124, 0.22) 0%, transparent 55%),
-    linear-gradient(170deg, #2a2119 0%, #1c1611 55%, #140f0b 100%);
+    radial-gradient(60% 55% at 50% 46%, rgba(240, 205, 124, 0.5) 0%, transparent 70%),
+    var(--color-paper-200);
 }
 
 /* ── กรอบหนังสือ ── */
@@ -42,7 +42,7 @@ body:has(.book-reader) header {
   bottom: -26px;
   height: 36px;
   border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0.55), transparent 72%);
+  background: radial-gradient(50% 50% at 50% 50%, rgba(87, 70, 52, 0.5), transparent 72%);
   filter: blur(6px);
   pointer-events: none;
 }
@@ -113,7 +113,9 @@ body:has(.book-reader) header {
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   overflow: hidden;
-  background: #fdfaf3;
+  background: #fffdf8;
+  outline: 1px solid var(--color-paper-400);
+  outline-offset: -1px;
 }
 .sheet__face--back {
   transform: rotateY(180deg);
@@ -148,9 +150,8 @@ body:has(.book-reader) header {
   left: 0;
   right: 0;
   text-align: center;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  color: #a1917a;
+  font-size: 14px;
+  color: #6b5945;
 }
 
 /* ── ปก ── */

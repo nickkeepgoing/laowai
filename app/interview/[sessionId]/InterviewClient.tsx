@@ -44,7 +44,7 @@ import {
 import type { Chapter, Clip, Session, Topic } from "@/lib/types";
 import clsx from "clsx";
 import { ApiError, postJson } from "@/lib/api";
-import { Page } from "@/components/layout";
+import { Page, PageHeader, Phrases } from "@/components/layout";
 import { useToast } from "@/components/toast";
 import JourneySteps from "@/components/JourneySteps";
 import TopicIcon from "@/components/TopicIcon";
@@ -296,21 +296,17 @@ export default function InterviewClient({
 
   return (
     <Page width="read">
-      <JourneySteps at={1} className="mb-7" />
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="flex items-center gap-2 text-sm text-earth-700">
-            <TopicIcon id={topic.id} /> {topic.title}
-          </p>
-          <h1 className="font-serif text-2xl text-earth-900">
-            กำลังฟัง{session.elderName}เล่า
-          </h1>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <StatPill label="เรื่องที่เก็บแล้ว" value={clips.length} />
-          <StatPill label="ข้อมูลที่ตรวจแล้ว" value={verifiedCount} tone="good" />
-        </div>
-      </header>
+      <JourneySteps at={1} className="mb-5" />
+      <div className="mb-5">
+        <PageHeader
+          eyebrow={
+            <span className="flex items-center gap-2">
+              <TopicIcon id={topic.id} size={26} /> {topic.title}
+            </span>
+          }
+          title={`กำลังฟัง${session.elderName}เล่า`}
+        />
+      </div>
 
       {mode.gemini === "mock" && (
         <div className="mb-5">
@@ -325,8 +321,8 @@ export default function InterviewClient({
         <Card
           className={
             flash
-              ? "ring-2 ring-gold-400 transition-shadow duration-300"
-              : "transition-shadow duration-300"
+              ? "text-center ring-2 ring-gold-400 transition-shadow duration-300 sm:p-9"
+              : "text-center transition-shadow duration-300 sm:p-9"
           }
         >
           {customQ ? (
@@ -335,54 +331,25 @@ export default function InterviewClient({
               คำถามต่อที่ AI เสนอ — อ่านให้ท่านฟังแล้วกดอัด
             </p>
           ) : (
-            <p className="mb-1.5 text-sm text-earth-500">
+            <p className="mb-3 text-lg text-earth-700">
               {allAnswered
                 ? `ตอบครบทั้ง ${topic.questions.length} ข้อแล้ว เรียบเรียงเป็นบทได้เลย หรือเล่าเพิ่มก็ได้`
                 : `คำถามที่ ${qIndex + 1} จาก ${topic.questions.length} · ${answered.has(question) ? "เล่าแล้ว เล่าเพิ่มได้" : "อ่านให้ท่านฟัง"}`}
             </p>
           )}
-          <p className="font-serif text-2xl leading-relaxed text-earth-900">{question}</p>
-
-          {/* เดินหน้า/ถอยหลังด้วยคำ ไม่ใช่จุดเล็ก ๆ ที่ต้องเดาว่าคืออะไร */}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {customQ ? (
-              <Button variant="ghost" size="sm" disabled={locked} onClick={() => setCustomQ(null)}>
-                <ArrowLeft size={16} /> กลับไปคำถามเดิม
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={locked || qIndex === 0}
-                  onClick={() => setQIndex(qIndex - 1)}
-                >
-                  <ArrowLeft size={16} /> ก่อนหน้า
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={locked || qIndex === topic.questions.length - 1}
-                  onClick={() => {
-                    noteSkip(qIndex);
-                    setQIndex(qIndex + 1);
-                  }}
-                >
-                  {answered.has(question) ? "ข้อถัดไป" : "ข้ามข้อนี้"} <ArrowRight size={16} />
-                </Button>
-              </>
-            )}
-          </div>
+          <p className="font-serif text-[1.6rem] leading-[1.45] text-earth-900 sm:text-[2.1rem]" style={{ fontWeight: 700 }}>
+            <Phrases>{question}</Phrases>
+          </p>
         </Card>
       </div>
 
       {/* ── อัด ── */}
-      <Card className="mt-5">
+      <Card className="mt-4">
         {rec.state === "recording" && (
           <>
             <LiveWaveform level={rec.level} active />
-            <div className="mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm">
-              <span className="tabular-nums text-earth-900">{fmtDuration(rec.ms)}</span>
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+              <span className="text-2xl font-bold tabular-nums text-earth-900">{fmtDuration(rec.ms)}</span>
               <span className="text-earth-500">·</span>
               {/* ตัวเลขนี้คือคำตอบของคำถาม mentor เรื่องเน็ตกับแบต */}
               <span className="tabular-nums text-earth-700">ประมาณ {fmtBytes(liveBytes)}</span>
@@ -401,11 +368,19 @@ export default function InterviewClient({
                 <Square size={18} /> หยุดอัด
               </Button>
             ) : (
-              <Button size="lg" onClick={rec.start} disabled={analyzing}>
-                <Mic size={18} /> กดอัดคำตอบ
-              </Button>
+              <button
+                type="button"
+                onClick={rec.start}
+                disabled={analyzing}
+                className="group flex flex-col items-center gap-4 rounded-3xl px-4 pt-3 disabled:opacity-40"
+              >
+                <span className="grid h-24 w-24 place-items-center rounded-full btn-warm sm:h-28 sm:w-28 ring-8 ring-gold-200/60 transition group-hover:scale-105">
+                  <Mic size={42} />
+                </span>
+                <span className="text-2xl font-bold text-earth-900">กดอัดคำตอบ</span>
+              </button>
             )}
-            <label className="cursor-pointer text-sm text-earth-700 underline decoration-paper-400 hover:text-earth-900">
+            <label className="cursor-pointer text-earth-700 underline decoration-paper-400 hover:text-earth-900">
               หรืออัปโหลดไฟล์เสียง
               <input
                 type="file"
@@ -414,9 +389,8 @@ export default function InterviewClient({
                 onChange={(e) => e.target.files?.[0] && rec.useFile(e.target.files[0])}
               />
             </label>
-            <p className="max-w-md text-center text-xs text-earth-500">
-              อัดทีละคำถาม ไม่ต้องเปิดแอปทิ้งไว้ — เสียง 3 นาทีใช้เน็ตประมาณ 0.7 MB
-              และจะอัปโหลดหลังกดหยุดเท่านั้น
+            <p className="text-center text-sm text-earth-500">
+              <Phrases>ส่งเสียงหลังกดหยุดเท่านั้น 3 นาทีใช้เน็ตราว 0.7 MB</Phrases>
             </p>
           </div>
         ) : (
@@ -467,20 +441,50 @@ export default function InterviewClient({
         )}
       </Card>
 
+      {/* เดินหน้า/ถอยหลังด้วยคำ ไม่ใช่จุดเล็ก ๆ ที่ต้องเดาว่าคืออะไร · อยู่ใต้ปุ่มอัด ให้มือถือเห็นคำถามกับปุ่มอัดในจอเดียว */}
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+        {customQ ? (
+          <Button variant="ghost" size="md" disabled={locked} onClick={() => setCustomQ(null)}>
+            <ArrowLeft size={16} /> กลับไปคำถามเดิม
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={locked || qIndex === 0}
+              onClick={() => setQIndex(qIndex - 1)}
+            >
+              <ArrowLeft size={16} /> ก่อนหน้า
+            </Button>
+            <Button
+              variant="ghost"
+              size="md"
+              disabled={locked || qIndex === topic.questions.length - 1}
+              onClick={() => {
+                noteSkip(qIndex);
+                setQIndex(qIndex + 1);
+              }}
+            >
+              {answered.has(question) ? "ข้อถัดไป" : "ข้ามข้อนี้"} <ArrowRight size={16} />
+            </Button>
+          </>
+        )}
+      </div>
+
       {/* ── ผลจาก AI ── */}
       {lastClip && (
         <div ref={resultRef} className="scroll-mt-24">
         <Card className="mt-5">
-          <h2 className="mb-3 text-sm text-earth-500">
-            สิ่งที่ AI ได้ยินจากคำตอบล่าสุด
+          <h2 className="mb-3 font-serif text-[1.7rem] text-earth-900">
+            สิ่งที่ AI ได้ยิน
           </h2>
           <p className="mb-5 rounded-xl border border-paper-300 bg-paper-200 p-4 leading-relaxed text-earth-800">
             {lastClip.transcript}
           </p>
 
-          <h3 className="mb-2 text-sm text-earth-500">
-            ข้อมูลที่ดึงได้ — ทุกข้อตรวจแล้วว่ามีถ้อยคำนี้ในเสียงจริง
-          </h3>
+          <h3 className="text-xl text-earth-900">ใจความที่เก็บได้</h3>
+          <p className="mb-3 text-earth-700">ทุกข้อตรวจแล้วว่าท่านพูดจริง</p>
           <ul className="space-y-2">
             {lastClip.claims.map((c) => (
               <li
@@ -511,10 +515,8 @@ export default function InterviewClient({
 
           {lastClip.nextQuestions.length > 0 && (
             <>
-              <h3 className="mt-6 mb-2 flex items-center gap-1.5 text-sm font-medium text-earth-700">
-                <Sparkles size={15} className="text-gold-500" />
-                AI เสนอคำถามต่อจากที่ท่านเพิ่งเล่า — กดเลือกข้อที่อยากถาม
-              </h3>
+              <h3 className="mt-8 text-xl text-earth-900">ถามต่อจากที่ท่านเพิ่งเล่า</h3>
+              <p className="mb-3 text-earth-700">AI คิดคำถามให้จากเรื่องนี้ กดเลือกข้อที่อยากถาม</p>
               <div className="flex flex-col gap-2">
                 {lastClip.nextQuestions.map((q, i) => {
                   const picked = customQ === q;
@@ -559,7 +561,13 @@ export default function InterviewClient({
 
       {/* ── เรียบเรียง ── */}
       {clips.length > 0 && (
-        <div id="compose" className="mt-7 flex scroll-mt-28 flex-wrap items-center gap-4">
+        <section id="compose" className="app-card mt-7 scroll-mt-28 p-6 sm:p-7">
+          <h2 className="font-serif text-[1.7rem] text-earth-900">ทำเป็นหนังสือ</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <StatPill label="เรื่องที่เก็บแล้ว" value={clips.length} />
+            <StatPill label="ข้อมูลที่ตรวจแล้ว" value={verifiedCount} tone="good" />
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-4">
           <Button size="lg" onClick={compose} disabled={composing}>
             {composing ? (
               <>
@@ -571,7 +579,7 @@ export default function InterviewClient({
               </>
             )}
           </Button>
-          <span className="text-sm text-earth-500">
+          <span className="text-earth-700">
             {draftId ? (
               <>
                 บทนี้มีร่างรอตรวจอยู่ ถ้าเรียบเรียงใหม่ ที่แก้ไว้จะถูกแทนที่{" "}
@@ -580,10 +588,11 @@ export default function InterviewClient({
                 </Link>
               </>
             ) : (
-              `จากเรื่องที่เก็บไว้ ${clips.length} เรื่อง · คุณได้ตรวจก่อนเป็นหนังสือ`
+              "คุณได้อ่านทวนก่อนเป็นหนังสือ"
             )}
           </span>
-        </div>
+          </div>
+        </section>
       )}
 
       {/* ซ่อนตอนมีเสียงค้างบนจอ ไม่งั้นกดออกแล้วเรื่องที่เพิ่งเล่าหาย */}

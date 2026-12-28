@@ -24,6 +24,8 @@
 | `grandma-baking.jpg` | https://unsplash.com/photos/1758874960394-afd9ead46eba |
 | `grandma-breakfast.jpg` | https://unsplash.com/photos/1758874959821-5484186a8d21 |
 
+`topic/*.webp` เป็นภาพย่อที่ตัดจากภาพข้างบน (ชื่อไฟล์ = รหัสหัวข้อ)
+
 ## หมายเหตุสำคัญ
 
 ภาพเหล่านี้เป็น **ภาพประกอบ** ไม่ใช่ผู้ใช้จริงของเรา

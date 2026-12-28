@@ -29,7 +29,7 @@ import StatPill from "@/components/StatPill";
 import { Button, Card, Notice, inputClass } from "@/components/ui";
 import Sheet from "@/components/Sheet";
 import FeedbackBox from "@/components/FeedbackBox";
-import { Page } from "@/components/layout";
+import { Page, PageHeader, Phrases } from "@/components/layout";
 import { useToast } from "@/components/toast";
 import JourneySteps from "@/components/JourneySteps";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
@@ -229,10 +229,8 @@ export default function ReviewClient({
   return (
     <Page width="read">
       <JourneySteps at={approved ? 4 : 2} className="mb-7" />
-      <header className="mb-6">
-        <p className="text-sm text-earth-500">ครอบครัวตรวจก่อนพิมพ์</p>
-        <h1 className="font-serif text-3xl text-earth-900">{chapter.title}</h1>
-        <p className="mt-1 text-earth-700">เรื่องของ{elderName}</p>
+      <div className="mb-6">
+        <PageHeader eyebrow={`เรื่องของ${elderName}`} title={chapter.title} subtitle={approved ? "ยืนยันแล้ว เปิดหนังสือหรือแก้เพิ่มได้" : "อ่านทวน ตรงไหนไม่ใช่ก็แก้ได้ แล้วกดยืนยัน"} />
 
         <div className="mt-4 flex flex-wrap gap-2">
           <StatPill
@@ -245,7 +243,7 @@ export default function ReviewClient({
           )}
           {pairs > 0 && <StatPill label="คำถิ่นที่คุณช่วยแก้" value={pairs} />}
         </div>
-      </header>
+      </div>
 
       {flaggedCount > 0 && (
         <div className="mb-5">
@@ -266,7 +264,7 @@ export default function ReviewClient({
 
       {/* ── บทหนังสือ: อ่านต่อเนื่องเหมือนหน้าหนังสือ กล่องมีเฉพาะย่อหน้าที่ต้องตรวจ ── */}
       <Card className="max-sm:p-4">
-        <p className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-paper-300 pb-3 text-sm text-earth-700">
+        <p className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-paper-300 pb-3 text-earth-700">
           <span className="inline-flex items-center gap-1.5">
             <Volume2 size={16} aria-hidden /> ฟังเสียงจริง
           </span>
@@ -315,7 +313,7 @@ export default function ReviewClient({
                   </div>
                 ) : (
                   <>
-                    <p className="font-serif text-lg leading-relaxed text-earth-900">
+                    <p className="text-xl leading-[1.8] text-earth-900">
                       {splitByFragments(
                         p.flags.length
                           ? p.text
@@ -327,13 +325,13 @@ export default function ReviewClient({
                             {part.text}
                           </Highlight>
                         ) : (
-                          <span key={i}>{part.text}</span>
+                          <span key={i}>{keepRepeat(part.text)}</span>
                         ),
                       )}
                       {/* ปุ่มต่อท้ายบรรทัด ไม่กินแถวเพิ่ม · -my ให้เป้ากดสูง 44px โดยไม่ดันบรรทัด */}
                       {p.flags.length === 0 && (
                         <span className="whitespace-nowrap">
-                          {p.text.slice(tailStart(p.text))}
+                          {keepRepeat(p.text.slice(tailStart(p.text)))}
                           <span className="-my-3 ml-1 inline-flex align-middle text-earth-500">
                             {anchor && (
                               <button
@@ -405,8 +403,8 @@ export default function ReviewClient({
       </Card>
 
       {/* ── เสียงต้นฉบับ + แก้คำที่ถอดผิด ── */}
-      <h2 className="mt-9 font-serif text-xl text-earth-900">เสียงต้นฉบับทั้งหมด</h2>
-      <p className="mt-1 mb-3 text-sm text-earth-500">
+      <h2 className="mt-12 font-serif text-[1.7rem] text-earth-900">เสียงต้นฉบับทั้งหมด</h2>
+      <p className="mt-1 mb-5 text-earth-700">
         ถ้าท่านเผลอเล่าเรื่องที่ไม่อยากให้บันทึก กด &quot;ลืมเรื่องนี้&quot; แล้วหายทั้งเสียง ข้อความ
         และย่อหน้าในหนังสือ
       </p>
@@ -425,9 +423,9 @@ export default function ReviewClient({
       </div>
 
       {/* ── ยืนยัน ── */}
-      <Card className="mt-9">
-        <h2 className="flex items-center gap-2 font-serif text-xl text-earth-900">
-          <ShieldCheck size={20} className="text-verified-600" />
+      <Card className="mt-12">
+        <h2 className="flex items-center gap-2.5 font-serif text-[1.7rem] text-earth-900">
+          <ShieldCheck size={26} className="text-verified-600" />
           {approved ? "เสร็จแล้ว หนังสือพร้อมเปิด" : "ยืนยันก่อนทำหนังสือ"}
         </h2>
         <p className="mt-2 text-earth-700">
@@ -544,6 +542,9 @@ export default function ReviewClient({
   );
 }
 
+/** "ๆ" ต้องอยู่ติดคำที่มันซ้ำ ห้ามขึ้นต้นบรรทัด */
+const keepRepeat = (t: string) => t.replaceAll(" ๆ", "\u00a0ๆ");
+
 /* ───────────────── การ์ดเสียง 1 คลิป + ฟอร์มแก้คำที่ถอดผิด ───────────────── */
 
 function ClipCard({
@@ -597,7 +598,7 @@ function ClipCard({
 
   return (
     <Card>
-      <p className="mb-3 text-earth-700">{clip.question}</p>
+      <h3 className="mb-4 text-xl leading-snug text-earth-900"><Phrases>{clip.question}</Phrases></h3>
       <AudioPlayer
         ref={registerPlayer}
         src={clip.audioUrl}
@@ -605,20 +606,20 @@ function ClipCard({
         label={clip.question}
       />
       <details className="group mt-2">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-gold-600 underline underline-offset-4">
+        <summary className="flex min-h-11 cursor-pointer items-center font-medium text-gold-600 underline underline-offset-4">
           อ่านที่ AI ถอดได้ และแก้คำที่ผิด
         </summary>
-        <p className="mt-1 text-sm leading-relaxed text-earth-700">
+        <p className="mt-1 leading-relaxed text-earth-800">
           {clip.transcript}
         </p>
         <div className="mt-3 space-y-3 rounded-xl border border-paper-300 bg-paper-200 p-4">
-          <p className="text-xs text-earth-500">
+          <p className="text-sm text-earth-700">
             ทุกคำที่คุณแก้ทำให้เราถอดเสียงภาษาถิ่นได้แม่นขึ้นสำหรับครอบครัวอื่น —
             เราเก็บเฉพาะคู่ข้อความ ไม่เก็บเสียงและไม่เก็บชื่อ
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-xs text-earth-500">
+              <span className="mb-1 block text-sm text-earth-700">
                 AI ถอดว่า
               </span>
               <input
@@ -629,7 +630,7 @@ function ClipCard({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-earth-500">
+              <span className="mb-1 block text-sm text-earth-700">
                 ที่จริงท่านพูดว่า
               </span>
               <input
@@ -641,7 +642,7 @@ function ClipCard({
             </label>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2 text-xs text-earth-700">
+          <label className="flex cursor-pointer items-start gap-2 text-sm text-earth-700">
             <input
               type="checkbox"
               checked={optIn}
@@ -671,8 +672,8 @@ function ClipCard({
 
       <Button
         size="sm"
-        variant="danger"
-        className="mt-2"
+        variant="quiet"
+        className="-ml-3 text-red-700"
         onClick={onForget}
         disabled={busy}
       >

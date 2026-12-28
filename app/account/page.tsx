@@ -4,7 +4,7 @@ import { BookOpen, ChevronRight, LayoutDashboard, LayoutGrid, LogOut, MessageCir
 import { getContactUrl, myProfile } from "@/lib/store";
 import { currentAdmin } from "@/lib/admin";
 import { DEMO_BOOK } from "@/lib/chrome";
-import { Page } from "@/components/layout";
+import { Page, PageHeader } from "@/components/layout";
 import { isSpeaker } from "@/lib/speaker";
 import ProfileForm from "./ProfileForm";
 import DeleteData from "./DeleteData";
@@ -23,7 +23,7 @@ export default async function AccountPage() {
 
   return (
     <Page width="form">
-      <h1 className="font-serif text-3xl text-earth-900">บัญชีของฉัน</h1>
+      <PageHeader title="บัญชีของฉัน" />
 
       <ProfileForm
         name={me.name}
@@ -55,7 +55,7 @@ export default async function AccountPage() {
         <DeleteData />
       </Group>
 
-      <form action="/auth/signout" method="post" className="mt-6">
+      <form action="/auth/signout" method="post" className="mt-10">
         <button
           type="submit"
           className="flex min-h-13 w-full items-center justify-center gap-2 rounded-2xl border border-paper-300 bg-paper-50 font-medium text-red-600 transition hover:bg-red-50"
@@ -69,8 +69,8 @@ export default async function AccountPage() {
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-8">
-      <h2 className="mb-2 px-1 text-sm font-medium text-earth-500">{title}</h2>
+    <section className="mt-10">
+      <h2 className="mb-3 font-serif text-2xl text-earth-900">{title}</h2>
       <div className="divide-y divide-paper-300 overflow-hidden rounded-2xl border border-paper-300 bg-paper-50">{children}</div>
     </section>
   );
@@ -78,11 +78,11 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function Row({ href, icon, label, sub }: { href: string; icon: React.ReactNode; label: string; sub?: string }) {
   return (
-    <Link href={href} className="flex min-h-15 items-center gap-3 px-4 py-3 transition hover:bg-paper-100">
+    <Link href={href} className="flex min-h-17 items-center gap-3 px-4 py-3 transition hover:bg-paper-100">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gold-200 text-ink-900">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block font-medium text-earth-900">{label}</span>
-        {sub && <span className="block text-sm text-earth-500">{sub}</span>}
+        <span className="block text-lg font-medium text-earth-900">{label}</span>
+        {sub && <span className="block text-earth-700">{sub}</span>}
       </span>
       <ChevronRight size={18} className="text-earth-400" />
     </Link>

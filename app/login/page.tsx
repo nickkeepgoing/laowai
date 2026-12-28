@@ -1,3 +1,4 @@
+import { WaveBars } from "@/components/layout";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -62,7 +63,8 @@ export default async function LoginPage({
           </div>
         ) : (
           <>
-            <h1 className="font-serif text-3xl text-earth-900 sm:text-4xl">
+            <WaveBars className="mb-3" />
+            <h1 className="text-[2.2rem] text-earth-900 sm:text-[2.8rem]" style={{ fontWeight: 700 }}>
               {starting ? "เข้าสู่ระบบก่อนเริ่มอัด" : "เข้าสู่ระบบ"}
             </h1>
             <p className="mt-3 text-lg text-earth-700">
@@ -133,7 +135,7 @@ export default async function LoginPage({
               </button>
             </form>
 
-            <p className="mt-6 text-sm text-earth-700">
+            <p className="mt-6 text-earth-700">
               เราใช้แค่ชื่อ อีเมล และรูปโปรไฟล์ เพื่อรู้ว่าเป็นคุณ เข้าใช้งานถือว่ารับทราบ{" "}
               <Link href="/privacy" className="underline underline-offset-4">
                 นโยบายความเป็นส่วนตัว

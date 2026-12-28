@@ -1,16 +1,7 @@
 import { Check, Mic, Play, TriangleAlert } from "lucide-react";
 import clsx from "clsx";
+import { Phrases } from "@/components/layout";
 import { STEPS } from "@/lib/journey";
-
-/** ขึ้นบรรทัดใหม่ตรงช่องไฟเท่านั้น — เบราว์เซอร์ตัดคำไทยเองแล้วมักได้ "คะ" หรือ "คุณ" ไปค้างบรรทัดถัดไป */
-export function Phrases({ children }: { children: string }) {
-  return children.split(" ").map((p, i) => (
-    <span key={i}>
-      {i > 0 && " "}
-      <span className="inline-block">{p}</span>
-    </span>
-  ));
-}
 
 /**
  * สี่ขั้นตอน — หนึ่งแถวต่อหนึ่งขั้น: ชื่อขั้น | ภาพถ่าย | หน้าจอแอปขนาดอ่านออก

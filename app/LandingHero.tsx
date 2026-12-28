@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, ChevronLeft, ChevronRight, Mic, Pause, Play } from "lucide-react";
 import { DEMO_BOOK } from "@/lib/chrome";
-import { Phrases } from "./LandingSteps";
+import { Phrases } from "@/components/layout";
 
 export type HeroPhoto = { img: string; pos: [number, number]; alt: string; topicId: string; topic: string; text: string };
 
