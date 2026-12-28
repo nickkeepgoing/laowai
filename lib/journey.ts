@@ -76,7 +76,7 @@ export function nextStep(s: Session, allClips: Clip[], allChapters: Chapter[], t
     return {
       at: 1,
       title: `ถาม${s.elderName}ข้อแรก`,
-      body: "อ่านคำถามให้ท่านฟัง แล้วกดอัด ข้อละ 1–3 นาที",
+      body: "อ่านคำถามให้ท่านฟัง แล้วกดอัด ข้อละ\u00a01–3\u00a0นาที",
       cta: "เริ่มอัดเสียง",
       href: talk,
     };

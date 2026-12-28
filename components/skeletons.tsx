@@ -12,7 +12,7 @@
  */
 
 import clsx from "clsx";
-import { Page, Section } from "./layout";
+import { HOME_GRID, Page } from "./layout";
 
 export function SkeletonLine({ className }: { className?: string }) {
   return <div className={clsx("h-4 animate-pulse rounded-full bg-paper-300", className)} />;
@@ -22,55 +22,18 @@ export function SkeletonBlock({ className }: { className?: string }) {
   return <div className={clsx("animate-pulse rounded-3xl bg-paper-200", className)} />;
 }
 
-/** การ์ดเปล่าที่มีสัดส่วนเดียวกับ <Card> จริง */
-export function SkeletonCard({ className }: { className?: string }) {
-  return (
-    <div className={clsx("app-card p-6", className)}>
-      <div className="flex items-start gap-4">
-        <div className="h-14 w-14 shrink-0 animate-pulse rounded-2xl bg-paper-300" />
-        <div className="min-w-0 flex-1">
-          <SkeletonLine className="h-6 w-2/3" />
-          <SkeletonLine className="mt-2 h-3 w-1/2" />
-        </div>
-      </div>
-      <SkeletonLine className="mt-6 h-2 w-full" />
-      <div className="mt-4 flex flex-wrap gap-2">
-        {[18, 24, 20, 16, 22].map((w, i) => (
-          <div
-            key={i}
-            className="h-8 animate-pulse rounded-full bg-paper-200"
-            style={{ width: `${w}%` }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function ElderListSkeleton() {
-  return (
-    <div className="grid gap-5 md:grid-cols-2">
-      {Array.from({ length: 2 }).map((_, i) => (
-        <SkeletonCard key={i} />
-      ))}
-    </div>
-  );
-}
-
-/** ส่วนที่อยู่หลัง Suspense ในหน้าหลัก — การ์ดงานถัดไป → การ์ดหัวข้อ → ผู้เล่า */
+/** ส่วนที่อยู่หลัง Suspense ในหน้าหลัก — ผู้เล่า → งานถัดไปกับหัวข้อ | หนังสือ */
 export function HomeBodySkeleton() {
   return (
     <>
-      <SkeletonBlock className="mt-6 h-96" />
-      <SkeletonLine className="mt-12 h-8 w-52" />
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <SkeletonBlock key={i} className="h-44" />
-        ))}
+      <SkeletonBlock className="mt-4 h-40 sm:mt-6 sm:h-48" />
+      <div className={HOME_GRID}>
+        <div className="grid gap-5 lg:gap-6">
+          <SkeletonBlock className="h-96" />
+          <SkeletonBlock className="h-96" />
+        </div>
+        <SkeletonBlock className="h-96" />
       </div>
-      <Section title={<SkeletonLine className="h-7 w-40" />}>
-        <ElderListSkeleton />
-      </Section>
     </>
   );
 }
@@ -78,14 +41,7 @@ export function HomeBodySkeleton() {
 export function LibrarySkeleton() {
   return (
     <Page width="app">
-      <div className="flex items-center justify-between">
-        <div className="h-8 w-40 animate-pulse rounded-full bg-paper-300" />
-        <div className="hidden h-11 w-40 animate-pulse rounded-full bg-paper-300 md:block" />
-      </div>
-      <div className="mt-8 max-w-2xl sm:mt-12">
-        <SkeletonLine className="h-9 w-3/5" />
-        <SkeletonLine className="mt-3 h-10 w-4/5" />
-      </div>
+      <SkeletonLine className="h-9 w-4/5 max-w-md" />
       <HomeBodySkeleton />
     </Page>
   );
