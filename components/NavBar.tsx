@@ -111,13 +111,15 @@ export default function NavBar({
           </div>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
-            {/* มือถือใช้ปุ่มไมค์กลางแท็บล่างแทน — ไม่ให้มีปุ่มเริ่มซ้ำกันในจอเดียว */}
-            <Link
-              href="/interview/new"
-              className="hidden min-h-11 items-center gap-1.5 rounded-full btn-warm px-5 font-medium transition md:inline-flex"
-            >
-              <Plus size={18} /> เล่าเรื่องใหม่
-            </Link>
+            {/* มือถือใช้ปุ่มไมค์กลางแท็บล่างแทน และหน้าหลักมีปุ่มทองของงานถัดไปอยู่แล้ว — ไม่ให้มีปุ่มเริ่มซ้ำกันในจอเดียว */}
+            {pathname !== "/library" && (
+              <Link
+                href="/interview/new"
+                className="hidden min-h-11 items-center gap-1.5 rounded-full btn-warm px-5 font-medium transition md:inline-flex"
+              >
+                <Plus size={18} /> เล่าเรื่องใหม่
+              </Link>
+            )}
             <ProfileMenu
               name={name}
               email={email}

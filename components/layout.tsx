@@ -97,6 +97,36 @@ export function PageHeader({
   );
 }
 
+/**
+ * กรอบหนึ่งกรอบของหน้าหลัก — ชื่ออยู่ในแถบบนคั่นด้วยเส้นเสมอ มองปราดเดียวรู้ว่ากรอบไหนคืออะไร จบตรงไหน
+ * flush = เนื้อหาชิดขอบ (มีภาพเต็มกรอบ)
+ */
+export function Panel({
+  id,
+  title,
+  flush,
+  className,
+  children,
+}: {
+  id?: string;
+  title: string;
+  flush?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className={clsx("app-card min-w-0 scroll-mt-20 overflow-hidden", className)}>
+      <h2 className="border-b border-paper-300 bg-paper-200/60 px-5 py-3 font-serif text-[1.3rem] leading-snug text-earth-900 sm:px-7">
+        {title}
+      </h2>
+      <div className={flush ? undefined : "p-5 sm:p-7"}>{children}</div>
+    </section>
+  );
+}
+
+/** สองคอลัมน์ของหน้าหลัก ซ้าย = งาน ขวา = หนังสือ · โครงร่างตอนรอใช้ตัวเดียวกัน หน้าจึงไม่กระโดด */
+export const HOME_GRID = "mt-5 grid gap-5 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_23rem]";
+
 /** ระยะห่างแนวตั้งระหว่างบล็อก ใช้ค่าเดียวกันทุกหน้า */
 export function Section({
   title,
