@@ -1,6 +1,6 @@
 import { Check, Mic, Play, TriangleAlert } from "lucide-react";
 import clsx from "clsx";
-import { Phrases } from "@/components/layout";
+import { mo, Phrases } from "@/components/layout";
 import { STEPS } from "@/lib/journey";
 
 /**
@@ -16,24 +16,27 @@ export default function LandingSteps() {
       {ROWS.map(({ img, alt, pos, text, Screen }, i) => (
         <li
           key={img}
+          data-mo=""
           className="grid overflow-hidden rounded-3xl border border-paper-300 bg-paper-50 md:grid-cols-2 lg:min-h-[24rem] lg:grid-cols-[0.95fr_0.8fr_1.2fr]"
         >
           <div className="p-5 max-lg:grid max-lg:grid-cols-[auto_1fr] max-lg:items-center max-lg:gap-x-4 sm:p-8 md:max-lg:col-span-2 lg:self-center lg:p-10">
-            <span aria-hidden className="btn-warm grid h-12 w-12 place-items-center rounded-full font-serif text-2xl">
+            <span aria-hidden className="btn-warm mo-pop grid h-12 w-12 place-items-center rounded-full font-serif text-2xl">
               {i + 1}
             </span>
-            <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[2rem] lg:mt-4">
+            <h3 className="mo-up font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[2rem] lg:mt-4" style={mo(0, 0.1)}>
               <span className="sr-only">ขั้นที่ {i + 1} </span>
               {STEPS[i]}
             </h3>
-            <p className="mt-2.5 text-lg leading-relaxed text-earth-800 max-lg:col-span-2 lg:text-xl lg:leading-relaxed">
+            <p className="mo-up mt-2.5 text-lg leading-relaxed text-earth-800 max-lg:col-span-2 lg:text-xl lg:leading-relaxed" style={mo(0, 0.2)}>
               <Phrases>{text}</Phrases>
             </p>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/img/${img}`} alt={alt} loading="lazy" className="h-48 w-full object-cover md:h-full md:min-h-80" style={{ objectPosition: pos }} />
-          <div aria-hidden className="grid place-items-center bg-paper-200 p-4 sm:p-7">
-            <div className="elev-2 w-full max-w-[27rem] rounded-2xl border border-paper-300 bg-paper-50 p-5 text-[17px] leading-relaxed text-earth-900 sm:p-6">
+          <span className="block overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/img/${img}`} alt={alt} loading="lazy" className="mo-zoom h-48 w-full object-cover md:h-full md:min-h-80" style={{ objectPosition: pos }} />
+          </span>
+          <div aria-hidden data-mo="" className="grid place-items-center bg-paper-200 p-4 sm:p-7">
+            <div style={mo(0, 0.25)} className="mo-up elev-2 w-full max-w-[27rem] rounded-2xl border border-paper-300 bg-paper-50 p-5 text-[17px] leading-relaxed text-earth-900 sm:p-6">
               <Screen />
             </div>
           </div>
@@ -53,16 +56,17 @@ function Who() {
         {["ยาย", "ตา", "ย่า", "ปู่", "แม่", "พ่อ"].map((k, i) => (
           <span
             key={k}
-            className={clsx("rounded-full border py-1.5", i ? "border-paper-400 text-earth-700" : "border-gold-500 bg-gold-200 font-medium")}
+            style={mo(0, 0.9)}
+            className={clsx("rounded-full border py-1.5", !i && "mo-pop", i ? "border-paper-400 text-earth-700" : "border-gold-500 bg-gold-200 font-medium")}
           >
             {k}
           </span>
         ))}
       </div>
       <p className={`${LABEL} mt-5`}>อ่านให้ท่านฟัง</p>
-      <p className="mt-1 font-serif text-xl leading-snug">“ยายยินยอมให้หนูอัดไหมคะ”</p>
-      <p className="mt-4 flex items-center gap-2.5 border-t border-paper-300 pt-4 text-verified-600">
-        <Check size={20} /> ยายตอบตกลงแล้ว
+      <p className="mo-fade mt-1 font-serif text-xl leading-snug" style={mo(0, 1.4)}>“ยายยินยอมให้หนูอัดไหมคะ”</p>
+      <p className="mo-fade mt-4 flex items-center gap-2.5 border-t border-paper-300 pt-4 text-verified-600" style={mo(0, 2.1)}>
+        <Check size={20} className="mo-draw" /> ยายตอบตกลงแล้ว
       </p>
     </>
   );
@@ -79,13 +83,13 @@ function Talk() {
         </span>
         <span className="flex h-10 flex-1 items-center justify-between overflow-hidden">
           {[10, 20, 30, 16, 36, 24, 12, 28, 18, 34, 12, 26, 20, 30, 14, 32, 16, 24].map((h, i) => (
-            <span key={i} className="w-1.5 rounded-full bg-gold-500" style={{ height: h }} />
+            <span key={i} className="mo-bar w-1.5 rounded-full bg-gold-500" style={{ height: h, "--gap": "0.08s", ...mo(i, 0.8) } as React.CSSProperties} />
           ))}
         </span>
         <span className="tabular-nums">0:48</span>
       </div>
       <p className={`${LABEL} mt-4 border-t border-paper-300 pt-4`}>ถามต่อได้เลย</p>
-      <p className="mt-1.5 rounded-2xl bg-gold-200 px-4 py-2.5 font-medium">ขนมกล้วยของแม่ยายทำยังไงคะ</p>
+      <p className="mo-pop mt-1.5 rounded-2xl bg-gold-200 px-4 py-2.5 font-medium" style={mo(0, 2.5)}>ขนมกล้วยของแม่ยายทำยังไงคะ</p>
     </>
   );
 }
@@ -94,14 +98,14 @@ function Review() {
   return (
     <>
       <p>บ้านหลังแรกของยายอยู่ริมคลองบางปะกง</p>
-      <p className="mt-1.5 flex items-center gap-2 text-base text-verified-600">
-        <Check size={19} /> ตรงกับเสียงท่าน
+      <p className="mo-fade mt-1.5 flex items-center gap-2 text-base text-verified-600" style={mo(0, 1)}>
+        <Check size={19} className="mo-draw" /> ตรงกับเสียงท่าน
       </p>
       <p className="mt-4 border-t border-paper-300 pt-4">
         ยายตื่นตีห้าไปช่วยแม่หาบขนม และ
-        <mark className="rounded bg-warn-200 px-1 text-warn-900">รักช่วงเวลานั้นที่สุด</mark>
+        <mark className="mo-sweep rounded px-1 text-warn-900" style={mo(0, 1.5)}>รักช่วงเวลานั้นที่สุด</mark>
       </p>
-      <p className="mt-1.5 flex items-center gap-2 text-base text-warn-900">
+      <p className="mo-fade mt-1.5 flex items-center gap-2 text-base text-warn-900" style={mo(0, 2.3)}>
         <TriangleAlert size={19} className="shrink-0" /> ท่านไม่ได้พูดคำนี้
       </p>
       <div className="mt-4 flex gap-2.5">
@@ -118,9 +122,9 @@ export function BookPage() {
     <>
       <p className="text-center font-book text-[1.35rem] font-bold">วัยเด็กริมคลอง</p>
       <div className="mt-3 space-y-3 font-book text-lg leading-loose">
-        {["บ้านหลังแรกของยายอยู่ริมคลอง เป็นเรือนไม้ใต้ถุนสูง", "ยายตื่นตีห้าทุกวัน ไปช่วยแม่หาบขนมไปขาย"].map((t) => (
-          <p key={t} className="flex gap-3">
-            <span className="btn-warm mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full">
+        {["บ้านหลังแรกของยายอยู่ริมคลอง เป็นเรือนไม้ใต้ถุนสูง", "ยายตื่นตีห้าทุกวัน ไปช่วยแม่หาบขนมไปขาย"].map((t, i) => (
+          <p key={t} className="mo-fade flex gap-3" style={{ "--gap": "0.7s", ...mo(i, 0.8) } as React.CSSProperties}>
+            <span className="btn-warm mo-pop mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-full">
               <Play size={15} fill="currentColor" className="ml-0.5" />
             </span>
             <span>{t}</span>

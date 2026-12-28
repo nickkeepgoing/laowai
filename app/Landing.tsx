@@ -6,18 +6,19 @@ import type { Topic } from "@/lib/types";
 import LandingHero from "./LandingHero";
 import { QuestionPicker } from "./LandingParts";
 import LandingSteps, { BookPage } from "./LandingSteps";
-import { Phrases, WaveBars } from "@/components/layout";
+import LandingMotion from "./LandingMotion";
+import { mo, Phrases, WaveBars } from "@/components/layout";
 
 /** หัวข้อของทุกส่วนหน้าตาเดียวกันหมด: แท่งเสียงทอง + ตัวใหญ่กลางหน้า เลื่อนผ่านแล้วรู้ทันทีว่าขึ้นเรื่องใหม่ */
 function Head({ children, lead }: { children: React.ReactNode; lead?: string }) {
   return (
-    <div className="text-center">
+    <div data-mo="" className="text-center">
       <WaveBars className="mb-4 justify-center" />
-      <h2 className="font-serif text-[2rem] leading-[1.3] text-earth-900 sm:text-[2.9rem] sm:leading-[1.25]" style={{ fontWeight: 700 }}>
+      <h2 className="mo-up font-serif text-[2rem] leading-[1.3] text-earth-900 sm:text-[2.9rem] sm:leading-[1.25]" style={{ fontWeight: 700, ...mo(0, 0.2) }}>
         {children}
       </h2>
       {lead && (
-        <p className="mx-auto mt-3 text-lg text-earth-700 sm:text-xl">
+        <p className="mo-up mx-auto mt-3 text-lg text-earth-700 sm:text-xl" style={mo(0, 0.4)}>
           <Phrases>{lead}</Phrases>
         </p>
       )}
@@ -85,12 +86,13 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
   return (
     <main className="landing">
       <LandingHero photos={photos} />
+      <LandingMotion />
 
       {/* ครอบตั้งแต่ใต้จอแรกลงไป แถบปุ่มล่าง (sticky) จึงไม่ซ้ำกับปุ่มใหญ่บนจอแรก */}
       <div>
       {/* ── ตัวเลขจริงจากในแอป (ไม่ใช่จำนวนผู้ใช้ ซึ่งยังไม่มี) ── */}
       <section aria-label="สรุปสั้น ๆ" className="mx-auto max-w-6xl px-4 sm:px-6">
-        <dl className="grid grid-cols-2 border-b border-paper-300 lg:grid-cols-4">
+        <dl data-mo="" className="grid grid-cols-2 border-b border-paper-300 lg:grid-cols-4">
           {[
             [`${total} คำถาม`, "เตรียมไว้ให้พร้อมอ่าน"],
             [`${topics.length} หัวข้อ`, "ตั้งแต่วัยเด็กถึงวันนี้"],
@@ -101,8 +103,8 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
               key={label}
               className={`flex flex-col-reverse justify-end border-paper-300 py-6 lg:px-8 ${i % 2 ? "border-l pl-5" : ""} ${i > 1 ? "max-lg:border-t" : ""} ${i === 2 ? "lg:border-l" : ""}`}
             >
-              <dt className="mt-1 text-earth-700">{label}</dt>
-              <dd className="font-serif text-[1.6rem] leading-tight whitespace-nowrap text-earth-900 sm:text-[2rem]">{n}</dd>
+              <dt className="mo-fade mt-1 text-earth-700" style={mo(i, 0.35)}>{label}</dt>
+              <dd className="mo-up font-serif text-[1.6rem] leading-tight whitespace-nowrap text-earth-900 sm:text-[2rem]" style={mo(i)}>{n}</dd>
             </div>
           ))}
         </dl>
@@ -120,39 +122,41 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
           <Head lead="ไฟล์เสียงมักไม่มีใครเปิดฟังซ้ำ แต่หนังสือหยิบมาอ่านกันได้ทั้งบ้าน">ต่างจากอัดเสียงไว้เองอย่างไร</Head>
           <div className="mt-10 grid gap-5 sm:mt-14 lg:grid-cols-2 lg:gap-6">
             {COMPARE.map(({ title, good, points }) => (
-              <div
-                key={title}
-                className={`flex flex-col rounded-3xl p-6 sm:p-9 ${good ? "elev-3 border-2 border-gold-500 bg-paper-50" : "border border-paper-400 bg-[#ece7df]"}`}
-              >
-                <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[1.9rem]">{title}</h3>
-                <div aria-hidden className="mt-5 flex flex-1 flex-col justify-center text-earth-900">
-                  {good ? (
-                    <BookPage />
-                  ) : (
-                    [
-                      ["เสียงบันทึก 031", "48:12"],
-                      ["เสียงบันทึก 030", "1:12:40"],
-                      ["เสียงบันทึก 029", "0:07"],
-                      ["เสียงบันทึก 028", "36:55"],
-                    ].map(([name, len]) => (
-                      <p key={name} className="flex justify-between border-b border-paper-400 py-3.5 text-lg text-earth-700">
-                        {name} <span className="tabular-nums">{len}</span>
-                      </p>
-                    ))
-                  )}
+              <div key={title} data-mo="" className="grid">
+                <div
+                  style={mo(good ? 1 : 0)}
+                  className={`mo-up flex flex-col rounded-3xl p-6 sm:p-9 ${good ? "elev-3 border-2 border-gold-500 bg-paper-50" : "border border-paper-400 bg-[#ece7df]"}`}
+                >
+                  <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[1.9rem]">{title}</h3>
+                  <div aria-hidden className="mt-5 flex flex-1 flex-col justify-center text-earth-900">
+                    {good ? (
+                      <BookPage />
+                    ) : (
+                      [
+                        ["เสียงบันทึก 031", "48:12"],
+                        ["เสียงบันทึก 030", "1:12:40"],
+                        ["เสียงบันทึก 029", "0:07"],
+                        ["เสียงบันทึก 028", "36:55"],
+                      ].map(([name, len], i) => (
+                        <p key={name} style={mo(i, 0.5)} className="mo-fade flex justify-between border-b border-paper-400 py-3.5 text-lg text-earth-700">
+                          {name} <span className="tabular-nums">{len}</span>
+                        </p>
+                      ))
+                    )}
+                  </div>
+                  <ul className="mt-6 space-y-2.5 text-lg text-earth-900">
+                    {points.map((p, i) => (
+                      <li key={p} style={{ ...mo(i, good ? 1.6 : 1.1), "--gap": "0.25s" } as React.CSSProperties} className="mo-fade flex items-center gap-3">
+                        {good ? (
+                          <Check size={22} className="mo-draw shrink-0 text-verified-600" />
+                        ) : (
+                          <X size={22} className="mo-draw shrink-0 text-earth-600" />
+                        )}
+                        {p}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="mt-6 space-y-2.5 text-lg text-earth-900">
-                  {points.map((p) => (
-                    <li key={p} className="flex items-center gap-3">
-                      {good ? (
-                        <Check size={22} className="shrink-0 text-verified-600" />
-                      ) : (
-                        <X size={22} className="shrink-0 text-earth-600" />
-                      )}
-                      {p}
-                    </li>
-                  ))}
-                </ul>
               </div>
             ))}
           </div>
@@ -171,10 +175,10 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
       <section className={`${WRAP} ${PAD}`}>
         <Head lead="แตะเรื่องที่สนใจ มีคำถามเตรียมไว้ให้แล้ว">อยากฟังเรื่องไหนก่อน</Head>
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-14 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
-          {CARDS.map(([id, img, alt, pos, why]) => {
+          {CARDS.map(([id, img, alt, pos, why], i) => {
             const t = topics.find((x) => x.id === id);
             return (
-              <li key={id}>
+              <li key={id} data-mo="" style={mo(i % 3)}>
                 <Link href={t ? `/interview/new?topic=${t.id}` : "/interview/new"} className="group block">
                   <span className="block overflow-hidden rounded-2xl sm:rounded-3xl">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -184,14 +188,14 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
                       width={900}
                       height={675}
                       loading="lazy"
-                      className="aspect-square w-full object-cover transition duration-1000 group-hover:scale-[1.03] sm:aspect-[4/3]"
+                      className="mo-zoom aspect-square w-full object-cover transition duration-1000 group-hover:scale-[1.03] sm:aspect-[4/3]"
                       style={{ objectPosition: pos }}
                     />
                   </span>
-                  <h3 className="mt-3.5 font-serif text-xl leading-snug text-earth-900 underline-offset-6 group-hover:underline sm:text-2xl">
+                  <h3 className="mo-up mt-3.5 font-serif text-xl leading-snug text-earth-900 underline-offset-6 group-hover:underline sm:text-2xl">
                     {t?.title ?? "เริ่มเก็บเรื่อง"}
                   </h3>
-                  <p className="mt-1 text-earth-700 sm:text-lg">{why}</p>
+                  <p className="mo-up mt-1 text-earth-700 sm:text-lg">{why}</p>
                 </Link>
               </li>
             );
@@ -203,7 +207,8 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
       <section className={`bg-paper-200 ${PAD}`}>
         <div className={WRAP}>
           <Head lead="เรื่องของท่านเป็นของบ้านคุณ เราไม่เปิดให้ใครเห็นเอง">ความเป็นส่วนตัว</Head>
-          <div className="mt-10 grid overflow-hidden rounded-3xl bg-paper-50 sm:mt-14 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+          <div data-mo="" className="mt-10 grid overflow-hidden rounded-3xl bg-paper-50 sm:mt-14 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+            <span className="block overflow-hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/img/grandma-smile.jpg"
@@ -211,16 +216,17 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
               width={1000}
               height={1500}
               loading="lazy"
-              className="h-72 w-full object-cover object-[50%_22%] sm:h-96 lg:h-[30rem]"
+              className="mo-zoom h-72 w-full object-cover object-[50%_22%] sm:h-96 lg:h-[30rem]"
             />
-            <ul className="grid gap-x-10 gap-y-8 p-6 sm:grid-cols-2 sm:p-10 lg:p-14">
+            </span>
+            <ul data-mo="" className="grid gap-x-10 gap-y-8 p-6 sm:grid-cols-2 sm:p-10 lg:p-14">
               {[
                 { I: MessageCircleHeart, t: "ท่านต้องอนุญาตก่อน", d: "ท่านไม่ยินยอม ระบบไม่ให้เริ่มอัด" },
                 { I: EyeOff, t: "เห็นเฉพาะคนที่คุณให้", d: "คนอื่นเปิดได้ เมื่อมีลิงก์จากคุณ" },
                 { I: Trash2, t: "ลบแล้วหายจริง", d: "ทั้งเสียง ข้อความ และในหนังสือ" },
                 { I: MicOff, t: "ไม่ปลอมเสียงท่าน", d: "ไม่โคลนเสียง ไม่ให้ AI พูดแทน" },
-              ].map(({ I, t, d }) => (
-                <li key={t} className="grid grid-cols-[auto_1fr] gap-x-4">
+              ].map(({ I, t, d }, i) => (
+                <li key={t} style={{ ...mo(i, 0.3), "--gap": "0.22s" } as React.CSSProperties} className="mo-up grid grid-cols-[auto_1fr] gap-x-4">
                   <I size={30} strokeWidth={1.75} className="row-span-2 mt-0.5 text-gold-600" />
                   <span className="block font-serif text-[1.35rem] text-earth-900">{t}</span>
                   <span className="mt-1 block text-lg text-earth-800">
@@ -236,18 +242,18 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
       {/* ── เสียเงินไหม ── */}
       <section id="pricing" className={`${WRAP} ${PAD}`}>
         <Head>ค่าบริการ</Head>
-        <div className="mx-auto mt-10 grid max-w-4xl items-center gap-8 rounded-3xl border-2 border-gold-500 bg-paper-50 p-6 sm:p-10 md:grid-cols-[0.8fr_1.2fr]">
+        <div data-mo="" className="mx-auto mt-10 grid max-w-4xl items-center gap-8 rounded-3xl border-2 border-gold-500 bg-paper-50 p-6 sm:p-10 md:grid-cols-[0.8fr_1.2fr]">
           <div className="max-md:text-center">
-            <p className="font-serif text-[3.2rem] leading-tight text-earth-900">ใช้ฟรี</p>
+            <p className="mo-pop font-serif text-[3.2rem] leading-tight text-earth-900" style={mo(0, 0.2)}>ใช้ฟรี</p>
             <p className="mt-1 text-lg text-earth-700">ไม่ต้องผูกบัตร</p>
             <Link href="/interview/new" className="btn-warm mt-5 inline-flex min-h-14 items-center gap-2 rounded-2xl px-8 text-lg font-medium">
               <Mic size={20} /> เริ่มเก็บเรื่อง
             </Link>
           </div>
           <ul className="space-y-3 text-lg text-earth-900 md:border-l md:border-paper-300 md:pl-10">
-            {["อัดเสียงและถอดเป็นข้อความ", "เรียบเรียงเป็นหนังสือ", "อ่านและกดฟังเสียงท่าน", "ส่งลิงก์ให้คนในบ้าน", "สั่งพิมพ์เองจากคอมพิวเตอร์"].map((t) => (
-              <li key={t} className="flex items-center gap-3">
-                <Check size={22} className="shrink-0 text-verified-600" /> {t}
+            {["อัดเสียงและถอดเป็นข้อความ", "เรียบเรียงเป็นหนังสือ", "อ่านและกดฟังเสียงท่าน", "ส่งลิงก์ให้คนในบ้าน", "สั่งพิมพ์เองจากคอมพิวเตอร์"].map((t, i) => (
+              <li key={t} style={{ ...mo(i, 0.5), "--gap": "0.25s" } as React.CSSProperties} className="mo-fade flex items-center gap-3">
+                <Check size={22} className="mo-draw shrink-0 text-verified-600" /> {t}
               </li>
             ))}
           </ul>
@@ -269,7 +275,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
       <section id="faq" className={`bg-paper-200 ${PAD}`}>
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <Head>คำถามที่พบบ่อย</Head>
-          <div className="mt-10 divide-y divide-paper-300 rounded-3xl bg-paper-50 px-5 sm:px-8">
+          <div data-mo="" className="mt-10 divide-y divide-paper-300 rounded-3xl bg-paper-50 px-5 sm:px-8">
             {[
               ["แม่ใช้มือถือไม่ค่อยเป็น จะใช้ได้ไหม", "ได้ค่ะ คุณเป็นคนถือและกดปุ่ม ท่านแค่เล่าเหมือนคุยกันปกติ"],
               [
@@ -288,8 +294,8 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
                 "ถ้าท่านเล่าเรื่องที่ไม่อยากให้ใครรู้",
                 "กดลบเรื่องนั้นได้ทันที ทั้งเสียง ข้อความ และย่อหน้าในหนังสือจะหายไปพร้อมกัน",
               ],
-            ].map(([q, a]) => (
-              <details key={q} className="group">
+            ].map(([q, a], i) => (
+              <details key={q} className="mo-fade group" style={mo(i, 0.2)}>
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium text-earth-900 [&::-webkit-details-marker]:hidden">
                   {q}
                   <Plus size={20} className="shrink-0 text-gold-600 transition group-open:rotate-45" />
@@ -303,7 +309,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
 
       {/* ── ชวนเริ่มด้วยคำถามจริงหนึ่งข้อ ── */}
       <section className={`${WRAP} ${PAD}`}>
-        <div className="relative grid items-center gap-8 overflow-hidden rounded-3xl px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-2 lg:gap-14 lg:px-14">
+        <div data-mo="" className="relative grid items-center gap-8 overflow-hidden rounded-3xl px-5 py-10 sm:px-10 sm:py-14 lg:grid-cols-2 lg:gap-14 lg:px-14">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/img/old-photos.webp"
@@ -311,14 +317,14 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             width={1500}
             height={1000}
             loading="lazy"
-            className="absolute inset-0 h-full w-full object-cover"
+            className="mo-zoom absolute inset-0 h-full w-full object-cover"
           />
           <div aria-hidden className="absolute inset-0 bg-[#211a12]/65" />
-          <div className="relative text-white">
+          <div className="mo-up relative text-white" style={mo(0, 0.5)}>
             <h2 className="font-serif text-[2rem] leading-[1.3] sm:text-[2.9rem]" style={{ fontWeight: 700 }}>เริ่มจากคำถามเดียว</h2>
             <p className="mt-3 max-w-md text-lg text-white/90"><Phrases>เลือกคำถามที่อยากถามท่าน แล้วเริ่มอัดได้ทันที</Phrases></p>
           </div>
-          <div className="relative">
+          <div className="mo-up relative" style={mo(0, 0.75)}>
             <QuestionPicker items={sample} />
           </div>
         </div>

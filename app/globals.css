@@ -676,3 +676,103 @@ body:has(.admin-shell) > header {
     opacity: 0;
   }
 }
+
+/* ───────────────── แอนิเมชันใต้จอแรกของหน้าแรก ─────────────────
+ * เล่นครั้งเดียวตอนเลื่อนถึง (LandingMotion.tsx เปลี่ยน data-mo จาก wait เป็น go)
+ * --i = ลำดับในกลุ่ม ใช้ไล่ทีละชิ้น · --d = หน่วงก่อนเริ่ม
+ */
+:is([data-mo="wait"], [data-mo="go"]) {
+  --mo-ease: cubic-bezier(0.22, 0.7, 0.25, 1);
+}
+:is([data-mo="wait"], [data-mo="go"]) :is(.mo-up, .mo-zoom, .mo-bar, .mo-pop, .mo-sweep, .mo-fade, .mo-draw path) {
+  --mo-delay: calc(var(--d, 0s) + var(--i, 0) * var(--gap, 0.13s));
+}
+:is([data-mo="wait"], [data-mo="go"]) .mo-up {
+  animation: mo-up 0.9s var(--mo-ease) var(--mo-delay) backwards;
+}
+:is([data-mo="wait"], [data-mo="go"]) .mo-fade {
+  animation: fade-in 0.8s ease-out var(--mo-delay) backwards;
+}
+/* ภาพค่อย ๆ ถอยเข้าที่ ต้องอยู่ในกล่อง overflow-hidden */
+:is([data-mo="wait"], [data-mo="go"]) .mo-zoom {
+  animation: mo-zoom 1.8s var(--mo-ease) var(--mo-delay) backwards;
+}
+/* แท่งเสียงโตขึ้นเหมือนมีคนเริ่มพูด */
+:is([data-mo="wait"], [data-mo="go"]) .mo-bar {
+  animation: mo-bar 0.9s ease-out var(--mo-delay) backwards;
+}
+:is([data-mo="wait"], [data-mo="go"]) .mo-pop {
+  animation: mo-pop 0.6s var(--mo-ease) var(--mo-delay) backwards;
+}
+/* ปากกาไฮไลต์ลากผ่านข้อความ */
+.mo-sweep {
+  background: linear-gradient(var(--color-warn-200), var(--color-warn-200)) left / 100% 100% no-repeat;
+}
+:is([data-mo="wait"], [data-mo="go"]) .mo-sweep {
+  animation: mo-sweep 1s ease-in-out var(--mo-delay) backwards;
+}
+/* เครื่องหมายถูก/กากบาทเขียนด้วยเส้น */
+:is([data-mo="wait"], [data-mo="go"]) .mo-draw path {
+  stroke-dasharray: 26;
+  animation: mo-draw 0.7s ease-out var(--mo-delay) backwards;
+}
+[data-mo="wait"] * {
+  animation-play-state: paused !important;
+}
+
+@keyframes mo-up {
+  from {
+    opacity: 0;
+    transform: translateY(1.75rem);
+  }
+}
+@keyframes mo-zoom {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+@keyframes mo-bar {
+  from {
+    transform: scaleY(0.15);
+  }
+  55% {
+    transform: scaleY(1.2);
+  }
+}
+@keyframes mo-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes mo-sweep {
+  from {
+    background-size: 0 100%;
+  }
+}
+@keyframes mo-draw {
+  from {
+    stroke-dashoffset: 26;
+  }
+}
+
+/* คำถามที่พบบ่อย: คำตอบเลื่อนเปิดนุ่ม ๆ · เบราว์เซอร์เก่าเปิดทันทีเหมือนเดิม */
+@media (prefers-reduced-motion: no-preference) {
+  .landing details {
+    interpolate-size: allow-keywords;
+  }
+  .landing details::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: clip;
+    transition:
+      block-size 0.4s ease,
+      opacity 0.4s ease,
+      content-visibility 0.4s allow-discrete;
+  }
+  .landing details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
