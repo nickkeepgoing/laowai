@@ -620,36 +620,13 @@ body:has(.admin-shell) > header {
 }
 
 /* ───────────────── หน้าแรก ─────────────────
- * ภาพถ่ายเป็นตัวเล่า ลูกเล่นทุกชิ้นมาจากเรื่องเดียวกัน คือแท่งเสียงที่เปิดออกเป็นภาพ
- * (ฉากวาดกับบล็อกพาสเทล = เหมือนการ์ตูน · เรียบล้วนไม่มีลูกเล่น = จืด เจ้าของโปรเจกต์ไม่เอาทั้งคู่)
+ * จอแรกมีลูกเล่นชิ้นเดียว คือคลื่นเสียงที่บานเป็นภาพ (LandingHero) ช้าและหยุดเองได้
+ * ใต้จอแรกลงไปอยู่นิ่งทั้งหมด เน้นอ่านง่าย — ขยับเยอะแล้วคนที่เข้าบ่อยจะรำคาญ
+ * (ฉากวาดกับพาสเทล = เหมือนการ์ตูน · ไม่มีลูกเล่นเลย = จืด เจ้าของโปรเจกต์ไม่เอาทั้งคู่)
  */
 /* ข้อความในหน้าแรกสั้นทุกชิ้น เฉลี่ยบรรทัดเสมอ คำสุดท้ายจะไม่ตกไปอยู่บรรทัดใหม่คำเดียว */
 .landing :where(p, dt, dd, span, h2, h3) {
   text-wrap-style: balance;
-}
-.screen-in {
-  animation: screen-in 0.45s ease-out;
-}
-@keyframes screen-in {
-  from {
-    transform: translateX(16px);
-    opacity: 0;
-  }
-}
-/* บล็อกยกตัวขึ้นตอนเลื่อนมาถึง — CSS ล้วน เบราว์เซอร์เก่าเห็นนิ่ง ๆ ข้อความไม่เคยหายไป */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .rise {
-      animation: rise ease-out both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 70%;
-    }
-  }
-}
-@keyframes rise {
-  from {
-    transform: translateY(24px);
-  }
 }
 .hero-glow {
   background:
@@ -681,127 +658,15 @@ body:has(.admin-shell) > header {
   padding: 1rem 1.1rem;
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 1.25rem;
-  background: rgba(255, 253, 248, 0.88);
-  backdrop-filter: blur(14px);
+  background: var(--color-paper-50);
   box-shadow: 0 24px 48px -20px rgba(96, 66, 20, 0.45);
-  rotate: var(--tilt);
-  translate: calc(var(--mx, 0) * var(--d) * 1px) calc(var(--my, 0) * var(--d) * 1px);
-  transition: translate 0.5s ease-out;
-  animation: hero-card 0.8s 1.3s cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+  animation: fade-in 1.2s 1.6s ease-out both;
 }
-@keyframes hero-card {
+.fade-in {
+  animation: fade-in 1.2s ease-out both;
+}
+@keyframes fade-in {
   from {
-    transform: translateY(26px) scale(0.94);
-    opacity: 0;
-  }
-}
-/* คำถามค่อย ๆ ปรากฏจากซ้ายไปขวา เหมือนกำลังถอดเสียง */
-.write-in {
-  animation: write-in 0.9s 0.25s ease-out both;
-}
-@keyframes write-in {
-  from {
-    clip-path: inset(-20% 100% -20% 0);
-  }
-  to {
-    clip-path: inset(-20% 0 -20% 0);
-  }
-}
-/* ภาพเปิดออกเป็นซี่ — 29px กว้างกว่าช่อง 28px นิดหนึ่ง ตอนจบจึงไม่เหลือเส้นรอยต่อ */
-@property --slat {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 29px;
-}
-.blinds,
-.blinds-view {
-  mask-image: repeating-linear-gradient(90deg, #000 0 var(--slat), transparent var(--slat) 28px);
-}
-.blinds {
-  animation: blinds 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-@keyframes blinds {
-  from {
-    --slat: 0px;
-  }
-  to {
-    --slat: 29px;
-  }
-}
-/* ลากเทียบ */
-@property --cut {
-  syntax: "<percentage>";
-  inherits: true;
-  initial-value: 50%;
-}
-.compare-auto {
-  transition: --cut 1.5s cubic-bezier(0.4, 0, 0.2, 1);
-}
-.compare-top {
-  clip-path: inset(0 calc(100% - var(--cut)) 0 0);
-}
-.compare-line {
-  left: var(--cut);
-}
-.compare:has(:focus-visible) {
-  outline: 3px solid var(--color-gold-500);
-  outline-offset: 3px;
-}
-.mark-sweep {
-  border-radius: 4px;
-  background: linear-gradient(var(--color-warn-200), var(--color-warn-200)) no-repeat 0 0 / 100% 100%;
-}
-/* แผ่นภาพหัวข้อ: แผ่นแรกกางไว้ก่อน ชี้หรือกด Tab ไปแผ่นไหน แผ่นนั้นกางแทน */
-@media (min-width: 64rem) {
-  .fan > li {
-    flex: 1 1 0;
-    min-width: 0;
-    transition: flex-grow 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
-  }
-  .fan-more {
-    width: 17rem;
-    opacity: 0;
-    transition: opacity 0.3s;
-  }
-  .fan:not(:has(li:hover, li:focus-within)) > li:first-child,
-  .fan > li:is(:hover, :focus-within) {
-    flex-grow: 2.9;
-  }
-  .fan:not(:has(li:hover, li:focus-within)) > li:first-child .fan-more,
-  .fan > li:is(:hover, :focus-within) .fan-more {
-    opacity: 1;
-  }
-}
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .blinds-view {
-      animation: blinds linear both;
-      animation-timeline: view();
-      animation-range: entry 10% cover 40%;
-    }
-    .mark-sweep {
-      animation: mark-sweep linear both;
-      animation-timeline: view();
-      animation-range: cover 20% cover 45%;
-    }
-    .chat-in {
-      animation: chat-in ease-out both;
-      animation-timeline: view();
-      animation-range: cover 8% cover 24%;
-    }
-    .chat-late {
-      animation-range: cover 22% cover 38%;
-    }
-  }
-}
-@keyframes mark-sweep {
-  from {
-    background-size: 0 100%;
-  }
-}
-@keyframes chat-in {
-  from {
-    transform: translateY(14px);
     opacity: 0;
   }
 }

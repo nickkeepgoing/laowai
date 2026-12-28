@@ -24,7 +24,7 @@ import ProfileMenu from "./ProfileMenu";
 const PUBLIC_LINKS = [
   { href: "/#how", label: "วิธีใช้งาน" },
   { href: "/#proof", label: "ต่างตรงไหน" },
-  { href: "/#pricing", label: "ราคา" },
+  { href: "/#pricing", label: "ค่าบริการ" },
   { href: "/#faq", label: "คำถามที่พบบ่อย" },
 ];
 

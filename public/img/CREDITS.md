@@ -14,7 +14,6 @@
 | `grandpa-smile.webp` | https://unsplash.com/photos/vectnOQ4U1k |
 | `grandpa-baby.webp` | https://unsplash.com/photos/_7l2FS4FicM |
 | `grandpa-boy.webp` | https://unsplash.com/photos/_ptDUY9On7E |
-| `family-meal.webp` | https://unsplash.com/photos/lg8McVk6L8I |
 | `floating-market.webp` | https://unsplash.com/photos/sI3e7Mwlhyg |
 | `wooden-house.webp` | https://unsplash.com/photos/gdWVM665Ow8 |
 | `cooking.webp` | https://unsplash.com/photos/6Z8LrXFilvA |

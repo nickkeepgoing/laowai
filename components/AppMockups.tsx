@@ -43,18 +43,6 @@ export function BrowserFrame({
   );
 }
 
-/** กรอบมือถือสีอ่อน ขอบบาง — กรอบดำแบบเครื่องจริงหนักเกินไป ด้านล่างเปิดไว้ให้เครื่องโผล่จากขอบแผง */
-export function PhoneFrame({ className = "", children }: { className?: string; children: React.ReactNode }) {
-  return (
-    <div className="elev-4 rounded-t-[2.25rem] border border-b-0 border-paper-400 bg-paper-50 px-2 pt-2">
-      <div className={`relative overflow-hidden rounded-t-[1.8rem] border border-b-0 border-paper-300 ${className}`}>
-        <span className="absolute top-2.5 left-1/2 z-10 h-1 w-12 -translate-x-1/2 rounded-full bg-paper-400" />
-        {children}
-      </div>
-    </div>
-  );
-}
-
 /** หน้าสัมภาษณ์ — ตอน AI เพิ่งถอดเสียงเสร็จ */
 export function InterviewMockup() {
   return (

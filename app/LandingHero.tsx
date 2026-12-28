@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, ChevronLeft, ChevronRight, Mic, Pause, Play } from "lucide-react";
 import { DEMO_BOOK } from "@/lib/chrome";
+import { Phrases } from "./LandingSteps";
 
 export type HeroPhoto = { img: string; pos: [number, number]; alt: string; topicId: string; topic: string; text: string };
 
 const PITCH = 14; // ระยะต่อหนึ่งแท่งเสียง (px)
-const HOLD = 4200; // ค้างแต่ละภาพให้ทันอ่านคำถาม (ms)
+const HOLD = 7000; // ค้างแต่ละภาพให้ทันอ่านคำถาม (ms)
+const GLIDE = 2600; // เวลาเลื่อนไปภาพถัดไป (ms)
+const SEEN = "laowai_hero_seen";
 const mod = (n: number, m: number) => ((n % m) + m) % m;
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -21,21 +24,23 @@ const smooth = (a: number, b: number, v: number) => {
  * แท่งเสียงทุกแท่งเป็นช่องมองเห็นภาพข้างหลัง ช่วงกลางจอแท่งยืดเต็มและชิดกันจนเป็นภาพ
  * พ้นกลางจอไปก็หุบกลับเป็นคลื่นเสียง คือสิ่งที่เว็บนี้ทำ: เสียงของท่านกลายเป็นเรื่องที่มองเห็น
  *
+ * เข้ามาครั้งแรกเลื่อนให้ดูช้า ๆ หนึ่งรอบแล้วหยุด ครั้งต่อไปภาพนิ่งตั้งแต่เปิด
+ * (เจ้าของโปรเจกต์เป็นห่วงว่าขยับตลอดจะน่ารำคาญสำหรับคนที่เข้ามาบ่อย)
+ *
  * ไม่มีปุ่มเปิดเสียง เพราะไฟล์ตัวอย่างยังเป็นเสียงทดสอบ (PLACEHOLDER_AUDIO)
  * คำบรรยายใช้คำถามจากคลังจริง ไม่แต่งคำพูดใส่ปากคนในภาพ
  */
 export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // go = ภาพที่กำลังไปหา (นับต่อไปเรื่อย ๆ ไม่วนกลับ) · pos = ตำแหน่งจริงขณะเลื่อน
-  const s = useRef({ go: 0, pos: 0, held: 0, playing: true, drag: false, px: -999, near: 0 });
+  const s = useRef({ go: 0, pos: 0, from: 0, t: GLIDE, held: 0, left: photos.length, playing: true, drag: false, px: -999, near: 0 });
   const wake = useRef(() => {});
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(true);
   const n = photos.length;
 
   const go = (to: number) => {
-    s.current.go = to;
-    s.current.held = 0;
+    Object.assign(s.current, { go: to, from: s.current.pos, t: 0, held: 0 });
     setAt(mod(to, n));
     wake.current();
   };
@@ -46,7 +51,15 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
     if (!cv || !g || !n) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const st = s.current;
-    let w = 0, h = 0, raf = 0, last = 0, clock = 0, intro = still ? 1 : 0, seen = true;
+    let seenBefore = false;
+    try {
+      seenBefore = !!localStorage.getItem(SEEN);
+    } catch {} // เบราว์เซอร์ปิดที่เก็บข้อมูล = ถือว่ามาครั้งแรก
+    if (seenBefore || still) {
+      st.playing = false;
+      setPlaying(false);
+    }
+    let w = 0, h = 0, raf = 0, last = 0, clock = 0, intro = still || seenBefore ? 1 : 0, seen = true;
 
     const pics = photos.map((p) => {
       const i = new Image();
@@ -86,10 +99,10 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
           const open = (1 - smooth(tile / 2 - 12, tile / 2 + 190, Math.abs(cx - w / 2))) * calm * bloom;
           const near = Math.exp(-(((cx - st.px) / 70) ** 2)) * st.near;
           const voice = 0.12 + 0.44 * Math.abs(Math.sin(i * 0.37) * Math.sin(i * 0.11 + 1)) + 0.16 * Math.abs(Math.sin(i * 12.9));
-          const wave = Math.max(0.02, voice * (1 + 0.22 * Math.sin(clock * 2.6 + i * 0.7)) * grow);
-          const full = 0.97 - 0.03 * Math.sin(i * 0.55 + clock * 1.3);
-          const bh = h * (wave + (full - wave) * open) * (1 - near * (0.12 + 0.1 * Math.sin(clock * 7 + i * 0.9)));
-          const gap = 6 * (1 - open) + 3 * near * open;
+          const wave = Math.max(0.02, voice * (1 + 0.1 * Math.sin(clock * 1.1 + i * 0.7)) * grow);
+          const full = 0.97 - 0.03 * Math.sin(i * 0.55 + clock * 0.4);
+          const bh = h * (wave + (full - wave) * open) * (1 - near * 0.08);
+          const gap = 6 * (1 - open) + 2 * near * open;
           bars.push([x, (h - bh) / 2, Math.max(1, next - x - gap), bh, open]);
         }
         if (ready) {
@@ -121,15 +134,21 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
       last = now;
       if (!st.drag) {
         if (st.playing && (st.held += dt) > HOLD) {
-          st.held = 0;
-          st.go++;
+          Object.assign(st, { go: st.go + 1, from: st.pos, t: 0, held: 0 });
           setAt(mod(st.go, n));
+          try {
+            localStorage.setItem(SEEN, "1");
+          } catch {}
+          if (--st.left <= 0) {
+            st.playing = false; // ครบรอบแล้วพัก อยากดูต่อกดเล่นเองได้
+            setPlaying(false);
+          }
         }
-        st.pos += (st.go - st.pos) * (1 - Math.exp(-dt / 330));
-        if (Math.abs(st.go - st.pos) < 0.0005) st.pos = st.go;
+        st.t += dt;
+        st.pos = st.from + (st.go - st.from) * smooth(0, GLIDE, st.t);
       }
-      st.near += ((st.px > -900 ? 1 : 0) - st.near) * (1 - Math.exp(-dt / 160));
-      intro = Math.min(1, intro + dt / 1900);
+      st.near += ((st.px > -900 ? 1 : 0) - st.near) * (1 - Math.exp(-dt / 400));
+      intro = Math.min(1, intro + dt / 3000);
       if (st.playing || st.near > 0.02) clock += dt / 1000;
       draw();
       // กดหยุดแล้วและทุกอย่างนิ่ง = เลิกวาด ไม่กินแบต
@@ -187,13 +206,6 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
   return (
     <section
       className="hero-glow relative isolate -mt-22 overflow-hidden pt-24"
-      onPointerMove={(e) => {
-        // การ์ดลอยขยับตามเมาส์นิดเดียวให้รู้สึกมีมิติ (CSS อ่านค่าไปใช้)
-        if (e.pointerType !== "mouse") return;
-        const el = e.currentTarget;
-        el.style.setProperty("--mx", `${e.clientX / el.clientWidth - 0.5}`);
-        el.style.setProperty("--my", `${e.clientY / innerHeight - 0.5}`);
-      }}
     >
       <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
         <h1 className="font-serif text-[2.15rem] leading-[1.28] text-earth-900 sm:text-[3.9rem] sm:leading-[1.2]">
@@ -247,21 +259,18 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
         />
         {/* หน้าตาจริงของสองอย่างที่แอปทำให้ — ภาพประกอบ จึงซ่อนจาก screen reader และไม่ขวางการลากคลื่น */}
         <div aria-hidden className="pointer-events-none absolute inset-0 mx-auto max-w-6xl">
-          <div className="hero-card top-[10%] left-6 hidden w-64 lg:block" style={{ "--d": 34, "--tilt": "-4deg" } as React.CSSProperties}>
-            <p className="flex items-center gap-2 text-sm text-earth-700">
+          <div className="hero-card top-[10%] left-6 hidden w-72 -rotate-2 lg:block">
+            <p className="flex items-center gap-2.5 text-earth-800">
               <span className="btn-warm grid h-8 w-8 place-items-center rounded-full">
                 <Mic size={15} />
               </span>
               คำถามต่อจากที่ท่านเล่า
             </p>
-            <p className="mt-2.5 font-serif text-lg leading-snug text-earth-900">ขนมกล้วยสูตรนั้นทำยังไงคะ</p>
+            <p className="mt-2.5 font-serif text-xl leading-snug text-earth-900">ขนมกล้วยสูตรนั้นทำยังไงคะ</p>
           </div>
-          <div
-            className="hero-card -bottom-3 left-1/2 w-[17.5rem] max-lg:-ml-[8.75rem] lg:right-4 lg:bottom-[9%] lg:left-auto lg:w-72"
-            style={{ "--d": -46, "--tilt": "3deg" } as React.CSSProperties}
-          >
-            <p className="font-book leading-relaxed text-earth-900">บ้านหลังแรกของยายอยู่ริมคลอง</p>
-            <p className="mt-2 flex items-center gap-2 text-sm text-verified-600">
+          <div className="hero-card -bottom-3 left-1/2 w-[17.5rem] max-lg:-ml-[8.75rem] lg:right-4 lg:bottom-[9%] lg:left-auto lg:w-[19rem] lg:rotate-2">
+            <p className="font-book text-lg leading-relaxed text-earth-900">บ้านหลังแรกของยายอยู่ริมคลอง</p>
+            <p className="mt-1.5 flex items-center gap-2 text-verified-600">
               <Check size={17} /> ตรงกับเสียงที่ท่านเล่า
             </p>
           </div>
@@ -283,8 +292,8 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
               className="group min-h-[5.5rem] flex-1 text-center max-sm:order-1 max-sm:basis-full"
             >
               <span className="block text-earth-700">ลองถามท่านเรื่อง{q.topic}</span>
-              <span className="write-in mt-0.5 block font-serif text-[1.35rem] leading-snug text-earth-900 underline-offset-8 group-hover:underline sm:text-[1.7rem]">
-                “{q.text}”
+              <span className="fade-in mt-0.5 block font-serif text-[1.35rem] leading-snug text-earth-900 underline-offset-8 group-hover:underline sm:text-[1.7rem]">
+                <Phrases>{`“${q.text.replace(" ๆ ", "\u00a0ๆ\u00a0")}”`}</Phrases>
               </span>
             </Link>
             <button
@@ -293,7 +302,8 @@ export default function LandingHero({ photos }: { photos: HeroPhoto[] }) {
               className={`${round} max-sm:order-3`}
               onClick={() => {
                 s.current.playing = !playing;
-                s.current.held = 0;
+                s.current.held = HOLD - 600; // กดเล่นแล้วเลื่อนเลย ไม่ต้องรอ
+                s.current.left = n;
                 setPlaying(!playing);
                 wake.current();
               }}
