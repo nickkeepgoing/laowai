@@ -41,7 +41,6 @@ npm run cf:deploy    # ขึ้นเว็บ
 ให้ Cloudflare build จาก GitHub ก็ได้: Build command `npm run cf:build` · Deploy command `npx opennextjs-cloudflare deploy`
 แนะนำทางนี้ เพราะเครื่องมือ OpenNext ไม่รับประกันการ build บน Windows
 
-ถ้า build ล้มที่ `next/font/google` คือ Google Fonts ตอบผิดปกติชั่วคราว กด build ใหม่ได้เลย (เจอจริง 1 ใน 4 ครั้งตอนทดสอบ) เว็บที่ขึ้นไปแล้วไม่กระทบ
 
 ## ลองก่อนเปิดจริง
 

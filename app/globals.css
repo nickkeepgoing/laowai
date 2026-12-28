@@ -91,10 +91,10 @@
   --color-warn-500: #d97706;
   --color-warn-900: #5c3703;
 
-  --font-sans: var(--font-plex-thai), system-ui, sans-serif;
+  --font-sans: var(--font-plex-thai), var(--font-plex-latin), system-ui, sans-serif;
   /* หัวเรื่องในแอปใช้ Anuphan (ตัวหนาไม่มีหัว อ่านง่าย ดูทันสมัย) · หนังสือ /book ยังใช้ Trirong ตัวมีเชิง */
-  --font-serif: var(--font-display), var(--font-plex-thai), system-ui, sans-serif;
-  --font-book: var(--font-trirong), Georgia, serif;
+  --font-serif: var(--font-anuphan-thai), var(--font-anuphan-latin), var(--font-plex-thai), system-ui, sans-serif;
+  --font-book: var(--font-trirong-thai), var(--font-trirong-latin), Georgia, serif;
 
   /* ── ขั้นตัวอักษรเล็ก — ยกขึ้นจากค่าเริ่มต้นของ Tailwind ──
    *
