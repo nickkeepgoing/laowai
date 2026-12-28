@@ -53,12 +53,15 @@ export function Page({
   );
 }
 
+/** ลำดับกับเวลาหน่วงของแอนิเมชันหน้าแรก (ดู data-mo ใน globals.css) ที่อื่นไม่มีผล */
+export const mo = (i: number, delay = 0) => ({ "--i": i, "--d": `${delay}s` }) as React.CSSProperties;
+
 /** แท่งเสียงสีทอง — อยู่เหนือหัวข้อใหญ่ทุกหน้า เห็นแล้วรู้ทันทีว่าตรงนี้คือหัวข้อ */
 export function WaveBars({ className }: { className?: string }) {
   return (
     <span aria-hidden className={clsx("flex h-8 items-center gap-1.5", className)}>
       {[12, 22, 32, 18, 26].map((h, i) => (
-        <span key={i} className="w-1.5 rounded-full bg-gold-500" style={{ height: h }} />
+        <span key={i} className="mo-bar w-1.5 rounded-full bg-gold-500" style={{ height: h, ...mo(i) }} />
       ))}
     </span>
   );

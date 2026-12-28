@@ -22,7 +22,9 @@ export function QuestionPicker({ items }: { items: { topicId: string; topic: str
       </p>
       {/* min-h กันการ์ดเด้งตอนคำถามยาวไม่เท่ากัน */}
       <p aria-live="polite" className="mt-1.5 flex min-h-[3.9rem] items-center font-serif text-[1.45rem] leading-snug text-earth-900">
-        “{q.text}”
+        <span key={i} className="fade-in [animation-duration:0.6s]">
+          “{q.text}”
+        </span>
       </p>
       <div className="mt-4 flex gap-2">
         <Link
