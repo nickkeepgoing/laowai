@@ -11,7 +11,8 @@
  * เนื้อหาในกรอบลอกมาจากหน้าจริงของเรา ไม่ได้แต่งให้ดูดีเกินจริง
  */
 
-import { BookOpen, Check, Mic, Volume2 } from "lucide-react";
+import { BookOpen, Check, Mic, TriangleAlert, Volume2 } from "lucide-react";
+import TopicIcon from "@/components/TopicIcon";
 
 /** กรอบเบราว์เซอร์แบบ macOS */
 export function BrowserFrame({
@@ -42,12 +43,32 @@ export function BrowserFrame({
   );
 }
 
+/**
+ * กรอบมือถือสีครีมขอบทอง — กรอบดำแบบเครื่องจริงหนักเกินและไม่เข้ากับหน้าสีทอง
+ * ด้านล่างเปิดไว้ ให้เครื่องโผล่ขึ้นมาจากขอบแผง
+ */
+export function PhoneFrame({ className = "", children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <div className="phone elev-4 relative rounded-t-[3rem] px-2.5 pt-2.5">
+      <span className="absolute top-24 -right-[3px] h-14 w-[3px] rounded-r bg-[#e2bd74]" />
+      <span className="absolute top-20 -left-[3px] h-8 w-[3px] rounded-l bg-[#e2bd74]" />
+      <span className="absolute top-32 -left-[3px] h-8 w-[3px] rounded-l bg-[#e2bd74]" />
+      <div className={`relative overflow-hidden rounded-t-[2.4rem] ${className}`}>
+        <span className="absolute top-3 left-1/2 z-10 h-1.5 w-14 -translate-x-1/2 rounded-full bg-[#ecd3a0]" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** หน้าสัมภาษณ์ — ตอน AI เพิ่งถอดเสียงเสร็จ */
 export function InterviewMockup() {
   return (
     <div className="p-4 text-[11px] leading-relaxed">
       <div className="flex items-center justify-between">
-        <span className="text-earth-500">🏡 วัยเด็ก</span>
+        <span className="flex items-center gap-1.5 text-earth-700">
+          <TopicIcon id="childhood" size={18} /> วัยเด็ก
+        </span>
         <span className="flex gap-1.5">
           <span className="rounded-full border border-paper-300 px-2 py-0.5 text-earth-600">
             เก็บแล้ว 3
@@ -132,8 +153,8 @@ export function ReviewMockup() {
             เป็นช่วงเวลาที่ยายได้อยู่กับแม่มากที่สุด
           </mark>
         </p>
-        <p className="mt-1.5 text-warn-900">
-          ⚠ ไม่มีถ้อยคำนี้ในเสียงต้นฉบับ — แก้หรือลบก่อนพิมพ์
+        <p className="mt-1.5 flex items-start gap-1 text-warn-900">
+          <TriangleAlert size={12} className="mt-0.5 shrink-0" /> ไม่มีถ้อยคำนี้ในเสียงต้นฉบับ — แก้หรือลบก่อนพิมพ์
         </p>
       </div>
 

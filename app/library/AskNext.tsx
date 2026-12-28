@@ -11,9 +11,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import clsx from "clsx";
+import TopicIcon from "@/components/TopicIcon";
 
 type Elder = { id: string; name: string };
-type Topic = { id: string; title: string; icon: string };
+type Topic = { id: string; title: string };
 
 export default function AskNext({ elders, topics }: { elders: Elder[]; topics: Topic[] }) {
   const [who, setWho] = useState(elders[0]?.id);
@@ -62,7 +63,7 @@ export default function AskNext({ elders, topics }: { elders: Elder[]; topics: T
               i < 5 || all ? "inline-flex" : "hidden md:inline-flex"
             )}
           >
-            <span aria-hidden>{t.icon}</span>
+            <TopicIcon id={t.id} />
             {t.title}
           </Link>
         ))}

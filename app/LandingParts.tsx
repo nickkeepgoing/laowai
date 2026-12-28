@@ -4,23 +4,24 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { BookOpen, Check, ListChecks, Mic, RefreshCw, UserRound } from "lucide-react";
+import { Check, Mic, RefreshCw } from "lucide-react";
 import clsx from "clsx";
-import { BookMockup, InterviewMockup, ReviewMockup } from "@/components/AppMockups";
+import { BookMockup, InterviewMockup, PhoneFrame, ReviewMockup } from "@/components/AppMockups";
+import TopicIcon from "@/components/TopicIcon";
 import { STEPS } from "@/lib/journey";
 
 /**
  * คำถามจริงจากแอป สุ่มดูได้เรื่อย ๆ
  * คนส่วนใหญ่ไม่ได้ขาดเครื่องอัดเสียง แต่ไม่รู้จะเริ่มถามอะไร ให้ลองตรงนี้เลยดีกว่าอธิบาย
  */
-export function QuestionPicker({ items }: { items: { topicId: string; topic: string; icon: string; text: string }[] }) {
+export function QuestionPicker({ items }: { items: { topicId: string; topic: string; text: string }[] }) {
   const [i, setI] = useState(0);
   const q = items[i];
   if (!q) return null;
   return (
     <div className="elev-3 rounded-3xl border border-paper-300 bg-paper-50 p-5 sm:p-6">
-      <p className="text-earth-700">
-        ลองถามท่านวันนี้ · <span aria-hidden>{q.icon}</span> {q.topic}
+      <p className="flex items-center gap-2.5 text-earth-700">
+        <TopicIcon id={q.topicId} size={36} /> {q.topic}
       </p>
       {/* min-h กันการ์ดเด้งตอนคำถามยาวไม่เท่ากัน */}
       <p aria-live="polite" className="mt-1.5 flex min-h-[3.9rem] items-center font-serif text-[1.45rem] leading-snug text-earth-900">
@@ -46,10 +47,10 @@ export function QuestionPicker({ items }: { items: { topicId: string; topic: str
 }
 
 const DETAIL = [
-  { icon: UserRound, who: "คุณ", text: "บอกว่าท่านเป็นใคร แล้วอ่านคำขออนุญาตให้ท่านฟัง ท่านตกลงก่อนถึงจะเริ่มอัดได้" },
-  { icon: Mic, who: "ท่านกับคุณ", text: "คุณอ่านคำถามแล้วกดอัด ท่านแค่เล่า ข้อละ 1–3 นาที จบแล้วเรามีคำถามต่อจากเรื่องที่ท่านเพิ่งเล่าให้" },
-  { icon: ListChecks, who: "คุณ", text: "เราเรียบเรียงเสียงเป็นบทให้ คุณอ่านทวน กดฟังเทียบ และแก้ได้ทุกบรรทัด" },
-  { icon: BookOpen, who: "ทั้งบ้าน", text: "เปิดอ่านบนมือถือ ส่งลิงก์ให้พี่น้อง หรือพิมพ์เป็นเล่มที่มี QR ให้สแกนฟังเสียงท่าน" },
+  { icon: "elder", who: "คุณ", text: "บอกว่าท่านเป็นใคร แล้วอ่านคำขออนุญาตให้ท่านฟัง ท่านตกลงก่อนถึงจะเริ่มอัดได้" },
+  { icon: "mic", who: "ท่านกับคุณ", text: "คุณอ่านคำถามแล้วกดอัด ท่านแค่เล่า ข้อละ 1–3 นาที จบแล้วเรามีคำถามต่อจากเรื่องที่ท่านเพิ่งเล่าให้" },
+  { icon: "check", who: "คุณ", text: "เราเรียบเรียงเสียงเป็นบทให้ คุณอ่านทวน กดฟังเทียบ และแก้ได้ทุกบรรทัด" },
+  { icon: "book", who: "ทั้งบ้าน", text: "เปิดอ่านบนมือถือ ส่งลิงก์ให้พี่น้อง หรือพิมพ์เป็นเล่มที่มี QR ให้สแกนฟังเสียงท่าน" },
 ] as const;
 
 /** เส้นทางสี่ขั้น — เส้นโค้งพาจากซ้ายไปขวา กดขั้นไหนเห็นหน้าจอจริงของขั้นนั้น */
@@ -65,25 +66,27 @@ export function StepTour() {
             d="M0 70 C 40 100, 60 100, 100 90 S 240 10, 300 10 S 440 90, 500 90 S 640 10, 700 10 S 770 20, 800 40"
             fill="none"
             stroke="var(--color-gold-400)"
-            strokeWidth="3"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray="1 13"
+            className="trail"
             vectorEffect="non-scaling-stroke"
           />
         </svg>
         <div aria-hidden className="absolute top-7 right-[12.5%] left-[12.5%] h-[3px] bg-gold-300 lg:hidden" />
         <ol className="relative grid grid-cols-4">
           {STEPS.map((s, i) => {
-            const Icon = DETAIL[i].icon;
             const on = i === at;
             return (
               <li key={s} className={i % 2 ? "" : "lg:pt-16"}>
                 <button type="button" aria-pressed={on} onClick={() => setAt(i)} className="group flex w-full flex-col items-center gap-2 pb-2">
                   <span
                     className={clsx(
-                      "elev-2 grid h-14 w-14 place-items-center rounded-[1.25rem] transition group-hover:-translate-y-1 sm:h-18 sm:w-18 sm:rounded-3xl",
-                      on ? "btn-warm" : "bg-paper-50 text-gold-600",
+                      "elev-2 grid h-14 w-14 place-items-center rounded-[1.25rem] transition duration-300 group-hover:-translate-y-1 sm:h-18 sm:w-18 sm:rounded-3xl",
+                      on ? "btn-warm scale-110" : "bg-paper-50",
                     )}
                   >
-                    <Icon className="h-6 w-6 sm:h-8 sm:w-8" />
+                    <TopicIcon id={DETAIL[i].icon} size={44} className="max-sm:h-9 max-sm:w-9" />
                   </span>
                   <span className={clsx("text-center text-[0.92rem] sm:text-xl", on ? "font-serif text-earth-900" : "text-earth-700")}>
                     <span className="max-sm:hidden">{i + 1}. </span>
@@ -104,11 +107,12 @@ export function StepTour() {
           <p className="mt-3 max-w-md text-lg leading-relaxed text-earth-900">{d.text}</p>
         </div>
         <div aria-hidden className="mx-auto h-[23rem] w-full max-w-[21rem] sm:h-[25rem]">
-          <div className="elev-4 min-h-full rounded-t-[2.4rem] bg-earth-900 px-2 pt-2">
-            <div className="h-[24.5rem] overflow-hidden rounded-t-[2rem] bg-paper-100 pt-2 sm:[&>*]:[zoom:1.12]">
+          <PhoneFrame className="h-[25rem] bg-paper-100 pt-6">
+            {/* key ทำให้จอใหม่เลื่อนเข้ามาทุกครั้งที่เปลี่ยนขั้น */}
+            <div key={at} className="screen-in sm:[zoom:1.12]">
               {at === 0 ? <ConsentMockup /> : at === 1 ? <InterviewMockup /> : at === 2 ? <ReviewMockup /> : <BookMockup />}
             </div>
-          </div>
+          </PhoneFrame>
         </div>
       </div>
     </div>

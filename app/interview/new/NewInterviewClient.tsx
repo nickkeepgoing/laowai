@@ -34,6 +34,7 @@ import type { Region, Topic, VisitFrequency } from "@/lib/types";
 import { postJson } from "@/lib/api";
 import { SPEAKER, type Speaker } from "@/lib/speaker";
 import JourneySteps from "@/components/JourneySteps";
+import TopicIcon from "@/components/TopicIcon";
 
 const REGIONS: { id: Region; label: string }[] = [
   { id: "central", label: "ภาคกลาง" },
@@ -252,7 +253,7 @@ export default function NewInterviewClient({
                   onClick={() => setTopicsOpen(true)}
                   className={`${choice(true)} gap-2 whitespace-nowrap !rounded-full`}
                 >
-                  {chosenTopic?.icon} {chosenTopic?.title}
+                  <TopicIcon id={chosenTopic?.id} /> {chosenTopic?.title}
                   <span className="text-gold-600 underline underline-offset-4">เปลี่ยน</span>
                 </button>
               )}
@@ -263,9 +264,9 @@ export default function NewInterviewClient({
                   onClick={() => setTopic(t.id)}
                   role="radio"
                   aria-checked={topic === t.id}
-                  className={`${choice(topic === t.id)} whitespace-nowrap !rounded-full`}
+                  className={`${choice(topic === t.id)} gap-2 whitespace-nowrap !rounded-full`}
                 >
-                  {t.icon} {t.title}
+                  <TopicIcon id={t.id} /> {t.title}
                 </button>
               ))}
             </div>

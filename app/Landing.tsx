@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, Check, EyeOff, MessageCircleHeart, Mic, MicOff, Plus, Trash2, TriangleAlert } from "lucide-react";
 import QRBox from "@/components/QRBox";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
+import TopicIcon from "@/components/TopicIcon";
 import { DEMO_BOOK } from "@/lib/chrome";
 import { demoChapter } from "@/lib/demo";
 import { SITE_URL } from "@/lib/env";
@@ -27,7 +28,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
   const sample = ["work", "friends", "olddays", "festival", "childhood", "dreams"].flatMap((id) => {
     const t = topics.find((x) => x.id === id);
     const q = t?.questions.find((x) => !x.sensitive);
-    return t && q ? [{ topicId: t.id, topic: t.title, icon: t.icon, text: q.text }] : [];
+    return t && q ? [{ topicId: t.id, topic: t.title, text: q.text }] : [];
   });
 
   return (
@@ -40,14 +41,20 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
       <section aria-label="สรุปสั้น ๆ" className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10">
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
           {[
-            [`${total}`, "คำถามพร้อมอ่าน ไม่ต้องคิดเอง", "bg-(--honey)"],
-            [`${topics.length}`, "หัวข้อ ตั้งแต่วัยเด็กถึงวันนี้", "bg-(--peach)"],
-            ["1–3 นาที", "ต่อหนึ่งเรื่อง ท่านไม่เหนื่อย", "bg-(--mint)"],
-            ["ฟรี", "ไม่ต้องผูกบัตร", "bg-(--sky)"],
-          ].map(([n, label, bg]) => (
-            <div key={label} className={`flex flex-col-reverse justify-end rounded-3xl p-5 sm:p-6 ${bg}`}>
+            [`${total}`, "คำถามพร้อมอ่าน ไม่ต้องคิดเอง", "bg-(--honey)", "speech"],
+            [`${topics.length}`, "หัวข้อ ตั้งแต่วัยเด็กถึงวันนี้", "bg-(--peach)", "childhood"],
+            ["1–3 นาที", "ต่อหนึ่งเรื่อง ท่านไม่เหนื่อย", "bg-(--mint)", "clock"],
+            ["ฟรี", "ไม่ต้องผูกบัตร", "bg-(--sky)", "tag"],
+          ].map(([n, label, bg, icon]) => (
+            <div key={label} className={`rise group relative flex flex-col-reverse justify-end overflow-hidden rounded-3xl p-5 sm:p-6 ${bg}`}>
               <dt className="mt-1 text-earth-800">{label}</dt>
               <dd className="font-serif text-[2rem] leading-tight whitespace-nowrap text-earth-900 sm:text-[2.6rem]">{n}</dd>
+              {/* มือถือช่องแคบ ภาพอยู่เหนือตัวเลข จอใหญ่ลอยมุมขวา */}
+              <TopicIcon
+                id={icon}
+                size={54}
+                className="transition duration-500 group-hover:scale-110 group-hover:-rotate-12 max-sm:mb-2 max-sm:h-11 max-sm:w-11 sm:absolute sm:top-4 sm:right-4"
+              />
             </div>
           ))}
         </dl>
@@ -77,7 +84,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
         </div>
 
         <div className="mt-8 grid gap-4 sm:mt-10 lg:grid-cols-5">
-          <div className={`${TILE} bg-(--honey) lg:col-span-3`}>
+          <div className={`${TILE} rise bg-(--honey) lg:col-span-3`}>
             <h3 className={H3}>อ่านย่อหน้าไหน กดฟังตรงนั้น</h3>
             <p className="mt-2 max-w-md text-lg text-earth-800">ไม่ต้องไล่หาในไฟล์ยาวเป็นชั่วโมง เสียงจริงของท่านอยู่ข้างทุกย่อหน้า</p>
             <Link
@@ -87,18 +94,21 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
               <BookOpen size={18} /> เปิดเล่มตัวอย่าง
             </Link>
             {/* ภาพจริงจากหน้าหนังสือตัวอย่าง */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/img/book-sample.jpg"
-              alt="หนังสือตัวอย่างเปิดอยู่สองหน้า มีปุ่มฟังเสียงข้างทุกย่อหน้า"
-              width={1200}
-              height={855}
-              loading="lazy"
-              className="elev-3 mx-auto mt-6 -mb-20 h-auto w-full max-w-xl rounded-2xl sm:-mb-28"
-            />
+            <div className="elev-3 mx-auto mt-6 -mb-20 w-full max-w-xl overflow-hidden rounded-2xl border-8 border-paper-50 sm:-mb-28">
+              {/* ขยายเกินกรอบนิดหนึ่ง ตัดขอบปกสีเข้มออก */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/img/book-sample.jpg"
+                alt="หนังสือตัวอย่างเปิดอยู่สองหน้า มีปุ่มฟังเสียงข้างทุกย่อหน้า"
+                width={1200}
+                height={855}
+                loading="lazy"
+                className="h-auto w-full scale-[1.09]"
+              />
+            </div>
           </div>
 
-          <div className={`${TILE} bg-(--mint) lg:col-span-2`}>
+          <div className={`${TILE} rise bg-(--mint) lg:col-span-2`}>
             <h3 className={H3}>AI แต่งเกิน มีสีเตือน</h3>
             <p className="mt-2 text-lg text-earth-800">ทุกย่อหน้าเทียบกับเสียงท่าน ส่วนที่ไม่ตรงให้คุณแก้หรือลบก่อนเป็นหนังสือ</p>
             <div aria-hidden className="elev-2 mt-auto mb-3 rounded-3xl bg-paper-50 p-5 text-[1.02rem] text-earth-900 max-lg:mt-6">
@@ -109,7 +119,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             </div>
             <div aria-hidden className="elev-2 rounded-3xl bg-paper-50 p-5 text-[1.02rem] leading-loose text-earth-900">
               ยายตื่นตีห้าไปช่วยแม่หาบขนม และ
-              <mark className="rounded bg-warn-200 px-1 font-medium text-warn-900 underline decoration-warn-500 decoration-wavy underline-offset-4">
+              <mark className="mark-sweep rounded px-1 font-medium text-warn-900 underline decoration-warn-500 decoration-wavy underline-offset-4">
                 รักช่วงเวลานั้นที่สุด
               </mark>
               <span className="mt-3 flex items-center gap-2 border-t border-paper-300 pt-3 text-sm text-warn-900">
@@ -118,16 +128,16 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             </div>
           </div>
 
-          <div className={`${TILE} bg-(--peach) lg:col-span-2`}>
+          <div className={`${TILE} rise bg-(--peach) lg:col-span-2`}>
             <h3 className={H3}>คุยต่อได้ไม่มีเงียบ</h3>
             <p className="mt-2 text-lg text-earth-800">ท่านเล่าจบ เราคิดคำถามต่อจากเรื่องนั้นให้ทันที</p>
             <div aria-hidden className="mt-auto space-y-3 text-[1.02rem] text-earth-900 max-lg:mt-6">
               <p className="elev-2 w-fit max-w-[88%] rounded-3xl rounded-bl-md bg-paper-50 px-4 py-2.5">ตอนเด็กยายหาบขนมกล้วยไปขาย</p>
-              <p className="btn-warm ml-auto w-fit max-w-[88%] rounded-3xl rounded-br-md px-4 py-2.5">ขนมกล้วยสูตรนั้นทำยังไงคะ</p>
+              <p className="chat-in btn-warm ml-auto w-fit max-w-[88%] rounded-3xl rounded-br-md px-4 py-2.5">ขนมกล้วยสูตรนั้นทำยังไงคะ</p>
             </div>
           </div>
 
-          <div className={`${TILE} bg-(--sky) lg:col-span-3`}>
+          <div className={`${TILE} rise bg-(--sky) lg:col-span-3`}>
             <h3 className={H3}>พี่น้องอยู่ไกลก็ได้ฟัง</h3>
             <p className="mt-2 max-w-md text-lg text-earth-800">ส่งลิงก์ไปในกลุ่ม LINE ของบ้าน เปิดได้เลยไม่ต้องโหลดแอป เปลี่ยนใจก็ยกเลิกลิงก์ได้</p>
             <div className="mt-auto flex flex-wrap items-center gap-4 max-lg:mt-6">
@@ -157,21 +167,21 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
         <ul className="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-2 lg:grid-cols-4">
           {(
             [
-              ["นาน ๆ ได้กลับบ้านที", "มื้อเย็นมื้อเดียวก็ได้เรื่องแรก", "work"],
-              ["มีลูกเล็ก", "ให้ลูกโตมาแล้วยังได้ยินปู่ย่าเล่าเอง", "parenting"],
-              ["เป็นหลานวัยเรียน", "มีเรื่องคุยมากกว่า “กินข้าวหรือยัง”", "friends"],
-              ["ติดใจฝีมือท่าน", "จดสูตรด้วยเสียงคนทำ", "recipe"],
+              ["นาน ๆ ได้กลับบ้านที", "มื้อเย็นมื้อเดียวก็ได้เรื่องแรก", "work", "bg-(--honey)"],
+              ["มีลูกเล็ก", "ให้ลูกโตมาแล้วยังได้ยินปู่ย่าเล่าเอง", "parenting", "bg-(--sky)"],
+              ["เป็นหลานวัยเรียน", "มีเรื่องคุยมากกว่า “กินข้าวหรือยัง”", "friends", "bg-(--peach)"],
+              ["ติดใจฝีมือท่าน", "จดสูตรด้วยเสียงคนทำ", "recipe", "bg-(--mint)"],
             ] as const
-          ).map(([who, why, id]) => {
+          ).map(([who, why, id, bg]) => {
             const t = topics.find((x) => x.id === id);
             return (
-              <li key={who}>
+              <li key={who} className="rise">
                 <Link
                   href={t ? `/interview/new?topic=${t.id}` : "/interview/new"}
                   className="app-card group flex h-full items-center gap-4 p-5 sm:flex-col sm:items-start sm:p-6"
                 >
-                  <span aria-hidden className="grid h-16 w-16 shrink-0 place-items-center rounded-3xl bg-(--honey) text-[2rem] transition group-hover:-rotate-6">
-                    {t?.icon ?? "🎙️"}
+                  <span className={`grid h-18 w-18 shrink-0 place-items-center rounded-3xl transition duration-300 group-hover:scale-110 group-hover:-rotate-6 ${bg}`}>
+                    <TopicIcon id={id} size={50} />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="font-serif text-xl text-earth-900">{who}</span>

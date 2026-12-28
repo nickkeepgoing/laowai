@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, UserPlus } from "lucide-react";
 import { Page } from "@/components/layout";
 import type { Session, Topic } from "@/lib/types";
+import TopicIcon from "@/components/TopicIcon";
 
 /**
  * มีผู้เล่าอยู่แล้ว กด "เริ่มเล่า" ต้องถามก่อนว่าคุยกับใคร
@@ -15,8 +16,8 @@ export default function WhoFirst({ elders, topic }: { elders: Session[]; topic?:
     <Page width="form">
       <h1 className="font-serif text-3xl text-earth-900">วันนี้คุยกับใคร</h1>
       {topic && (
-        <p className="mt-2 text-lg text-earth-700">
-          เรื่อง{topic.title} <span aria-hidden>{topic.icon}</span>
+        <p className="mt-2 flex items-center gap-2 text-lg text-earth-700">
+          <TopicIcon id={topic.id} size={28} /> เรื่อง{topic.title}
         </p>
       )}
       <ul className="mt-6 space-y-3">

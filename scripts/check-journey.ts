@@ -32,3 +32,7 @@ assert.deepEqual(ids(B.title, [a(0), b0, free]), ["b0", "free"]);
 assert.deepEqual(ids(B.title, [a(0), b0, free], [chap(A.title, ["a0", "free"], true)]), ["b0"], "ลงบทอื่นแล้ว ไม่ลงซ้ำ");
 assert.deepEqual(ids(A.title, [a(0), free], [chap(A.title, ["a0", "free"], false)]), ["a0", "free"], "เรียบเรียงใหม่ได้ครบ");
 console.log("✅ เส้นทางผู้ใช้ถูกต้องทุกกรณี");
+
+// ทุกหัวข้อต้องมีภาพที่วาดเอง ไม่งั้นจะตกไปใช้กรอบคำพูดเหมือนกันหมด
+const art = readFileSync("components/TopicIcon.tsx", "utf8");
+for (const t of topics) assert.match(art, new RegExp(`^  ${t.id}: \\[`, "m"), `หัวข้อ ${t.id} ยังไม่มีภาพใน TopicIcon`);

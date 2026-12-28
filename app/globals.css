@@ -599,6 +599,8 @@ body:has(dialog[open]) {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* ภาพที่ขยับวนต้องหยุดจริง ไม่ใช่วนเร็วจนกะพริบ */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -622,10 +624,10 @@ body:has(.admin-shell) > header {
  * ยังเป็นโทนทอง (ม่วง/ฟ้าถูกปฏิเสธแล้ว) สีรองเป็นพาสเทลอุ่น ใช้เป็นพื้นบล็อกเท่านั้น
  */
 .landing {
-  --peach: #fde3d3;
-  --mint: #dcefe2;
-  --sky: #dfebf5;
-  --honey: #fbe7b4;
+  --peach: #ffdccb;
+  --mint: #d3eedb;
+  --sky: #d6eaf8;
+  --honey: #ffe6a3;
 }
 /* ข้อความในหน้าแรกสั้นทุกชิ้น เฉลี่ยบรรทัดเสมอ คำสุดท้ายจะไม่ตกไปอยู่บรรทัดใหม่คำเดียว */
 .landing :where(p, dt, dd, span) {
@@ -633,22 +635,7 @@ body:has(.admin-shell) > header {
 }
 .hero-panel {
   border-radius: 2.25rem;
-  background:
-    radial-gradient(42rem 26rem at 12% 88%, rgba(250, 178, 134, 0.6), transparent 68%),
-    radial-gradient(44rem 28rem at 90% 80%, rgba(242, 196, 92, 0.8), transparent 70%),
-    linear-gradient(180deg, #fffdf8 0%, #fff6e0 42%, #fbdf9f 100%);
-}
-/* เส้นตารางจาง ๆ ให้พื้นไล่สีมีผิว */
-.hero-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(201, 149, 58, 0.16) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(201, 149, 58, 0.16) 1px, transparent 1px);
-  background-size: 4.5rem 4.5rem;
-  background-position: center top;
-  mask-image: radial-gradient(70% 75% at 50% 45%, #000 10%, transparent 85%);
+  background: linear-gradient(180deg, #fffdf8 0%, #fff3d6 38%, #fde0ae 72%, #fbd0a0 100%);
 }
 /* แผงสีของขั้นตอนกับแผงปิดท้าย */
 .honey-panel {
@@ -678,5 +665,126 @@ body:has(.admin-shell) > header {
   }
   to {
     transform: scaleY(1);
+  }
+}
+
+/* กรอบมือถือครีมขอบทอง */
+.phone {
+  background: linear-gradient(160deg, #fffaf0 0%, #fbeccb 55%, #f3d79c 100%);
+  border: 1.5px solid #e2bd74;
+  border-bottom: 0;
+}
+/* วงเสียงแผ่ออกจากรูปท่าน */
+.ring-out {
+  animation: ring-out 3s ease-out infinite;
+}
+@keyframes ring-out {
+  from {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  to {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+/* คำที่ท่านพูด ชัดขึ้นทีละคำ */
+.said {
+  animation: said 7s ease-out infinite backwards;
+}
+@keyframes said {
+  0% {
+    opacity: 0.22;
+  }
+  8%,
+  100% {
+    opacity: 1;
+  }
+}
+.sun-rays {
+  animation: spin 90s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.drift {
+  animation: drift 22s ease-in-out infinite alternate;
+}
+.ripple {
+  animation: drift 5s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(26px);
+  }
+}
+.trail {
+  animation: trail 1.6s linear infinite;
+}
+@keyframes trail {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+.screen-in {
+  animation: screen-in 0.45s ease-out;
+}
+@keyframes screen-in {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+/* ระบายสีเตือนทับคำที่ AI แต่งเกิน */
+.mark-sweep {
+  background: linear-gradient(var(--color-warn-200), var(--color-warn-200)) no-repeat 0 / 100% 100%;
+  animation: mark-sweep 6s ease-out infinite;
+}
+@keyframes mark-sweep {
+  0%,
+  8% {
+    background-size: 0 100%;
+  }
+  30%,
+  100% {
+    background-size: 100% 100%;
+  }
+}
+.chat-in {
+  animation: chat-in 7s ease-out infinite;
+}
+@keyframes chat-in {
+  0%,
+  12% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  18%,
+  97% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* บล็อกยกตัวขึ้นตอนเลื่อนมาถึง — CSS ล้วน เบราว์เซอร์เก่าเห็นนิ่ง ๆ ข้อความไม่เคยหายไป */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise {
+      animation: rise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(44px) scale(0.96);
   }
 }

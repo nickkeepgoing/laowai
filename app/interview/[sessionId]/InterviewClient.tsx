@@ -47,6 +47,7 @@ import { ApiError, postJson } from "@/lib/api";
 import { Page } from "@/components/layout";
 import { useToast } from "@/components/toast";
 import JourneySteps from "@/components/JourneySteps";
+import TopicIcon from "@/components/TopicIcon";
 
 type Mode = { gemini: string; storage: string };
 
@@ -298,8 +299,8 @@ export default function InterviewClient({
       <JourneySteps at={1} className="mb-7" />
       <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-earth-500">
-            {topic.icon} {topic.title}
+          <p className="flex items-center gap-2 text-sm text-earth-700">
+            <TopicIcon id={topic.id} /> {topic.title}
           </p>
           <h1 className="font-serif text-2xl text-earth-900">
             กำลังฟัง{session.elderName}เล่า

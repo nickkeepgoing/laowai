@@ -11,6 +11,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Plus } from "lucide-react";
 import clsx from "clsx";
 import { Button, inputClass } from "@/components/ui";
 import type { BankQuestion } from "@/lib/types";
+import TopicIcon from "@/components/TopicIcon";
 
 async function post(body: object) {
   const res = await fetch("/api/admin/questions", {
@@ -25,7 +26,7 @@ export default function QuestionEditor({
   topics,
   questions,
 }: {
-  topics: { id: string; title: string; icon: string }[];
+  topics: { id: string; title: string }[];
   questions: BankQuestion[];
 }) {
   const router = useRouter();
@@ -66,7 +67,7 @@ export default function QuestionEditor({
           <details key={t.id} className="group">
             {/* พับไว้ทีละหัวข้อ — กางหมด 71 ข้อยาว 22 จอมือถือ */}
             <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-2xl border border-paper-300 bg-paper-100 px-4 group-open:mb-2">
-              <span aria-hidden>{t.icon}</span>
+              <TopicIcon id={t.id} />
               <span className="flex-1 font-serif text-xl text-earth-900">{t.title}</span>
               <span className="text-sm text-earth-700">
                 {qs.length} ข้อ{qs.some((q) => q.hidden) && ` · ซ่อน ${qs.filter((q) => q.hidden).length}`}

@@ -146,7 +146,7 @@ export default async function QuestionsPage({
       </Block>
 
       <Block title="แก้ชุดคำถาม" use="ครอบครัวจะเห็นการเปลี่ยนแปลงทันทีตอนเริ่มสัมภาษณ์ครั้งถัดไป">
-        <QuestionEditor topics={topics.map(({ id, title, icon }) => ({ id, title, icon }))} questions={bank} />
+        <QuestionEditor topics={topics.map(({ id, title }) => ({ id, title }))} questions={bank} />
       </Block>
     </>
   );

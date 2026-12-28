@@ -22,6 +22,7 @@ import { nextStep } from "@/lib/journey";
 import JourneySteps from "@/components/JourneySteps";
 import AskNext from "./AskNext";
 import RevokeLink from "./RevokeLink";
+import TopicIcon from "@/components/TopicIcon";
 
 export const metadata = { title: "หน้าหลัก — เล่าไว้" };
 
@@ -180,7 +181,7 @@ function StartCard({ topics }: { topics: Topic[] }) {
               href={`/interview/new?topic=${t.id}`}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60"
             >
-              <span aria-hidden>{t.icon}</span> {t.title}
+              <TopicIcon id={t.id} /> {t.title}
             </Link>
           ))}
         </div>
@@ -227,7 +228,7 @@ async function LibraryBody({
 
       <AskNext
         elders={elders.map((s) => ({ id: s.id, name: s.elderName }))}
-        topics={topics.map((t) => ({ id: t.id, title: t.title, icon: t.icon }))}
+        topics={topics.map((t) => ({ id: t.id, title: t.title }))}
       />
 
       {/* ── ผู้เล่าแต่ละคน ── */}
@@ -278,11 +279,14 @@ async function LibraryBody({
                   </div>
                   <Progress value={done.size} max={topics.length} />
                   {done.size > 0 && (
-                    <p className="mt-2 text-sm text-earth-700">
+                    <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-earth-700">
                       {topics
                         .filter((t) => done.has(t.title))
-                        .map((t) => `${t.icon} ${t.title}`)
-                        .join(" · ")}
+                        .map((t) => (
+                          <span key={t.id} className="inline-flex items-center gap-1.5">
+                            <TopicIcon id={t.id} size={20} /> {t.title}
+                          </span>
+                        ))}
                     </p>
                   )}
                 </div>
