@@ -41,6 +41,14 @@ const trirong = Trirong({
   display: "swap",
 });
 
+/**
+ * ทุกหน้าต้องสร้างสดตอนเปิด เพราะแถบบนขึ้นกับว่าใครล็อกอินอยู่
+ *
+ * ⚠️ ห้ามเอาออก: บน Cloudflare ค่าลับมีเฉพาะตอนรัน ไม่มีตอน build
+ * Next จึงเข้าใจว่าหน้าแรกเป็นไฟล์นิ่ง แล้วเปิดจริงขึ้น error 500 (DYNAMIC_SERVER_USAGE)
+ */
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "เล่าไว้ — เก็บเรื่องชีวิตของท่านด้วยเสียงของท่านเอง",
   description:

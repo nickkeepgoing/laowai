@@ -1,4 +1,5 @@
 import { requireAdmin } from "@/lib/admin";
+import { SITE_URL } from "@/lib/env";
 import { adminSnapshot, adminStorageBytes } from "@/lib/store";
 import { fmtDate, fmtNum, fmtPct, parseRange, sinceOf, weekList, weekly } from "@/lib/analytics";
 import { AdminHeader, Block, ConfigProblem, Empty, Filters, Stat, StatGrid, Table, WeekChart } from "@/components/admin";
@@ -64,6 +65,12 @@ export default async function HealthPage({
       >
         {status.text}
       </p>
+
+      {SITE_URL.includes("localhost") && (
+        <p role="alert" className="mb-6 rounded-2xl bg-warn-200 px-5 py-4 text-warn-900">
+          ยังไม่ได้ตั้งที่อยู่เว็บจริง (NEXT_PUBLIC_SITE_URL) ลิงก์แชร์และ QR ในหนังสือจะเปิดไม่ได้ ให้คนดูแลเว็บแก้ก่อนพิมพ์เล่ม
+        </p>
+      )}
 
       <StatGrid>
         <Stat label="ครั้งที่ล้มเหลว" value={fmtNum(fails.length)} use={`จาก ${fmtNum(calls)} ครั้งที่เรียก AI · ถ้าเกิน 1 ใน 10 ต้องรีบดู`} tone={calls && fails.length / calls > 0.1 ? "warn" : "plain"} />

@@ -7,7 +7,7 @@
  */
 
 export const GEMINI_API_KEY = process.env.GEMINI_API_KEY?.trim() || "";
-export const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 
 export const SUPABASE_URL =
   (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)?.trim() || "";

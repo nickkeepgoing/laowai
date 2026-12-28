@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { MailCheck } from "lucide-react";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
@@ -23,6 +24,10 @@ export default async function LoginPage({
   if (await currentUser()) redirect(target);
 
   const again = `/login?next=${encodeURIComponent(target)}`;
+  // เปิดจากในแอป LINE/Facebook: Google ไม่ให้ล็อกอินในเบราว์เซอร์ของแอป และบางเครื่องอัดเสียงไม่ได้
+  const ua = (await headers()).get("user-agent") ?? "";
+  const inLine = /\bLine\//.test(ua);
+  const inFacebook = /FBAN|FBAV|Instagram/.test(ua);
   const starting = target.startsWith("/interview/new");
 
   return (
@@ -69,6 +74,19 @@ export default async function LoginPage({
             {!hasSupabase() && (
               <p className="mt-6 rounded-2xl border border-warn-500/50 bg-warn-200/60 px-4 py-3 text-warn-900">
                 โหมดสาธิต ยังไม่ได้เปิดระบบล็อกอิน
+              </p>
+            )}
+            {inLine && (
+              <a
+                href={`${again}&openExternalBrowser=1`}
+                className="btn-warm mt-6 flex min-h-14 items-center justify-center rounded-2xl px-5 text-center text-lg font-medium"
+              >
+                เปิดในเบราว์เซอร์ก่อน แล้วค่อยล็อกอิน
+              </a>
+            )}
+            {inFacebook && (
+              <p className="mt-6 rounded-2xl bg-gold-200/60 px-4 py-3 text-earth-900">
+                กดเมนู ⋯ มุมขวาบน แล้วเลือก “เปิดในเบราว์เซอร์” ก่อนล็อกอิน
               </p>
             )}
             {error && (

@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import { composeChapter } from "@/lib/gemini";
 import { listChaptersOfSession, listClips, listTopics, saveChapter, track, updateChapter } from "@/lib/store";
 import { clipsForTopic } from "@/lib/journey";
+import { guard } from "@/lib/guard";
 import { errorCode } from "@/lib/analytics";
 import type { AiMeta } from "@/lib/gemini";
 import { indexClaims, verifyChapter, verifyParagraph } from "@/lib/verify";
@@ -25,6 +26,8 @@ export async function POST(req: Request) {
   const started = Date.now();
   let sid: string | null = null;
   try {
+    const denied = await guard(req, "compose", 12, 10 * 60_000, { login: true });
+    if (denied) return denied;
     const { sessionId, title, elderName } = await req.json();
     sid = sessionId ? String(sessionId) : null;
     if (!sessionId || !title) {

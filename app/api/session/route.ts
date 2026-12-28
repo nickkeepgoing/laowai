@@ -21,6 +21,7 @@
  */
 
 import { NextResponse } from "next/server";
+import { audioProblem, guard } from "@/lib/guard";
 import { createSession, putAudio, track } from "@/lib/store";
 
 /**
@@ -32,9 +33,11 @@ import { runtimeMode } from "@/lib/env";
 
 export async function POST(req: Request) {
   try {
+    const denied = await guard(req, "session", 20, 60 * 60_000, { login: true });
+    if (denied) return denied;
     const form = await req.formData();
-    const elderName = String(form.get("elderName") ?? "").trim();
-    const relation = String(form.get("relation") ?? "").trim();
+    const elderName = String(form.get("elderName") ?? "").trim().slice(0, 80);
+    const relation = String(form.get("relation") ?? "").trim().slice(0, 40);
     const topic = String(form.get("topic") ?? "").trim();
     const consent = form.get("consentAudio");
 
@@ -53,6 +56,9 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+
+    const bad = consent instanceof Blob ? audioProblem(consent) : null;
+    if (bad) return NextResponse.json({ error: bad }, { status: 400 });
 
     const REGIONS = ["central", "north", "northeast", "south"] as const;
     const FREQ = ["together", "weekly", "monthly", "fewTimesAYear"] as const;

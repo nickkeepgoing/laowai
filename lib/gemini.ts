@@ -18,7 +18,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import type { Claim, Paragraph } from "./types";
-import { GEMINI_API_KEY, GEMINI_MODEL, hasGemini } from "./env";
+import { GEMINI_API_KEY, GEMINI_MODEL, hasGemini, hasSupabase } from "./env";
 import { demoClips } from "./demo";
 import { verifyClaims } from "./verify";
 import {
@@ -79,22 +79,27 @@ const usage = (res: Usage, model: string): AiMeta => ({
 export type Candidate = { model: string; thinking: boolean };
 
 /**
- * ลำดับโมเดลที่จะลอง — ทดสอบยิงจริงด้วย config ของเราแล้วทุกตัว (19 พ.ย. 2569)
+ * ลำดับโมเดลที่จะลอง — ตัวเลขข้างล่างวัดด้วย config ของเราเมื่อ 19 พ.ย. 2569
+ *
+ * ธ.ค. 2569: Google ปิด gemini-2.5-flash แล้ว (1 ธ.ค.) ตัวหลักจึงเป็น 3.5-flash-lite
+ * gemini-3.8-flash น่าจะถอดเสียงแม่นกว่า แต่ยังไม่เคยวัดเวลา จึงไว้ท้ายสุด
+ * ก่อนเลื่อนเป็นตัวหลัก: ตั้ง GEMINI_MODEL แล้วรัน npm run test:gemini ด้วยเสียงจริง
  *
  * ⚠️ โมเดลตระกูล lite ไม่รองรับ thinkingConfig จะตอบ 400 INVALID_ARGUMENT
  *    จึงต้องกำกับไว้เป็นรายตัว ไม่ใช่ส่ง config ชุดเดียวกันให้ทุกตัว
  *
  * ผลที่วัดได้:
- *   gemini-2.5-flash + thinking   1.4 วิ   ← ตัวหลัก เร็วและคุณภาพดีสุด
+ *   gemini-2.5-flash + thinking   1.4 วิ   ✕ ปิดแล้ว 1 ธ.ค. 2569
  *   gemini-flash-lite-latest      0.75 วิ  ← สำรอง เป็น alias จึงไม่มีวันตกรุ่น
- *   gemini-3.5-flash-lite         1.1 วิ   ← สำรองชั้นสอง
+ *   gemini-3.5-flash-lite         1.1 วิ   ← ตัวหลัก
  *   gemini-3.5-flash              83 วิ    ✕ ช้าเกินกว่าจะใช้สำรอง
  *   gemini-2.0-flash              404      ✕ Google ปลดระวางแล้ว
  */
 const MODEL_CHAIN: Candidate[] = [
-  { model: GEMINI_MODEL, thinking: true },
+  { model: GEMINI_MODEL, thinking: /2\.5-flash$/.test(GEMINI_MODEL) },
   { model: "gemini-flash-lite-latest", thinking: false },
   { model: "gemini-3.5-flash-lite", thinking: false },
+  { model: "gemini-3.8-flash", thinking: false },
 ].filter((c, i, a) => a.findIndex((x) => x.model === c.model) === i);
 
 /** ฝั่งผู้ให้บริการไม่ว่างชั่วคราว = ลองโมเดลเดิมซ้ำแล้วมีโอกาสผ่าน */
@@ -157,6 +162,16 @@ async function callModel<T>(
   );
 }
 
+/**
+ * มีฐานข้อมูลจริงแต่ลืมใส่กุญแจ AI = ต้องหยุด
+ * ไม่งั้นเรื่องตัวอย่างจะถูกบันทึกเป็น "คำพูดของท่าน" ในคลังของครอบครัวจริง
+ */
+function needRealAi() {
+  if (!hasGemini() && hasSupabase()) {
+    throw new Error("ระบบถอดเสียงยังไม่เปิดใช้งาน เสียงที่อัดไว้ยังอยู่ในเครื่อง ติดต่อทีมงานได้เลย");
+  }
+}
+
 /* ────────────────────────── 1. เสียง → Claim ────────────────────────── */
 
 export async function analyzeAudio(
@@ -164,6 +179,7 @@ export async function analyzeAudio(
   question: string,
   durationMs: number
 ): Promise<AnalyzeResult> {
+  needRealAi();
   if (!hasGemini()) return mockAnalyze();
 
   const base64 = Buffer.from(await audio.arrayBuffer()).toString("base64");
@@ -223,6 +239,7 @@ export async function composeChapter(
   /** รับข้อมูลการเรียกโมเดลไปบันทึก (optional) — ไม่เปลี่ยน return type เดิม */
   onMeta?: (m: AiMeta) => void
 ): Promise<Paragraph[]> {
+  needRealAi();
   if (!hasGemini()) {
     onMeta?.({ model: "mock", promptTokens: null, outputTokens: null });
     return mockCompose(claims);

@@ -946,8 +946,8 @@ export async function listTopics(): Promise<Topic[]> {
   const client = plain();
   if (!client) return topicsFromBank(mem.bank ?? seedBank());
   // อ่านรวมข้อที่ซ่อน เพื่อแยกให้ออกว่าหัวข้อไหน "ยังไม่ได้ seed" กับหัวข้อไหน "ซ่อนหมดทุกข้อ"
-  const { data, error } = await client.from("question_bank").select();
-  // ตารางยังไม่ได้สร้าง หรือว่าง = ยังไม่ได้รัน schema v3 → ใช้ไฟล์เดิมไปก่อน แอปต้องไม่พัง
+  const { data, error } = await client.from("question_bank").select().abortSignal(AbortSignal.timeout(3000));
+  // ฐานข้อมูลไม่ตอบใน 3 วินาที หรือตารางยังไม่ได้สร้าง หรือว่าง = ยังไม่ได้รัน schema v3 → ใช้ไฟล์เดิมไปก่อน แอปต้องไม่พัง
   if (error || !data?.length) return topicsFromBank(seedBank());
   return topicsFromBank(data.map(toBank));
 }
@@ -2103,6 +2103,7 @@ export async function getContactUrl(): Promise<string> {
     .from("site_settings")
     .select("value")
     .eq("key", "contact_url")
+    .abortSignal(AbortSignal.timeout(3000))
     .maybeSingle();
   return (data?.value as string | undefined) ?? "";
 }

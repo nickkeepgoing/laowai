@@ -11,12 +11,15 @@
  */
 
 import { NextResponse } from "next/server";
+import { guard } from "@/lib/guard";
 import { track } from "@/lib/store";
 
 const ALLOWED = ["question_skipped"] as const;
 
 export async function POST(req: Request) {
   try {
+    const denied = await guard(req, "event", 200, 10 * 60_000);
+    if (denied) return denied;
     const body = await req.json();
     const type = String(body.type ?? "");
     if (!ALLOWED.includes(type as (typeof ALLOWED)[number])) {
