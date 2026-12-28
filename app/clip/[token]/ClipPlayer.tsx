@@ -9,6 +9,7 @@
  *   - ปุ่มฟังทั้งหมดต่อเนื่อง และมีข้อความให้กางอ่านตาม
  */
 
+import { Phrases } from "@/components/layout";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, ChevronDown, Play } from "lucide-react";
@@ -109,7 +110,7 @@ export default function ClipPlayer({
               className="rounded-3xl border border-paper-300 bg-paper-50 p-5"
             >
               <h3 className="font-serif text-2xl leading-snug text-earth-900">{titleOf(clip)}</h3>
-              <p className="mt-1 mb-4 text-earth-700">ถามว่า: {clip.question}</p>
+              <p className="mt-1 mb-4 text-earth-700"><Phrases>{`ถามว่า: ${clip.question}`}</Phrases></p>
 
               <AudioPlayer
                 ref={(h) => {
@@ -151,7 +152,9 @@ export default function ClipPlayer({
       </div>
 
       <footer className="mt-10 border-t border-paper-300 pt-6 text-center text-sm leading-relaxed text-earth-500">
-        <p>ครอบครัวเป็นเจ้าของเสียงนี้ และเพิกถอนลิงก์นี้ได้ทุกเมื่อ</p>
+        <p>
+          <Phrases>ครอบครัวเป็นเจ้าของเสียงนี้ และเพิกถอนลิงก์นี้ได้ทุกเมื่อ</Phrases>
+        </p>
         <p className="mt-2">
           เก็บเสียงและเรื่องเล่าของคนที่คุณรักด้วย{" "}
           <Link href="/" className="font-medium text-earth-800 underline underline-offset-4">
