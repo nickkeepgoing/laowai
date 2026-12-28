@@ -35,4 +35,4 @@ console.log("✅ เส้นทางผู้ใช้ถูกต้องท
 
 // ทุกหัวข้อต้องมีภาพที่วาดเอง ไม่งั้นจะตกไปใช้กรอบคำพูดเหมือนกันหมด
 const art = readFileSync("components/TopicIcon.tsx", "utf8");
-for (const t of topics) assert.match(art, new RegExp(`^  ${t.id}: \\[`, "m"), `หัวข้อ ${t.id} ยังไม่มีภาพใน TopicIcon`);
+for (const t of topics) assert.match(art, new RegExp(`^  ${t.id}: \\(`, "m"), `หัวข้อ ${t.id} ยังไม่มีภาพใน TopicIcon`);

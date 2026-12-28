@@ -21,7 +21,7 @@ export function QuestionPicker({ items }: { items: { topicId: string; topic: str
   return (
     <div className="elev-3 rounded-3xl border border-paper-300 bg-paper-50 p-5 sm:p-6">
       <p className="flex items-center gap-2.5 text-earth-700">
-        <TopicIcon id={q.topicId} size={36} /> {q.topic}
+        <TopicIcon id={q.topicId} size={28} className="text-gold-600" /> {q.topic}
       </p>
       {/* min-h กันการ์ดเด้งตอนคำถามยาวไม่เท่ากัน */}
       <p aria-live="polite" className="mt-1.5 flex min-h-[3.9rem] items-center font-serif text-[1.45rem] leading-snug text-earth-900">
@@ -47,72 +47,73 @@ export function QuestionPicker({ items }: { items: { topicId: string; topic: str
 }
 
 const DETAIL = [
-  { icon: "elder", who: "คุณ", text: "บอกว่าท่านเป็นใคร แล้วอ่านคำขออนุญาตให้ท่านฟัง ท่านตกลงก่อนถึงจะเริ่มอัดได้" },
-  { icon: "mic", who: "ท่านกับคุณ", text: "คุณอ่านคำถามแล้วกดอัด ท่านแค่เล่า ข้อละ 1–3 นาที จบแล้วเรามีคำถามต่อจากเรื่องที่ท่านเพิ่งเล่าให้" },
-  { icon: "check", who: "คุณ", text: "เราเรียบเรียงเสียงเป็นบทให้ คุณอ่านทวน กดฟังเทียบ และแก้ได้ทุกบรรทัด" },
-  { icon: "book", who: "ทั้งบ้าน", text: "เปิดอ่านบนมือถือ ส่งลิงก์ให้พี่น้อง หรือพิมพ์เป็นเล่มที่มี QR ให้สแกนฟังเสียงท่าน" },
+  { img: "wooden-house", alt: "คุณยายนั่งอยู่บนพื้นเรือนไม้", pos: "50% 35%", who: "คุณ", text: "บอกว่าท่านเป็นใคร แล้วอ่านคำขออนุญาตให้ท่านฟัง ท่านตกลงก่อนถึงจะเริ่มอัดได้" },
+  { img: "grandpa-smile", alt: "คุณตายิ้มให้กล้อง", pos: "80% 30%", who: "ท่านกับคุณ", text: "คุณอ่านคำถามแล้วกดอัด ท่านเล่าข้อละ 1–3 นาที จบแล้วมีคำถามต่อจากเรื่องที่ท่านเพิ่งเล่า" },
+  { img: "photo-album", alt: "มือของผู้สูงอายุถืออัลบั้มภาพเก่า", pos: "60% 50%", who: "คุณ", text: "ระบบเรียบเรียงเสียงเป็นบทให้ คุณอ่านทวน กดฟังเทียบ และแก้ได้ทุกบรรทัด" },
+  { img: "granddaughter", alt: "หลานสาวนั่งซบคุณยาย", pos: "100% 30%", who: "ทั้งครอบครัว", text: "เปิดอ่านบนมือถือ ส่งลิงก์ให้พี่น้อง หรือพิมพ์เป็นเล่มที่มี QR ให้สแกนฟังเสียงท่าน" },
 ] as const;
 
-/** เส้นทางสี่ขั้น — เส้นโค้งพาจากซ้ายไปขวา กดขั้นไหนเห็นหน้าจอจริงของขั้นนั้น */
+/** เส้นทางสี่ขั้น — กดขั้นไหนเห็นภาพและหน้าจอจริงของขั้นนั้น */
 export function StepTour() {
   const [at, setAt] = useState(1);
   const d = DETAIL[at];
   return (
     <div className="mt-8 sm:mt-10">
-      <div className="relative">
-        {/* จุดบนเส้น = กลางคอลัมน์ของแต่ละขั้น (12.5 / 37.5 / 62.5 / 87.5%) สลับต่ำ-สูง ตรงกับ lg:mt ข้างล่าง */}
-        <svg aria-hidden viewBox="0 0 800 100" preserveAspectRatio="none" className="absolute inset-x-0 top-8 hidden h-20 w-full lg:block">
-          <path
-            d="M0 70 C 40 100, 60 100, 100 90 S 240 10, 300 10 S 440 90, 500 90 S 640 10, 700 10 S 770 20, 800 40"
-            fill="none"
-            stroke="var(--color-gold-400)"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeDasharray="1 13"
-            className="trail"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-        <div aria-hidden className="absolute top-7 right-[12.5%] left-[12.5%] h-[3px] bg-gold-300 lg:hidden" />
-        <ol className="relative grid grid-cols-4">
-          {STEPS.map((s, i) => {
-            const on = i === at;
-            return (
-              <li key={s} className={i % 2 ? "" : "lg:pt-16"}>
-                <button type="button" aria-pressed={on} onClick={() => setAt(i)} className="group flex w-full flex-col items-center gap-2 pb-2">
-                  <span
-                    className={clsx(
-                      "elev-2 grid h-14 w-14 place-items-center rounded-[1.25rem] transition duration-300 group-hover:-translate-y-1 sm:h-18 sm:w-18 sm:rounded-3xl",
-                      on ? "btn-warm scale-110" : "bg-paper-50",
-                    )}
-                  >
-                    <TopicIcon id={DETAIL[i].icon} size={44} className="max-sm:h-9 max-sm:w-9" />
-                  </span>
-                  <span className={clsx("text-center text-[0.92rem] sm:text-xl", on ? "font-serif text-earth-900" : "text-earth-700")}>
-                    <span className="max-sm:hidden">{i + 1}. </span>
-                    {s}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+      <ol className="grid grid-cols-4 border-b border-paper-300">
+        {STEPS.map((s, i) => {
+          const on = i === at;
+          return (
+            <li key={s}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => setAt(i)}
+                className={clsx(
+                  "-mb-px flex min-h-14 w-full items-center justify-center gap-2.5 border-b-2 px-1 pb-3 text-[0.95rem] transition max-sm:flex-col max-sm:gap-1.5 sm:text-lg lg:justify-start",
+                  on ? "border-gold-500 font-medium text-earth-900" : "border-transparent text-earth-700 hover:text-earth-900",
+                )}
+              >
+                <span
+                  className={clsx(
+                    "grid h-8 w-8 shrink-0 place-items-center rounded-full text-base tabular-nums",
+                    on ? "btn-warm" : "border border-paper-400",
+                  )}
+                >
+                  {i + 1}
+                </span>
+                {s}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
 
-      <div className="honey-panel mt-5 grid items-center gap-6 overflow-hidden rounded-[2.25rem] px-5 pt-8 sm:mt-8 sm:px-10 lg:grid-cols-2 lg:gap-12 lg:px-14 lg:pt-12">
+      <div className="mt-5 grid overflow-hidden rounded-3xl bg-paper-200 sm:mt-6 lg:grid-cols-[1fr_1.35fr]">
         {/* min-h กันกล่องยืดหดตอนเปลี่ยนขั้น */}
-        <div aria-live="polite" className="min-h-[13rem] lg:pb-12">
-          <p className="w-fit rounded-full bg-paper-50/80 px-4 py-1 text-earth-800">คนทำ: {d.who}</p>
-          <h3 className="mt-3 font-serif text-3xl text-earth-900 sm:text-4xl">{STEPS[at]}</h3>
-          <p className="mt-3 max-w-md text-lg leading-relaxed text-earth-900">{d.text}</p>
+        <div aria-live="polite" className="min-h-[13rem] self-center p-6 sm:p-10 lg:p-12">
+          <p className="text-earth-700">ผู้ทำ: {d.who}</p>
+          <h3 className="mt-1 font-serif text-[1.8rem] text-earth-900 sm:text-[2.2rem]">{STEPS[at]}</h3>
+          <p className="mt-3 max-w-md text-lg leading-relaxed text-earth-800">{d.text}</p>
         </div>
-        <div aria-hidden className="mx-auto h-[23rem] w-full max-w-[21rem] sm:h-[25rem]">
-          <PhoneFrame className="h-[25rem] bg-paper-100 pt-6">
-            {/* key ทำให้จอใหม่เลื่อนเข้ามาทุกครั้งที่เปลี่ยนขั้น */}
-            <div key={at} className="screen-in sm:[zoom:1.12]">
-              {at === 0 ? <ConsentMockup /> : at === 1 ? <InterviewMockup /> : at === 2 ? <ReviewMockup /> : <BookMockup />}
-            </div>
-          </PhoneFrame>
+        {/* จอเล็ก: ภาพอยู่บน เครื่องอยู่ล่าง · จอใหญ่: เครื่องซ้อนขวา ไม่บังหน้าคนในภาพ */}
+        <div className="overflow-hidden lg:relative lg:h-[29rem]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            key={d.img}
+            src={`/img/${d.img}.webp`}
+            alt={d.alt}
+            loading="lazy"
+            className="screen-in h-60 w-full object-cover sm:h-96 lg:absolute lg:inset-0 lg:h-full lg:w-[72%]"
+            style={{ objectPosition: d.pos }}
+          />
+          <div aria-hidden className="relative mx-auto -mt-10 w-[17.5rem] lg:absolute lg:right-8 lg:bottom-0 lg:w-[18.5rem]">
+            <PhoneFrame className="h-[22rem] bg-paper-100 pt-5 lg:h-[25rem]">
+              {/* key ทำให้จอใหม่เลื่อนเข้ามาทุกครั้งที่เปลี่ยนขั้น */}
+              <div key={at} className="screen-in">
+                {at === 0 ? <ConsentMockup /> : at === 1 ? <InterviewMockup /> : at === 2 ? <ReviewMockup /> : <BookMockup />}
+              </div>
+            </PhoneFrame>
+          </div>
         </div>
       </div>
     </div>

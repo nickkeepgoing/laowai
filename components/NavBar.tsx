@@ -3,7 +3,7 @@
 /**
  * แถบบน — มีสองแบบตามสถานะล็อกอิน
  *
- * ยังไม่ล็อกอิน: แถบลอยทรงแคปซูลกลางจอ (ตามภาพตัวอย่าง) ลิงก์ชวนอ่าน + เข้าสู่ระบบ + เริ่มเก็บเรื่อง
+ * ยังไม่ล็อกอิน: แถบเต็มความกว้างแบบเดียวกัน ลิงก์ชวนอ่าน + เข้าสู่ระบบ + เริ่มเก็บเรื่อง
  * ล็อกอินแล้ว: แถบเต็มความกว้างแบบแอป (Facebook/LINE) โลโก้ซ้าย ลิงก์กลาง ปุ่มเล่าเรื่องใหม่ และรูปโปรไฟล์ขวาสุด
  *
  * ของเดิมหลังล็อกอินมีแถบนำทางสามชุด (แถบบนที่เหลือแค่โลโก้ · แถบไอคอนซ้าย · แท็บล่าง)
@@ -130,20 +130,16 @@ export default function NavBar({
     );
   }
 
-  /* ───────── ยังไม่ล็อกอิน: แถบลอยทรงแคปซูล ───────── */
+  /* ───────── ยังไม่ล็อกอิน ───────── */
   return (
     <header
       className={clsx(
-        "no-print pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-3 transition-transform duration-300 sm:px-5 sm:pt-4",
-        hidden && !open && "-translate-y-[130%]",
+        "no-print fixed inset-x-0 top-0 z-50 border-b bg-paper-50/95 backdrop-blur-xl transition-[transform,border-color] duration-300",
+        scrolled || open ? "border-paper-300" : "border-transparent",
+        hidden && !open && "-translate-y-full",
       )}
     >
-      <nav
-        className={clsx(
-          "pointer-events-auto mx-auto flex max-w-5xl items-center justify-between gap-3 rounded-full border border-paper-300 bg-paper-50/90 px-3 py-2 backdrop-blur-xl transition-shadow sm:px-4",
-          scrolled && "shadow-[0_12px_32px_-16px_rgba(60,45,28,0.35)]",
-        )}
-      >
+      <nav className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link
           href="/"
           aria-label="เล่าไว้ — หน้าหลัก"
@@ -166,7 +162,7 @@ export default function NavBar({
                 <Link
                   key={l.href}
                   href={l.href}
-                  className="rounded-full px-3.5 py-2 text-sm text-earth-700 transition hover:bg-paper-200 hover:text-earth-900"
+                  className="rounded-xl px-3.5 py-2 text-earth-700 transition hover:bg-paper-200 hover:text-earth-900"
                 >
                   {l.label}
                 </Link>
@@ -176,13 +172,13 @@ export default function NavBar({
             <div className="flex items-center gap-1.5">
               <Link
                 href="/login"
-                className="hidden min-h-11 items-center rounded-full px-4 text-sm font-medium text-earth-800 transition hover:bg-paper-200 sm:inline-flex"
+                className="hidden min-h-11 items-center rounded-xl px-4 font-medium text-earth-800 transition hover:bg-paper-200 sm:inline-flex"
               >
                 เข้าสู่ระบบ
               </Link>
               <Link
                 href="/interview/new"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full btn-warm px-5 text-sm font-medium transition"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl btn-warm px-5 font-medium transition max-sm:px-4 max-sm:text-[0.95rem]"
               >
                 <Mic size={15} /> เริ่มเก็บเรื่อง
               </Link>
@@ -201,7 +197,7 @@ export default function NavBar({
       </nav>
 
       {open && (
-        <div className="pointer-events-auto mx-auto mt-2 max-w-5xl rounded-3xl border border-paper-300 bg-paper-50 p-2 shadow-[0_18px_40px_-18px_rgba(60,45,28,0.45)] lg:hidden">
+        <div className="border-t border-paper-300 px-2 py-2 lg:hidden">
           {PUBLIC_LINKS.map((l) => (
             <Link
               key={l.href}

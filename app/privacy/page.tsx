@@ -1,5 +1,5 @@
 import { Page } from "@/components/layout";
-import SiteFooterLinks from "@/components/SiteFooterLinks";
+import SiteFooter from "@/components/SiteFooter";
 import { getContactUrl } from "@/lib/store";
 
 export const metadata = { title: "นโยบายความเป็นส่วนตัว — เล่าไว้" };
@@ -17,7 +17,10 @@ export default async function PrivacyPage() {
     ["สิ่งที่เราไม่ทำ", "ไม่ขายข้อมูล ไม่สร้างเสียงหรือ AI ที่เลียนแบบผู้เล่า และไม่นำเสียงไปฝึก AI ถ้าไม่ได้รับความยินยอมแยกต่างหาก"],
     ["สิทธิ์ของคุณ", "ลบเรื่องเล่า เสียง และหนังสือทั้งหมดได้เองที่หน้าบัญชีของฉัน ยกเลิกลิงก์หนังสือได้ที่คลังความทรงจำ ส่วนการขอสำเนาข้อมูลหรือปิดบัญชี ติดต่อทีมงานได้ทุกเมื่อ ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA)"],
   ];
+  // ปลายทางของลิงก์ท้ายเว็บ
+  const ids: Record<string, string> = { ความยินยอม: "consent", สิทธิ์ของคุณ: "rights" };
   return (
+    <>
     <Page width="read">
       <h1 className="font-serif text-3xl text-earth-900 sm:text-4xl">นโยบายความเป็นส่วนตัว</h1>
       <p className="mt-3 text-lg leading-relaxed text-earth-700">
@@ -25,13 +28,14 @@ export default async function PrivacyPage() {
       </p>
       <dl className="mt-8 space-y-6">
         {items.map(([t, d]) => (
-          <div key={t}>
+          <div key={t} id={ids[t]} className="scroll-mt-24">
             <dt className="text-xl font-medium text-earth-900">{t}</dt>
             <dd className="mt-1.5 leading-relaxed text-earth-700">{d}</dd>
           </div>
         ))}
       </dl>
-      <SiteFooterLinks className="mt-12" privacy={false} contactUrl={await getContactUrl()} />
     </Page>
+    <SiteFooter contactUrl={await getContactUrl()} />
+    </>
   );
 }
