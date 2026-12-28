@@ -17,12 +17,14 @@ type Topic = { id: string; title: string; icon: string };
 
 export default function AskNext({ elders, topics }: { elders: Elder[]; topics: Topic[] }) {
   const [who, setWho] = useState(elders[0]?.id);
+  /** ชิปทั้ง 11 อันกินไปหนึ่งจอมือถือ ดันรายชื่อผู้เล่ากับหนังสือลงไปลึก */
+  const [all, setAll] = useState(false);
   if (!who) return null;
 
   return (
     <section className="app-card mt-6 p-5 sm:p-6" aria-labelledby="ask-next">
       <h2 id="ask-next" className="text-xl font-medium text-earth-900">
-        อยากถามเรื่องไหนต่อ?
+        หรือเปลี่ยนไปถามเรื่องอื่น
       </h2>
       <p className="mt-1 text-earth-700">กดหัวข้อ แล้วเราจะมีคำถามให้อ่านให้ท่านฟังทีละข้อ</p>
 
@@ -51,16 +53,28 @@ export default function AskNext({ elders, topics }: { elders: Elder[]; topics: T
 
       {/* ห่อบรรทัดแทนการเลื่อนข้าง — ปุ่มไม่หลุดขอบกรอบบนมือถืออีก */}
       <div className="mt-4 flex flex-wrap gap-2">
-        {topics.map((t) => (
+        {topics.map((t, i) => (
           <Link
             key={t.id}
             href={`/interview/${who}?topic=${t.id}`}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 whitespace-nowrap text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60"
+            className={clsx(
+              "min-h-11 items-center gap-2 rounded-full border border-paper-300 bg-paper-100 px-4 whitespace-nowrap text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/60",
+              i < 5 || all ? "inline-flex" : "hidden md:inline-flex"
+            )}
           >
             <span aria-hidden>{t.icon}</span>
             {t.title}
           </Link>
         ))}
+        {!all && topics.length > 5 && (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="min-h-11 px-3 font-medium text-gold-600 underline underline-offset-4 md:hidden"
+          >
+            อีก {topics.length - 5} หัวข้อ
+          </button>
+        )}
       </div>
     </section>
   );

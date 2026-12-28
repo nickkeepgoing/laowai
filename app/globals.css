@@ -616,3 +616,67 @@ body:has(.admin-shell) {
 body:has(.admin-shell) > header {
   display: none;
 }
+
+/* ───────────────── หน้าแรก ─────────────────
+ * แนวตามภาพตัวอย่างของเจ้าของโปรเจกต์: แผงใหญ่ไล่แสง พาดหัวกลาง มือถือกับการ์ดลอย ช่องฟีเจอร์แบบบล็อกสี
+ * ยังเป็นโทนทอง (ม่วง/ฟ้าถูกปฏิเสธแล้ว) สีรองเป็นพาสเทลอุ่น ใช้เป็นพื้นบล็อกเท่านั้น
+ */
+.landing {
+  --peach: #fde3d3;
+  --mint: #dcefe2;
+  --sky: #dfebf5;
+  --honey: #fbe7b4;
+}
+/* ข้อความในหน้าแรกสั้นทุกชิ้น เฉลี่ยบรรทัดเสมอ คำสุดท้ายจะไม่ตกไปอยู่บรรทัดใหม่คำเดียว */
+.landing :where(p, dt, dd, span) {
+  text-wrap-style: balance;
+}
+.hero-panel {
+  border-radius: 2.25rem;
+  background:
+    radial-gradient(42rem 26rem at 12% 88%, rgba(250, 178, 134, 0.6), transparent 68%),
+    radial-gradient(44rem 28rem at 90% 80%, rgba(242, 196, 92, 0.8), transparent 70%),
+    linear-gradient(180deg, #fffdf8 0%, #fff6e0 42%, #fbdf9f 100%);
+}
+/* เส้นตารางจาง ๆ ให้พื้นไล่สีมีผิว */
+.hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(201, 149, 58, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(201, 149, 58, 0.16) 1px, transparent 1px);
+  background-size: 4.5rem 4.5rem;
+  background-position: center top;
+  mask-image: radial-gradient(70% 75% at 50% 45%, #000 10%, transparent 85%);
+}
+/* แผงสีของขั้นตอนกับแผงปิดท้าย */
+.honey-panel {
+  background:
+    radial-gradient(30rem 20rem at 0% 100%, rgba(250, 178, 134, 0.55), transparent 70%),
+    linear-gradient(160deg, #fdf0cc 0%, #f4d07c 100%);
+}
+/* ลอยขึ้นลงช้า ๆ — คนที่ตั้งเครื่องให้ลดการเคลื่อนไหวจะไม่เห็น (กติกากลางด้านบน) */
+.floaty {
+  animation: floaty 7s ease-in-out infinite alternate;
+}
+@keyframes floaty {
+  from {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: translateY(7px);
+  }
+}
+.wave-bar {
+  transform-origin: center;
+  animation: wave-bar 1.3s ease-in-out infinite alternate;
+}
+@keyframes wave-bar {
+  from {
+    transform: scaleY(0.45);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}

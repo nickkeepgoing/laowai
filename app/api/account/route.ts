@@ -11,6 +11,7 @@
 import { NextResponse } from "next/server";
 import { AVATAR_MAX_BYTES, deleteMyFamilyData, myProfile, updateMyProfile } from "@/lib/store";
 import { hit } from "@/lib/rate-limit";
+import { isSpeaker } from "@/lib/speaker";
 
 export async function GET() {
   const me = await myProfile();
@@ -59,6 +60,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "ชื่อต้องยาว 1–60 ตัวอักษร" }, { status: 400 });
     }
     input.name = name;
+  }
+
+  const speaker = form.get("speaker");
+  if (speaker !== null) {
+    if (!isSpeaker(speaker)) return NextResponse.json({ error: "คำแทนตัวไม่ถูกต้อง" }, { status: 400 });
+    input.speaker = speaker;
   }
 
   if (form.get("removePhoto") === "1") input.removePhoto = true;

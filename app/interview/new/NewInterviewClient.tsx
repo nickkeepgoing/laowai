@@ -32,6 +32,8 @@ import { fmtBytes, fmtDuration, useRecorder } from "@/lib/recorder";
 import { Page } from "@/components/layout";
 import type { Region, Topic, VisitFrequency } from "@/lib/types";
 import { postJson } from "@/lib/api";
+import { SPEAKER, type Speaker } from "@/lib/speaker";
+import JourneySteps from "@/components/JourneySteps";
 
 const REGIONS: { id: Region; label: string }[] = [
   { id: "central", label: "ภาคกลาง" },
@@ -50,16 +52,6 @@ const FREQ: { id: VisitFrequency; label: string }[] = [
 /** ความสัมพันธ์เป็นปุ่มให้เลือก — คำนี้เอาไปใช้ต่อในประโยคขอความยินยอมได้ทันที */
 const KIN = ["ยาย", "ตา", "ย่า", "ปู่", "แม่", "พ่อ"] as const;
 const OTHER = "อื่น ๆ";
-
-/** คำแทนตัวของคนที่ถาม — คนถามอาจเป็นผู้ชาย ไม่ใช่ "หนู…คะ" เสมอ */
-const SPEAKER = {
-  nu: { me: "หนู", stmt: "นะคะ", ask: "ไหมคะ", label: "หนู … ค่ะ" },
-  phom: { me: "ผม", stmt: "นะครับ", ask: "ไหมครับ", label: "ผม … ครับ" },
-  // ลูกวัย 45–60 ถามพ่อแม่ ไม่เรียกตัวเองว่า "หนู" แล้ว และ "นะ/ไหม" ใช้ได้ทั้งชายหญิง
-  luk: { me: "ลูก", stmt: "นะ", ask: "ไหม", label: "ลูก … นะ" },
-  chan: { me: "ฉัน", stmt: "นะ", ask: "ไหม", label: "ฉัน … นะ" },
-} as const;
-type Speaker = keyof typeof SPEAKER;
 
 function consentScript(who: string, sp: Speaker): string[] {
   const { me, stmt, ask } = SPEAKER[sp];
@@ -98,10 +90,13 @@ function FoldHead({ title, hint }: { title: string; hint: string }) {
 
 export default function NewInterviewClient({
   topics,
-  needsLogin,
+  homeHref,
+  defaultSpeaker,
 }: {
   topics: Topic[];
-  needsLogin: boolean;
+  homeHref: string;
+  /** ตั้งไว้ในโปรไฟล์ — null = เดาจากว่าท่านเป็นใคร */
+  defaultSpeaker: Speaker | null;
 }) {
   const router = useRouter();
   const rec = useRecorder();
@@ -112,14 +107,14 @@ export default function NewInterviewClient({
   // null = อื่น ๆ / ไม่แน่ใจ (ไม่ส่งภาคไป ดีกว่าเดาผิดแล้วป้ายผิดในข้อมูลภาษาถิ่น)
   const [region, setRegion] = useState<Region | null>(null);
   const [province, setProvince] = useState("");
-  const [pickedSpeaker, setSpeaker] = useState<Speaker | null>(null);
+  const [pickedSpeaker, setSpeaker] = useState<Speaker | null>(defaultSpeaker);
   const [method, setMethod] = useState<"written" | "voice">("written");
   const [agreed, setAgreed] = useState(false);
   const [visitFrequency, setVisitFrequency] =
     useState<VisitFrequency>("fewTimesAYear");
   const [topic, setTopic] = useState(topics[0]?.id ?? "childhood");
-  /** เลือกหัวข้อมาจากหน้าหลักแล้ว ไม่ต้องกางชิปทั้ง 11 อันให้เลือกซ้ำ (กินไปหนึ่งจอบนมือถือ) */
-  const [topicsOpen, setTopicsOpen] = useState(true);
+  /** เลือกหัวข้อแรกไว้ให้เลย กด "เปลี่ยน" ค่อยกาง (ชิปทั้ง 11 อันกินไปหนึ่งจอบนมือถือ) */
+  const [topicsOpen, setTopicsOpen] = useState(false);
   const chosenTopic = topics.find((t) => t.id === topic);
   /*
    * ความยินยอมเพิ่ม 2 ข้อ — แยกจากเสียงยินยอม และ "ไม่ติ๊กไว้ก่อน" โดยตั้งใจ
@@ -137,7 +132,6 @@ export default function NewInterviewClient({
     const want = new URLSearchParams(window.location.search).get("topic");
     if (want && topics.some((t) => t.id === want)) {
       setTopic(want);
-      setTopicsOpen(false);
     }
   }, [topics]);
   const [busy, setBusy] = useState(false);
@@ -193,36 +187,19 @@ export default function NewInterviewClient({
   return (
     <Page width="form">
       <Link
-        href={needsLogin ? "/" : "/library"}
+        href={homeHref}
         className="mb-8 inline-flex items-center gap-1.5 text-sm text-earth-700 hover:text-earth-900"
       >
         <ArrowLeft size={15} /> กลับ
       </Link>
 
+      <JourneySteps at={0} className="mb-7" />
       <h1 className="font-serif text-3xl text-earth-900">เริ่มเก็บเรื่องของท่าน</h1>
       <p className="mt-2 text-earth-700">ใส่ชื่อท่าน ขอความยินยอม แล้วเริ่มได้เลย</p>
-
-      {needsLogin && (
-        <div className="mt-5">
-          <Notice tone="warn">
-            ยังไม่ได้เข้าสู่ระบบ — เรื่องที่อัดจะไม่อยู่ในคลังของคุณ{" "}
-            <Link
-              href="/login?next=/interview/new"
-              className="font-medium underline underline-offset-4"
-            >
-              เข้าสู่ระบบก่อน
-            </Link>{" "}
-            จะได้กลับมาฟังและทำหนังสือต่อได้
-          </Notice>
-        </div>
-      )}
 
       {/* ── ขั้น 1 ── */}
       <Card className="mt-8">
         <h2 className="mb-5 flex items-center gap-2 text-lg text-earth-900">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-gold-400 text-sm font-bold text-paper-50">
-            1
-          </span>
           ท่านคือใคร
         </h2>
 
@@ -368,9 +345,6 @@ export default function NewInterviewClient({
       {/* ── ขั้น 2 ── */}
       <Card className="mt-5">
         <h2 className="mb-2 flex items-center gap-2 text-lg text-earth-900">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-gold-400 text-sm font-bold text-paper-50">
-            2
-          </span>
           ขอความยินยอมจาก{who}
         </h2>
         <p className="mb-4 text-sm text-earth-700">

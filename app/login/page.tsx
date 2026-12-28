@@ -1,125 +1,136 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { MailCheck } from "lucide-react";
 import SiteFooterLinks from "@/components/SiteFooterLinks";
 import { getContactUrl } from "@/lib/store";
-import { Mail, ShieldCheck } from "lucide-react";
-import Logo from "@/components/Logo";
 import { hasSupabase } from "@/lib/env";
-import { safeNext } from "@/lib/chrome";
+import { DEMO_BOOK, safeNext } from "@/lib/chrome";
 import { currentUser } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 
 export const metadata = { title: "เข้าสู่ระบบ — เล่าไว้" };
 
+/**
+ * เข้าสู่ระบบกับสมัครเป็นปุ่มเดียวกัน (Google หรือลิงก์ทางอีเมล ไม่มีรหัสผ่านให้จำ)
+ * ต้องบอกตรง ๆ ว่าคนใหม่ก็กดปุ่มนี้ได้ ไม่งั้นคนจะมองหาปุ่ม "สมัครสมาชิก"
+ */
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string; sent?: string; next?: string }>;
 }) {
   const { error, sent, next } = await searchParams;
-  const user = await currentUser();
-  if (user) redirect(safeNext(next));
-
   const target = safeNext(next);
+  if (await currentUser()) redirect(target);
+
+  const again = `/login?next=${encodeURIComponent(target)}`;
+  const starting = target.startsWith("/interview/new");
 
   return (
-    <main className="relative grid min-h-screen place-items-center px-5 py-16">
-      <div className="aurora" aria-hidden />
+    <main className="landing mx-auto grid max-w-5xl gap-10 px-5 pt-6 pb-14 sm:px-6 lg:min-h-[calc(100dvh-5.5rem)] lg:grid-cols-2 lg:items-center lg:gap-14 lg:pt-6">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/img/grandma-smile.jpg"
+        alt="คุณยายยิ้มกว้าง สวมงอบสาน"
+        width={1000}
+        height={1500}
+        className="hidden h-[36rem] w-full rounded-[2rem] object-cover object-[50%_20%] lg:block"
+      />
 
-      <div className="relative w-full max-w-md">
-        <div className="ring-glow rounded-3xl border border-paper-300 bg-paper-50 p-8 backdrop-blur-xl">
-          <Logo size={44} />
-
-          <h1 className="mt-6 font-serif text-3xl text-earth-900">
-            เข้าสู่คลังความทรงจำ
-          </h1>
-          <p className="mt-2.5 leading-relaxed text-earth-700">
-            เรื่องเล่าของครอบครัวเป็นของครอบครัว
-            เราจึงให้เข้าถึงได้เฉพาะคนที่คุณอนุญาตเท่านั้น
-          </p>
-
-          {!hasSupabase() && (
-            <p className="mt-6 rounded-xl border border-warn-500/50 bg-warn-200/70 px-4 py-3 text-sm text-warn-900">
-              ยังไม่ได้ตั้งค่า Supabase — ใช้งานโหมดสาธิตได้โดยไม่ต้องเข้าสู่ระบบ
+      <div className="mx-auto w-full max-w-md">
+        {sent ? (
+          <div role="status">
+            <span className="grid h-16 w-16 place-items-center rounded-full bg-gold-200 text-gold-600">
+              <MailCheck size={30} />
+            </span>
+            <h1 className="mt-5 font-serif text-3xl text-earth-900">เปิดอีเมลแล้วกดลิงก์</h1>
+            <p className="mt-3 text-lg text-earth-700">
+              เราส่งไปที่ <strong className="break-all text-earth-900">{sent}</strong> แล้ว
             </p>
-          )}
-
-          {error && (
-            <p className="mt-6 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-red-700">
-              {error}
+            <ul className="mt-5 list-disc space-y-1 pl-5 text-earth-700">
+              <li>เปิดลิงก์ในเครื่องและเบราว์เซอร์เดียวกับที่ใช้อยู่ตอนนี้</li>
+              <li>หาไม่เจอ ลองดูในโฟลเดอร์จดหมายขยะ</li>
+              <li>ลิงก์ใช้ได้ครั้งเดียว ภายใน 1 ชั่วโมง</li>
+            </ul>
+            <Link href={again} className="mt-6 inline-flex min-h-12 items-center font-medium text-gold-600 underline underline-offset-4">
+              ส่งใหม่ หรือเปลี่ยนอีเมล
+            </Link>
+          </div>
+        ) : (
+          <>
+            <h1 className="font-serif text-3xl text-earth-900 sm:text-4xl">
+              {starting ? "เข้าสู่ระบบก่อนเริ่มอัด" : "เข้าสู่ระบบ"}
+            </h1>
+            <p className="mt-3 text-lg text-earth-700">
+              {starting
+                ? "เรื่องของท่านจะได้เก็บไว้ในบัญชีของคุณ กลับมาฟังและทำหนังสือต่อได้"
+                : "ใช้ครั้งแรกก็กดปุ่มเดียวกัน ไม่มีรหัสผ่านให้ต้องจำ"}
             </p>
-          )}
 
-          {sent ? (
-            <div className="mt-7 rounded-2xl border border-verified-600/35 bg-verified-400/15 p-5 text-center">
-              <Mail size={24} className="mx-auto text-verified-600" />
-              <p className="mt-3 font-medium text-earth-900">ส่งลิงก์เข้าสู่ระบบแล้ว</p>
-              <p className="mt-1.5 text-sm leading-relaxed text-earth-700">
-                เปิดอีเมล <strong className="text-earth-800">{sent}</strong> แล้วกดลิงก์ในนั้น
-                <br />
-                ลิงก์ใช้ได้ครั้งเดียวและหมดอายุใน 1 ชั่วโมง
+            {!hasSupabase() && (
+              <p className="mt-6 rounded-2xl border border-warn-500/50 bg-warn-200/60 px-4 py-3 text-warn-900">
+                โหมดสาธิต ยังไม่ได้เปิดระบบล็อกอิน
               </p>
+            )}
+            {error && (
+              <p role="alert" className="mt-6 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-red-700">
+                {error}
+              </p>
+            )}
+
+            <form action="/auth/signin" method="post" className="mt-7">
+              <input type="hidden" name="provider" value="google" />
+              <input type="hidden" name="next" value={target} />
+              <button
+                type="submit"
+                className="elev-2 flex min-h-15 w-full items-center justify-center gap-3 rounded-2xl border border-paper-400 bg-paper-50 px-5 text-lg font-medium text-earth-900 transition hover:border-gold-400"
+              >
+                <GoogleMark />
+                ใช้บัญชี Google
+              </button>
+            </form>
+
+            <div className="my-6 flex items-center gap-4 text-earth-700">
+              <span className="h-px flex-1 bg-paper-400" />
+              หรือ
+              <span className="h-px flex-1 bg-paper-400" />
             </div>
-          ) : (
-            <>
-              <form action="/auth/signin" method="post" className="mt-8">
-                <input type="hidden" name="provider" value="google" />
-                <input type="hidden" name="next" value={target} />
-                <button
-                  type="submit"
-                  className="flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl border border-paper-400 bg-paper-50 px-5 font-medium text-earth-900 transition hover:border-gold-400 hover:bg-paper-100"
-                >
-                  <GoogleMark />
-                  เข้าสู่ระบบด้วย Google
-                </button>
-              </form>
 
-              <div className="my-6 flex items-center gap-4">
-                <span className="h-px flex-1 bg-paper-200" />
-                <span className="text-xs text-earth-500">หรือใช้อีเมล</span>
-                <span className="h-px flex-1 bg-paper-200" />
-              </div>
+            <form action="/auth/signin" method="post">
+              <input type="hidden" name="next" value={target} />
+              <label htmlFor="email" className="font-medium text-earth-900">
+                อีเมลของคุณ
+              </label>
+              <input
+                id="email"
+                type="email"
+                name="email"
+                required
+                autoComplete="email"
+                inputMode="email"
+                placeholder="name@gmail.com"
+                className="mt-2 block min-h-14 w-full rounded-2xl border border-paper-400 bg-paper-50 px-4 text-lg text-earth-900 placeholder:text-earth-500 focus:border-gold-400 focus:ring-4 focus:ring-gold-200/50 focus:outline-none"
+              />
+              <button type="submit" className="btn-warm mt-3 min-h-14 w-full rounded-2xl px-5 text-lg font-medium transition">
+                ส่งลิงก์เข้าสู่ระบบ
+              </button>
+            </form>
 
-              <form action="/auth/signin" method="post" className="space-y-3">
-                <input type="hidden" name="next" value={target} />
-                <input
-                  type="email"
-                  name="email"
-                  required
-                  placeholder="you@example.com"
-                  className="w-full rounded-xl border border-paper-300 bg-paper-200 px-4 py-3 text-earth-900 placeholder:text-earth-500 focus:border-gold-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="w-full rounded-xl border border-paper-300 px-5 py-3 font-medium text-earth-800 transition hover:border-gold-400/60 hover:bg-paper-200"
-                >
-                  ส่งลิงก์เข้าสู่ระบบให้ทางอีเมล
-                </button>
-              </form>
-            </>
-          )}
+            <p className="mt-6 text-sm text-earth-700">
+              เราใช้แค่ชื่อ อีเมล และรูปโปรไฟล์ เพื่อรู้ว่าเป็นคุณ เข้าใช้งานถือว่ารับทราบ{" "}
+              <Link href="/privacy" className="underline underline-offset-4">
+                นโยบายความเป็นส่วนตัว
+              </Link>
+            </p>
+          </>
+        )}
 
-          <p className="mt-7 flex items-start gap-2 text-xs leading-relaxed text-earth-500">
-            <ShieldCheck size={14} className="mt-0.5 shrink-0 text-verified-400" />
-            เราไม่ขอสิทธิ์เข้าถึงอีเมลหรือไฟล์ของคุณ ใช้เพียงเพื่อยืนยันว่าเป็นคุณ
-            และผูกคลังความทรงจำเข้ากับบัญชีของคุณเท่านั้น
-          </p>
-        </div>
-
-        <p className="mt-4 text-center text-xs leading-relaxed text-earth-500">
-          เมื่อเข้าสู่ระบบ ถือว่าคุณรับทราบ{" "}
-          <Link href="/privacy" className="underline underline-offset-2">
-            นโยบายความเป็นส่วนตัว
-          </Link>{" "}
-          ตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล (PDPA)
-        </p>
-
-        <p className="mt-6 text-center text-sm text-earth-500">
-          อยากลองก่อน?{" "}
-          <Link href="/book/demo-token-7f3a9c2e" className="text-gold-600 underline underline-offset-4 hover:text-earth-900">
-            ดูตัวอย่างหนังสือ
+        <p className="mt-6 border-t border-paper-300 pt-4 text-earth-700">
+          ยังไม่แน่ใจ{" "}
+          <Link href={DEMO_BOOK} className="inline-flex min-h-11 items-center font-medium text-gold-600 underline underline-offset-4">
+            เปิดหนังสือตัวอย่างดูก่อน
           </Link>
         </p>
-        <SiteFooterLinks className="mt-6" privacy={false} contactUrl={await getContactUrl()} />
+        <SiteFooterLinks privacy={false} contactUrl={await getContactUrl()} className="!justify-start" />
       </div>
     </main>
   );

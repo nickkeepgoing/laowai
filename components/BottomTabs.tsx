@@ -18,7 +18,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, LayoutGrid, Mic } from "lucide-react";
+import { BookOpen, Home, Mic } from "lucide-react";
 import clsx from "clsx";
 import { hidesBottomTabs } from "@/lib/chrome";
 
@@ -39,9 +39,8 @@ export default function BottomTabs({ signedIn }: { signedIn: boolean }) {
       <div className="mx-auto flex max-w-md items-stretch justify-around px-2">
         <Tab
           href="/library"
-          icon={LayoutGrid}
-          label="คลัง"
-          fullLabel="คลังความทรงจำ"
+          icon={Home}
+          label="หน้าหลัก"
           active={atLibrary}
         />
 

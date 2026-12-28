@@ -84,7 +84,7 @@ type Mem = {
   invites: (AdminInvite & { tokenHash: string; usedBy?: string })[];
   contactUrl: string;
   /** ชื่อ/รูปที่ตั้งเองในโหมด memory — key = อีเมล */
-  profiles: Record<string, { name?: string; avatar?: string }>;
+  profiles: Record<string, { name?: string; avatar?: string; speaker?: string }>;
   /** null = ยังไม่เคยแก้ → อ่านจาก data/questions.json */
   bank: BankQuestion[] | null;
 };
@@ -575,6 +575,15 @@ export async function getSharedBook(token: string): Promise<{
     // บทที่ยังไม่ยืนยัน หน้าแชร์ไม่แสดงเนื้อหา จึงไม่ส่งคลิปออกไปเลย
     clips: chapter.approved ? (clips ?? []).map(toClip) : [],
   };
+}
+
+/** บททั้งหมดของผู้เล่าคนนี้ — ผู้เล่าของคนอื่นคืนว่าง */
+export async function listChaptersOfSession(sessionId: string): Promise<Chapter[]> {
+  if (!(await getSession(sessionId))) return [];
+  const client = await fam();
+  if (!client) return mem.chapters.filter((c) => c.sessionId === sessionId);
+  const { data } = await client.from("chapters").select().eq("session_id", sessionId);
+  return (data ?? []).map(toChapter);
 }
 
 /** บทที่คนนี้มีสิทธิ์แก้ — ของคนอื่นคืน null */
@@ -2142,6 +2151,7 @@ export async function myProfile(): Promise<Profile | null> {
       str(meta.full_name) ??
       u.email.split("@")[0],
     avatar: local.avatar ?? str(meta.photo_url) ?? str(meta.avatar_url) ?? null,
+    speaker: local.speaker ?? str(meta.speaker),
   };
 }
 
@@ -2156,6 +2166,7 @@ export async function updateMyProfile(input: {
     type: "image/png" | "image/jpeg" | "image/webp";
   };
   removePhoto?: boolean;
+  speaker?: string;
 }): Promise<Profile> {
   const u = await currentUser();
   if (!u?.email) throw new Error("ต้องเข้าสู่ระบบก่อน");
@@ -2163,6 +2174,7 @@ export async function updateMyProfile(input: {
   if (!hasSupabase()) {
     const p = (mem.profiles[u.email] ??= {});
     if (input.name !== undefined) p.name = input.name;
+    if (input.speaker !== undefined) p.speaker = input.speaker;
     if (input.removePhoto) p.avatar = "";
     if (input.photo)
       p.avatar = `data:${input.photo.type};base64,${Buffer.from(input.photo.bytes).toString("base64")}`;
@@ -2171,6 +2183,7 @@ export async function updateMyProfile(input: {
 
   const data: Record<string, string> = {};
   if (input.name !== undefined) data.display_name = input.name;
+  if (input.speaker !== undefined) data.speaker = input.speaker;
   if (input.removePhoto) data.photo_url = "";
 
   if (input.photo) {

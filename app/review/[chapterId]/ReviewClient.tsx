@@ -31,6 +31,7 @@ import Sheet from "@/components/Sheet";
 import FeedbackBox from "@/components/FeedbackBox";
 import { Page } from "@/components/layout";
 import { useToast } from "@/components/toast";
+import JourneySteps from "@/components/JourneySteps";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
 import type { Chapter, Clip, Paragraph, Region } from "@/lib/types";
 
@@ -227,6 +228,7 @@ export default function ReviewClient({
 
   return (
     <Page width="read">
+      <JourneySteps at={approved ? 4 : 2} className="mb-7" />
       <header className="mb-6">
         <p className="text-sm text-earth-500">ครอบครัวตรวจก่อนพิมพ์</p>
         <h1 className="font-serif text-3xl text-earth-900">{chapter.title}</h1>
@@ -425,10 +427,13 @@ export default function ReviewClient({
       {/* ── ยืนยัน ── */}
       <Card className="mt-9">
         <h2 className="flex items-center gap-2 font-serif text-xl text-earth-900">
-          <ShieldCheck size={20} className="text-verified-400" /> ยืนยันก่อนทำหนังสือ
+          <ShieldCheck size={20} className="text-verified-600" />
+          {approved ? "เสร็จแล้ว หนังสือพร้อมเปิด" : "ยืนยันก่อนทำหนังสือ"}
         </h2>
         <p className="mt-2 text-earth-700">
-          AI ไม่มีสิทธิ์พิมพ์อะไรเองทั้งสิ้น หนังสือจะสร้างได้เมื่อคนในครอบครัวกดยืนยันเท่านั้น
+          {approved
+            ? `ในหน้าหนังสือกดแชร์ให้พี่น้องฟังเสียงของ${elderName}ได้เลย`
+            : "AI ไม่มีสิทธิ์พิมพ์อะไรเอง หนังสือจะเกิดเมื่อคนในครอบครัวกดยืนยันเท่านั้น"}
         </p>
 
         {approved ? (
@@ -443,6 +448,18 @@ export default function ReviewClient({
             <span className="break-all text-sm text-earth-500">
               {siteUrl}/book/{chapter.shareToken}
             </span>
+            <a
+              href={`/interview/${chapter.sessionId}`}
+              className="inline-flex min-h-12 items-center font-medium text-gold-600 underline underline-offset-4"
+            >
+              เล่าเรื่องต่อไป
+            </a>
+            <a
+              href="/library"
+              className="inline-flex min-h-12 items-center text-earth-700 underline underline-offset-4"
+            >
+              กลับหน้าหลัก
+            </a>
           </div>
         ) : (
           <div className="mt-5 hidden lg:block">{approveButton}</div>

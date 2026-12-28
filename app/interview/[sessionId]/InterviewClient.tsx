@@ -46,6 +46,7 @@ import clsx from "clsx";
 import { ApiError, postJson } from "@/lib/api";
 import { Page } from "@/components/layout";
 import { useToast } from "@/components/toast";
+import JourneySteps from "@/components/JourneySteps";
 
 type Mode = { gemini: string; storage: string };
 
@@ -53,6 +54,7 @@ export default function InterviewClient({
   session,
   topic,
   initialClips,
+  draftId,
   homeHref,
   mode,
 }: {
@@ -60,6 +62,8 @@ export default function InterviewClient({
   topic: Topic;
   /** เรื่องที่เล่าไว้ครั้งก่อน ๆ — ไม่มีตัวนี้ปุ่ม "ทำต่อ" จะเริ่มข้อ 1 ใหม่ทุกครั้ง */
   initialClips: Clip[];
+  /** มีบทของหัวข้อนี้รอตรวจอยู่แล้ว — เรียบเรียงใหม่จะทับบทนั้น */
+  draftId?: string;
   /** ปลายทางของ "พอแค่นี้ก่อน" — คนที่ยังไม่ล็อกอินไม่มีคลังให้กลับไป */
   homeHref: string;
   mode: Mode;
@@ -291,6 +295,7 @@ export default function InterviewClient({
 
   return (
     <Page width="read">
+      <JourneySteps at={1} className="mb-7" />
       <header className="mb-7 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-earth-500">
@@ -553,7 +558,7 @@ export default function InterviewClient({
 
       {/* ── เรียบเรียง ── */}
       {clips.length > 0 && (
-        <div className="mt-7 flex flex-wrap items-center gap-4">
+        <div id="compose" className="mt-7 flex scroll-mt-28 flex-wrap items-center gap-4">
           <Button size="lg" onClick={compose} disabled={composing}>
             {composing ? (
               <>
@@ -561,12 +566,21 @@ export default function InterviewClient({
               </>
             ) : (
               <>
-                <BookOpen size={18} /> เรียบเรียงเป็นบทหนังสือ
+                <BookOpen size={18} /> {draftId ? "เรียบเรียงใหม่" : "เรียบเรียงเป็นบทหนังสือ"}
               </>
             )}
           </Button>
           <span className="text-sm text-earth-500">
-            จากเรื่องที่เก็บไว้ {clips.length} เรื่อง · ครอบครัวจะได้ตรวจก่อนพิมพ์
+            {draftId ? (
+              <>
+                บทนี้มีร่างรอตรวจอยู่ ถ้าเรียบเรียงใหม่ ที่แก้ไว้จะถูกแทนที่{" "}
+                <Link href={`/review/${draftId}`} className="font-medium text-gold-600 underline underline-offset-4">
+                  ไปตรวจร่างเดิม
+                </Link>
+              </>
+            ) : (
+              `จากเรื่องที่เก็บไว้ ${clips.length} เรื่อง · คุณได้ตรวจก่อนเป็นหนังสือ`
+            )}
           </span>
         </div>
       )}

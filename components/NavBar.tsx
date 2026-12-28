@@ -23,13 +23,13 @@ import ProfileMenu from "./ProfileMenu";
 
 const PUBLIC_LINKS = [
   { href: "/#how", label: "วิธีใช้งาน" },
-  { href: "/#proof", label: "ตรวจสอบได้" },
+  { href: "/#proof", label: "ต่างตรงไหน" },
   { href: "/#pricing", label: "ราคา" },
   { href: "/#faq", label: "คำถามที่พบบ่อย" },
 ];
 
 const APP_LINKS = [
-  { href: "/library", label: "คลังความทรงจำ" },
+  { href: "/library", label: "หน้าหลัก" },
   { href: "/library#books", label: "หนังสือของครอบครัว" },
 ];
 

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BookOpen, ChevronRight, LayoutDashboard, LayoutGrid, LogOut, Settings, Shield, UserPlus } from "lucide-react";
-import { myProfile } from "@/lib/store";
+import { BookOpen, ChevronRight, LayoutDashboard, LayoutGrid, LogOut, MessageCircle, Settings, Shield, UserPlus } from "lucide-react";
+import { getContactUrl, myProfile } from "@/lib/store";
 import { currentAdmin } from "@/lib/admin";
+import { DEMO_BOOK } from "@/lib/chrome";
 import { Page } from "@/components/layout";
+import { isSpeaker } from "@/lib/speaker";
 import ProfileForm from "./ProfileForm";
 import DeleteData from "./DeleteData";
 
@@ -17,16 +19,21 @@ export const dynamic = "force-dynamic";
 export default async function AccountPage() {
   const me = await myProfile();
   if (!me) redirect("/login?next=/account");
-  const admin = await currentAdmin();
+  const [admin, contactUrl] = await Promise.all([currentAdmin(), getContactUrl()]);
 
   return (
     <Page width="form">
       <h1 className="font-serif text-3xl text-earth-900">บัญชีของฉัน</h1>
 
-      <ProfileForm name={me.name} email={me.email} avatar={me.avatar} />
+      <ProfileForm
+        name={me.name}
+        email={me.email}
+        avatar={me.avatar}
+        speaker={isSpeaker(me.speaker) ? me.speaker : null}
+      />
 
       <Group title="ครอบครัวของฉัน">
-        <Row href="/library" icon={<LayoutGrid size={18} />} label="คลังความทรงจำ" sub="ผู้เล่าเรื่องและคลิปทั้งหมด" />
+        <Row href="/library" icon={<LayoutGrid size={18} />} label="หน้าหลัก" sub="งานถัดไปและผู้เล่าทั้งหมด" />
         <Row href="/library#books" icon={<BookOpen size={18} />} label="หนังสือของครอบครัว" />
       </Group>
 
@@ -37,6 +44,11 @@ export default async function AccountPage() {
           <Row href="/admin/settings" icon={<Settings size={18} />} label="ตั้งค่าเว็บ" sub="ช่องทางติดต่อ ฯลฯ" />
         </Group>
       )}
+
+      <Group title="ช่วยเหลือ">
+        <Row href={DEMO_BOOK} icon={<BookOpen size={18} />} label="ดูหนังสือตัวอย่าง" sub="เห็นปลายทางก่อนเริ่ม" />
+        {contactUrl && <Row href={contactUrl} icon={<MessageCircle size={18} />} label="ติดต่อทีมงาน" />}
+      </Group>
 
       <Group title="ความเป็นส่วนตัว">
         <Row href="/privacy" icon={<Shield size={18} />} label="ข้อมูลของคุณและสิทธิ์ตาม PDPA" />

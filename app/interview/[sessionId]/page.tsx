@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { getSession, listClips, listTopics } from "@/lib/store";
+import { getSession, listChaptersOfSession, listClips, listTopics } from "@/lib/store";
+import { clipsForTopic } from "@/lib/journey";
 import { runtimeMode } from "@/lib/env";
 import { currentUser } from "@/lib/supabase/server";
 import InterviewClient from "./InterviewClient";
@@ -37,8 +38,13 @@ export default async function InterviewPage({
     );
   }
 
-  const [topics, clips] = await Promise.all([listTopics(), listClips(sessionId)]);
+  const [topics, clips, chapters] = await Promise.all([
+    listTopics(),
+    listClips(sessionId),
+    listChaptersOfSession(sessionId),
+  ]);
   const chosen = topics.find((t) => t.id === (topic ?? session.topic)) ?? topics[0];
 
-  return <InterviewClient session={session} topic={chosen} initialClips={clips} homeHref={(await currentUser()) ? "/library" : "/"} mode={runtimeMode()} />;
+  return <InterviewClient session={session} topic={chosen} draftId={chapters.find((c) => c.title === chosen.title && !c.approved)?.id}
+      initialClips={clipsForTopic(clips, chosen.title, topics, chapters)} homeHref={(await currentUser()) ? "/library" : "/"} mode={runtimeMode()} />;
 }

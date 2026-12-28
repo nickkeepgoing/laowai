@@ -12,7 +12,8 @@
 
 import { NextResponse } from "next/server";
 import { composeChapter } from "@/lib/gemini";
-import { listClips, saveChapter, track } from "@/lib/store";
+import { listChaptersOfSession, listClips, listTopics, saveChapter, track, updateChapter } from "@/lib/store";
+import { clipsForTopic } from "@/lib/journey";
 import { errorCode } from "@/lib/analytics";
 import type { AiMeta } from "@/lib/gemini";
 import { indexClaims, verifyChapter, verifyParagraph } from "@/lib/verify";
@@ -30,7 +31,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "ต้องระบุ sessionId และ title" }, { status: 400 });
     }
 
-    const clips = await listClips(String(sessionId));
+    const [all, chapters, topics] = await Promise.all([
+      listClips(String(sessionId)),
+      listChaptersOfSession(String(sessionId)),
+      listTopics(),
+    ]);
+    // บทหนึ่งมีเรื่องของหัวข้อเดียว — ของเดิมรวมทุกคลิปของท่าน บท "ความรัก" จึงมีเรื่องวัยเด็กปนมาด้วย
+    const clips = clipsForTopic(all, String(title), topics, chapters);
     if (clips.length === 0) {
       return NextResponse.json(
         { error: "ยังไม่มีคลิปในหัวข้อนี้ กรุณาอัดเสียงก่อน" },
@@ -58,12 +65,19 @@ export async function POST(req: Request) {
     const byId = indexClaims(claims);
     const paragraphs = drafted.filter((p) => verifyParagraph(p, byId));
 
-    const chapter = await saveChapter({
-      sessionId: String(sessionId),
-      title: String(title),
-      paragraphs,
-      approved: false,
-    });
+    if (paragraphs.length === 0) {
+      return NextResponse.json(
+        { error: "ยังเรียบเรียงเป็นบทไม่ได้ เพราะเรื่องที่มียังสั้นเกินไป ลองถามต่ออีกสักข้อแล้วกดใหม่" },
+        { status: 422 }
+      );
+    }
+
+    // บทเดิมของหัวข้อนี้ที่ยังไม่ยืนยัน = เขียนทับ (หน้าเว็บเตือนก่อนกดแล้ว)
+    // ไม่งั้นกดเรียบเรียงใหม่แล้วได้บทซ้ำค้างรอตรวจไปเรื่อย ๆ
+    const draft = chapters.find((c) => c.title === String(title) && !c.approved);
+    const chapter =
+      (draft && (await updateChapter(draft.id, { paragraphs }))) ||
+      (await saveChapter({ sessionId: String(sessionId), title: String(title), paragraphs, approved: false }));
 
     const r = verifyChapter(paragraphs, claims);
     const m = meta as AiMeta | null;

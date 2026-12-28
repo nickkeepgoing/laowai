@@ -4,12 +4,25 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
 import Avatar from "@/components/Avatar";
+import { SPEAKER, type Speaker } from "@/lib/speaker";
 
 /** การ์ดโปรไฟล์: กดรูปเพื่อเปลี่ยน แก้ชื่อแล้วกดบันทึก — แบบเดียวกับแอปที่ผู้ใช้คุ้น */
-export default function ProfileForm({ name, email, avatar }: { name: string; email: string; avatar: string | null }) {
+export default function ProfileForm({
+  name,
+  email,
+  avatar,
+  speaker,
+}: {
+  name: string;
+  email: string;
+  avatar: string | null;
+  speaker: Speaker | null;
+}) {
   const router = useRouter();
   const file = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(name);
+  const [saved, setSaved] = useState(name);
+  const [me, setMe] = useState(speaker);
   const [photo, setPhoto] = useState(avatar);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -21,7 +34,10 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
     const j = await r.json().catch(() => ({}));
     setBusy(false);
     if (!r.ok) return setMsg({ ok: false, text: j.error ?? "บันทึกไม่สำเร็จ" });
-    setValue(j.name);
+    // แก้ชื่อค้างไว้แล้วไปกดอย่างอื่น ชื่อที่พิมพ์ต้องไม่หาย
+    if (fd.has("name")) setValue(j.name);
+    setSaved(j.name);
+    setMe(j.speaker ?? null);
     setPhoto(j.avatar);
     setMsg({ ok: true, text: okText });
     router.refresh(); // ให้รูปบนแถบบนเปลี่ยนตามทันที
@@ -37,7 +53,7 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
           aria-label="เปลี่ยนรูปโปรไฟล์"
           className="group relative rounded-full"
         >
-          <Avatar name={value} src={photo} size={96} />
+          <Avatar name={saved} src={photo} size={96} />
           <span className="absolute right-0 bottom-0 grid h-9 w-9 place-items-center rounded-full border-2 border-paper-50 bg-gold-400 text-earth-900 transition group-hover:bg-gold-300">
             <Camera size={16} />
           </span>
@@ -58,7 +74,7 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
           }}
         />
         <div className="min-w-0">
-          <p className="text-xl font-semibold text-earth-900">{value}</p>
+          <p className="text-xl font-semibold text-earth-900">{saved}</p>
           <p className="text-earth-500">{email}</p>
           {photo && (
             <button
@@ -87,7 +103,7 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
         }}
       >
         <label htmlFor="display-name" className="text-sm font-medium text-earth-700">
-          ชื่อที่แสดง
+          ให้เราเรียกคุณว่าอะไร
         </label>
         <div className="mt-1.5 flex gap-2">
           <input
@@ -100,13 +116,40 @@ export default function ProfileForm({ name, email, avatar }: { name: string; ema
           />
           <button
             type="submit"
-            disabled={busy || !value.trim()}
+            disabled={busy || !value.trim() || value.trim() === saved}
             className="min-h-12 rounded-2xl btn-warm px-5 font-medium transition disabled:opacity-50"
           >
             {busy ? "กำลังบันทึก…" : "บันทึก"}
           </button>
         </div>
       </form>
+
+      <fieldset className="mt-6">
+        <legend className="text-sm font-medium text-earth-700">คุณเรียกตัวเองกับท่านว่า</legend>
+        <p className="text-sm text-earth-500">ใช้ในคำขออนุญาตที่อ่านให้ท่านฟัง ไม่เลือกก็ได้</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {(Object.keys(SPEAKER) as Speaker[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={me === k}
+              disabled={busy}
+              onClick={() => {
+                const fd = new FormData();
+                fd.set("speaker", k);
+                void send(fd, "บันทึกแล้ว");
+              }}
+              className={`min-h-12 rounded-full border px-4 transition ${
+                me === k
+                  ? "border-gold-400 bg-gold-200 font-medium text-earth-900"
+                  : "border-paper-400 text-earth-800 hover:border-gold-400"
+              }`}
+            >
+              {SPEAKER[k].label}
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       {msg && (
         <p role="status" className={`mt-3 text-sm ${msg.ok ? "text-verified-600" : "text-red-600"}`}>

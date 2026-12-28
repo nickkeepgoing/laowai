@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, ClipboardCheck, Mic } from "lucide-react";
+import { ArrowRight, BookOpen, ClipboardCheck, Mic, UserPlus } from "lucide-react";
 import { Suspense } from "react";
 import clsx from "clsx";
 import { Progress } from "@/components/ui";
@@ -13,11 +13,13 @@ import {
   listChaptersOfUser,
   listClipsOfSessions,
   listSessionsOfUser,
+  listTopics,
   myProfile,
 } from "@/lib/store";
-import { topics } from "@/lib/demo";
 import { DEMO_BOOK } from "@/lib/chrome";
-import type { Session } from "@/lib/types";
+import type { Chapter, Clip, Session, Topic } from "@/lib/types";
+import { nextStep } from "@/lib/journey";
+import JourneySteps from "@/components/JourneySteps";
 import AskNext from "./AskNext";
 import RevokeLink from "./RevokeLink";
 
@@ -29,7 +31,7 @@ export const dynamic = "force-dynamic";
 /**
  * หน้าหลักหลังเข้าสู่ระบบ
  *
- *   คำทักทายสั้น → งานต่อไป (ทำต่อ / ตรวจบท) → ถามเรื่องไหนต่อ → ผู้เล่า → หนังสือ → สรุปตัวเลข
+ *   คำทักทาย → งานถัดไปหนึ่งอย่าง + แถบ 4 ขั้น → เปลี่ยนเรื่อง → ผู้เล่า → หนังสือ → สรุปตัวเลข
  *
  * ปรับตามผลทดสอบกับผู้ใช้ (UX/UI that need fixing):
  *   - ปุ่มเริ่มเรื่องใหม่เหลือทางเดียวต่ออุปกรณ์ มือถือ = ปุ่มไมค์ตรงกลางแท็บล่าง · คอม = ปุ่มขวาบน
@@ -59,6 +61,7 @@ export default async function DashboardPage() {
    */
   const sessions = await listSessionsOfUser(user.id);
 
+  const topics = await listTopics();
   const firstName = ((await myProfile())?.name ?? "").trim().split(" ")[0];
   // "คุณแม่" ติดกันได้ แต่ชื่ออังกฤษต้องเว้นวรรค ไม่งั้นอ่านเป็นคำเดียว
   const hello = firstName && `คุณ${/^[A-Za-z0-9]/.test(firstName) ? " " : ""}${firstName}`;
@@ -81,7 +84,7 @@ export default async function DashboardPage() {
           muted={`${greet} ${hello}`}
           strong="เริ่มเก็บเรื่องแรกของท่าน"
         />
-        <StartCard />
+        <StartCard topics={topics} />
         <p className="mt-6 text-center">
           <Link
             href={DEMO_BOOK}
@@ -99,11 +102,11 @@ export default async function DashboardPage() {
     <Page width="app">
       <Greeting
         muted={`${greet} ${hello}`}
-        strong="วันนี้อยากฟังเรื่องอะไรของท่าน?"
+        strong="มาทำต่อกันค่ะ"
       />
 
       <Suspense fallback={<HomeBodySkeleton />}>
-        <LibraryBody userId={user.id} sessions={sessions} />
+        <LibraryBody userId={user.id} sessions={sessions} topics={topics} />
       </Suspense>
 
       {/* เฉพาะคนที่ใช้ไปแล้วอย่างน้อยหนึ่งเรื่อง คนที่ยังไม่เคยใช้ไม่มีอะไรให้ติ */}
@@ -146,31 +149,11 @@ function Greeting({
   );
 }
 
-/** แถวการ์ด — มือถือเรียงลงเป็นแถว (ไม่เลื่อนข้างแล้ว เห็นครบในจอเดียว) · จอกว้างเรียงคอลัมน์สูงเท่ากัน */
-function CardRow({
-  children,
-  cols = 3,
-}: {
-  children: React.ReactNode;
-  cols?: 2 | 3;
-}) {
-  return (
-    <div
-      className={clsx(
-        "mt-6 grid gap-3 md:items-stretch md:gap-4",
-        cols === 3 ? "md:grid-cols-3" : "md:grid-cols-2",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
 /**
  * การ์ดเริ่มอัด — ปุ่มไมค์ใหญ่ทางซ้าย หัวข้อชีวิตทางขวา อยู่ในการ์ดเดียว
  * กดไมค์ = เริ่มเลยโดยไม่ต้องเลือก · กดหัวข้อ = เริ่มโดยเปิดคำถามหัวข้อนั้นไว้ให้
  */
-function StartCard() {
+function StartCard({ topics }: { topics: Topic[] }) {
   return (
     <section className="app-card mt-6 grid gap-6 p-5 sm:p-7 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
       <Link
@@ -201,8 +184,9 @@ function StartCard() {
             </Link>
           ))}
         </div>
-        <p className="mt-3 text-sm text-earth-500">ทุกหัวข้อมีคำถามเตรียมไว้ให้แล้ว</p>
+        <p className="mt-3 text-sm text-earth-700">ทุกหัวข้อมีคำถามเตรียมไว้ให้แล้ว</p>
       </div>
+      <JourneySteps at={0} className="border-t border-paper-300 pt-5 md:col-span-2" />
     </section>
   );
 }
@@ -216,9 +200,11 @@ function StartCard() {
 async function LibraryBody({
   userId,
   sessions,
+  topics,
 }: {
   userId: string;
   sessions: Session[];
+  topics: Topic[];
 }) {
   const [chapters, pairs, allClips] = await Promise.all([
     listChaptersOfUser(userId),
@@ -230,49 +216,17 @@ async function LibraryBody({
     allClips.reduce((sum, c) => sum + (c.durationMs ?? 0), 0) / 60000,
   );
   const verifiedClaims = allClips.flatMap((c) => c.claims).length;
-  const pending = chapters.filter((c) => !c.approved);
-  // sessions เรียงใหม่สุดก่อน — "ทำต่อ" พาไปหาผู้เล่าที่คุยล่าสุด
-  const latest = sessions[0];
-  const latestStarted = allClips.some((c) => c.sessionId === latest.id);
+  // คนที่คุยด้วยล่าสุดขึ้นก่อน — งานถัดไปบนสุดเป็นของท่านนั้น
+  const lastTalk = (s: Session) => allClips.findLast((c) => c.sessionId === s.id)?.createdAt ?? s.createdAt;
+  const elders = [...sessions].sort((a, b) => lastTalk(b).localeCompare(lastTalk(a)));
+  const current = elders[0];
 
   return (
     <>
-      {/* ── งานต่อไป: ทำต่อจากที่ค้าง + บทที่รอตรวจ ── */}
-      <CardRow cols={pending.length ? 2 : 3}>
-        <ActionCard
-          href={`/interview/${latest.id}`}
-          icon={<Mic size={20} />}
-          iconClass=""
-          title={
-            latestStarted
-              ? `ทำต่อ: คำถามถัดไปของ${latest.elderName}`
-              : `เริ่มถาม${latest.elderName}ข้อแรก`
-          }
-          body={
-            latestStarted
-              ? "เปิดคำถามข้อถัดไปที่ยังไม่ได้ถาม แล้วอ่านให้ท่านฟัง"
-              : "เปิดคำถามข้อแรกของหัวข้อที่เลือกไว้ แล้วอ่านให้ท่านฟัง"
-          }
-          primary
-        />
-        {pending.length > 0 && (
-          <ActionCard
-            href={`/review/${pending[0].id}`}
-            icon={<ClipboardCheck size={20} />}
-            iconClass="bg-gold-400 text-earth-900"
-            title={
-              pending.length > 1
-                ? `ตรวจบทที่รอ ${pending.length} บท`
-                : `ตรวจบท "${pending[0].title}"`
-            }
-            body="ยืนยันแล้วได้หนังสือพร้อม QR"
-            highlight
-          />
-        )}
-      </CardRow>
+      <NextCard elder={current} clips={allClips} chapters={chapters} topics={topics} />
 
       <AskNext
-        elders={sessions.map((s) => ({ id: s.id, name: s.elderName }))}
+        elders={elders.map((s) => ({ id: s.id, name: s.elderName }))}
         topics={topics.map((t) => ({ id: t.id, title: t.title, icon: t.icon }))}
       />
 
@@ -286,7 +240,8 @@ async function LibraryBody({
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {sessions.map((s) => {
+          {elders.map((s) => {
+            const next = nextStep(s, allClips, chapters, topics);
             const mine = chapters.filter((c) => c.sessionId === s.id);
             const done = new Set(mine.map((c) => c.title));
             const clips = allClips.filter((c) => c.sessionId === s.id);
@@ -332,18 +287,24 @@ async function LibraryBody({
                   )}
                 </div>
 
-                {/* มีผู้เล่าคนเดียว การ์ด "ทำต่อ" บนสุดพาไปที่เดียวกันแล้ว */}
-                {sessions.length > 1 && (
+                {/* คนแรกมีการ์ดใหญ่บนสุดแล้ว ไม่ต้องมีปุ่มซ้ำ */}
+                {s.id !== current.id && (
                   <Link
-                    href={`/interview/${s.id}`}
-                    className="btn-warm mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 font-medium transition"
+                    href={next.href}
+                    className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border-2 border-gold-400 px-5 font-medium text-earth-900 transition hover:bg-gold-200"
                   >
-                    <Mic size={17} /> {fresh ? "เริ่มเล่าเรื่องแรก" : "เล่าเรื่องต่อ"}
+                    {next.cta} <ArrowRight size={17} />
                   </Link>
                 )}
               </article>
             );
           })}
+          <Link
+            href="/interview/new?new=1"
+            className="flex min-h-24 items-center justify-center gap-3 rounded-[1.75rem] border-2 border-dashed border-paper-400 p-5 text-lg text-earth-800 transition hover:border-gold-400 hover:bg-gold-200/40"
+          >
+            <UserPlus size={20} /> เพิ่มท่านอื่น
+          </Link>
         </div>
       </section>
 
@@ -440,64 +401,46 @@ async function LibraryBody({
   );
 }
 
-function ActionCard({
-  href,
-  icon,
-  iconClass,
-  title,
-  body,
-  primary,
-  highlight,
+/** งานถัดไป — ปุ่มทองปุ่มเดียวของหน้า กับแถบบอกว่าเหลืออีกกี่ขั้นถึงได้หนังสือ */
+function NextCard({
+  elder,
+  clips,
+  chapters,
+  topics,
 }: {
-  href: string;
-  icon: React.ReactNode;
-  iconClass: string;
-  title: string;
-  body: string;
-  /** งานหลักของหน้า — พื้นเข้ม */
-  primary?: boolean;
-  /** มีงานค้าง — ขอบทองให้ตาหยุดที่ใบนี้ */
-  highlight?: boolean;
+  elder: Session;
+  clips: Clip[];
+  chapters: Chapter[];
+  topics: Topic[];
 }) {
+  const n = nextStep(elder, clips, chapters, topics);
   return (
-    <Link
-      href={href}
-      className={clsx(
-        "group flex items-center gap-4 rounded-[1.5rem] border p-4 transition sm:p-5",
-        primary ? "btn-warm border-gold-400" : "app-card",
-        highlight && "border-gold-400/70 ring-4 ring-gold-200/60",
-      )}
-    >
-      <span
-        className={clsx(
-          "grid h-11 w-11 shrink-0 place-items-center rounded-2xl",
-          primary ? "bg-paper-50/60 text-earth-900" : iconClass,
-        )}
-      >
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span
-          className={clsx(
-            "block text-lg leading-snug font-medium",
-            "text-earth-900",
+    <section className="app-card mt-6 p-5 sm:p-7" aria-labelledby="next-step">
+      <JourneySteps at={n.at} />
+      <div className="mt-6 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <div className="min-w-0">
+          <h2 id="next-step" className="font-serif text-2xl leading-snug text-earth-900">
+            {n.title}
+          </h2>
+          <p className="mt-1 text-earth-700">{n.body}</p>
+        </div>
+        <div className="flex shrink-0 flex-col gap-1 md:items-center">
+          <Link
+            href={n.href}
+            className="btn-warm inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-7 text-lg font-medium transition"
+          >
+            {n.cta} <ArrowRight size={19} />
+          </Link>
+          {n.alt && (
+            <Link
+              href={n.alt.href}
+              className="inline-flex min-h-11 items-center justify-center px-3 text-earth-700 underline-offset-4 hover:underline"
+            >
+              {n.alt.label}
+            </Link>
           )}
-        >
-          {title}
-        </span>
-        <span
-          className={clsx(
-            "mt-0.5 block text-sm leading-relaxed",
-            primary ? "text-earth-800" : "text-earth-700",
-          )}
-        >
-          {body}
-        </span>
-      </span>
-      <ArrowRight
-        size={18}
-        className="shrink-0 transition group-hover:translate-x-1"
-      />
-    </Link>
+        </div>
+      </div>
+    </section>
   );
 }

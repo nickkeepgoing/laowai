@@ -296,4 +296,6 @@ export type Profile = {
   email: string;
   name: string;
   avatar: string | null;
+  /** ผู้ใช้เรียกตัวเองกับท่านว่าอะไร (คีย์ใน lib/speaker.ts) */
+  speaker?: string;
 };
