@@ -51,7 +51,8 @@ export async function POST(req: Request) {
     }
 
     // เอาเฉพาะ claim ที่ผ่านการตรวจเท่านั้นเข้าสู่ขั้นเรียบเรียง
-    const claims = clips.flatMap((c) => c.claims).filter((c) => c.verified);
+    const talks = clips.map((c) => ({ question: c.question, claims: c.claims.filter((x) => x.verified) })).filter((t) => t.claims.length);
+    const claims = talks.flatMap((t) => t.claims);
     if (claims.length === 0) {
       return NextResponse.json(
         { error: "ไม่มีข้อมูลที่ตรวจสอบได้จากเสียงที่อัดไว้" },
@@ -60,8 +61,8 @@ export async function POST(req: Request) {
     }
 
     let meta: AiMeta | null = null;
-    const drafted = await withTimeout(
-      composeChapter(String(title), String(elderName ?? "ท่าน"), claims, (m) => (meta = m)),
+    const { paragraphs: drafted, quoteId } = await withTimeout(
+      composeChapter(String(title), String(elderName ?? "ท่าน"), talks, (m) => (meta = m)),
       45_000,
       "การเรียบเรียงบท"
     );
@@ -81,8 +82,8 @@ export async function POST(req: Request) {
     // ไม่งั้นกดเรียบเรียงใหม่แล้วได้บทซ้ำค้างรอตรวจไปเรื่อย ๆ
     const draft = chapters.find((c) => c.title === String(title) && !c.approved);
     const chapter =
-      (draft && (await updateChapter(draft.id, { paragraphs }))) ||
-      (await saveChapter({ sessionId: String(sessionId), title: String(title), paragraphs, approved: false }));
+      (draft && (await updateChapter(draft.id, { paragraphs, quoteId }))) ||
+      (await saveChapter({ sessionId: String(sessionId), title: String(title), paragraphs, approved: false, quoteId }));
 
     const r = verifyChapter(paragraphs, claims);
     const m = meta as AiMeta | null;

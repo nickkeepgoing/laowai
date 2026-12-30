@@ -850,3 +850,43 @@ alter table clips add column if not exists topic text;
 -- หน้าหลักเรียงตามเวลาของแต่ละบัญชี/ผู้เล่า: ดัชนีคู่นี้ทำให้ไม่ต้องอ่านทั้งตารางเมื่อข้อมูลโตขึ้น
 create index if not exists sessions_user_time_idx on sessions(user_id, created_at desc);
 create index if not exists clips_session_time_idx on clips(session_id, created_at);
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v11: หนังสือทั้งเล่มของแต่ละท่าน + รูปครอบครัว
+--
+-- sessions.book_*: เล่มรวมทุกบทที่ยืนยันแล้วของผู้เล่าหนึ่งท่าน มีลิงก์ของตัวเอง
+--   ลิงก์รายบทที่เคยส่งไปแล้วยังใช้ได้ และเห็นแค่บทนั้นเหมือนเดิม
+--   ค่าเริ่มต้นเป็นฟังก์ชันสุ่ม Postgres จึงสุ่มให้ผู้เล่าเดิมทุกคนคนละค่าตอนเพิ่มคอลัมน์
+-- photos: รูปอยู่กับถ้อยคำ (claim) ของคลิป ลบคลิปหรือลบท่านแล้วแถวหายตาม (ไฟล์ในถังลบในโค้ด)
+-- ⚠️ ต้องรันก่อนขึ้นโค้ดชุดนี้ · รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+alter table sessions add column if not exists book_token text not null default encode(gen_random_bytes(12), 'hex');
+create unique index if not exists sessions_book_token_idx on sessions(book_token);
+alter table sessions add column if not exists book_title text;
+alter table sessions add column if not exists book_note  text;
+alter table sessions add column if not exists book_by    text;
+alter table chapters add column if not exists quote_id   text;
+
+create table if not exists photos (
+  id         uuid primary key default gen_random_uuid(),
+  session_id uuid not null references sessions(id) on delete cascade,
+  clip_id    uuid references clips(id) on delete cascade,
+  claim_id   text,
+  path       text not null,
+  caption    text not null default '',
+  w          int  not null,
+  h          int  not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists photos_session_idx on photos(session_id, created_at);
+create index if not exists photos_clip_idx on photos(clip_id);
+alter table photos enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
+revoke all on photos from anon, authenticated;
+
+-- รูปคนในครอบครัว: ถังปิด หน้าหนังสือออกลิงก์อายุสั้นให้ทุกครั้งที่เปิด ยกเลิกลิงก์หนังสือแล้วจึงเปิดรูปไม่ได้ด้วย
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 4194304, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = false, file_size_limit = 4194304, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];

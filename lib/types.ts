@@ -73,6 +73,29 @@ export type Chapter = {
   approved: boolean;
   /** token สุ่มสำหรับ /book/[token] และ QR — เพิกถอนได้ */
   shareToken: string;
+  /** claim ที่ยกมาเปิดบทเป็นคำพูดของท่านคำต่อคำ (optional — ไม่มี = ให้ lib/book.ts เลือก) */
+  quoteId?: string;
+};
+
+/**
+ * รูปครอบครัวในหนังสือ (v11)
+ *
+ * ผูกกับ "ถ้อยคำของท่าน" (claim) ไม่ผูกกับย่อหน้า เพราะเรียบเรียงใหม่เมื่อไร ย่อหน้าเปลี่ยน แต่ถ้อยคำไม่เปลี่ยน
+ * รูปจึงไปกับเรื่องเดิมเสมอ และหายไปพร้อมเรื่องเมื่อครอบครัวลบ
+ */
+export type Photo = {
+  id: string;
+  sessionId: string;
+  /** null = รูปหน้าปก */
+  clipId: string | null;
+  claimId: string | null;
+  /** ลิงก์ชั่วคราวจากถังปิด หมดอายุเอง */
+  url: string;
+  /** ครอบครัวเขียนเอง ไม่ใช่คำของท่าน */
+  caption: string;
+  w: number;
+  h: number;
+  createdAt: string;
 };
 
 /** ภาคของผู้เล่า — ใช้ติดป้ายให้ dataset ภาษาถิ่น (ดู Correction) */
@@ -120,6 +143,12 @@ export type Session = {
   consentText?: string;
   /** จังหวัดบ้านเกิดของท่าน ไม่บังคับ — ช่วยแยกสำเนียงได้ละเอียดกว่าภาค ไม่ส่งออกในไฟล์วิจัย */
   province?: string;
+  /** เล่มรวมทุกบทของท่าน (optional — มีตั้งแต่ v11) token นี้ถือเป็นกุญแจ ห้ามส่งให้คนที่ไม่ใช่เจ้าของ */
+  bookToken?: string;
+  bookTitle?: string;
+  /** คำจากครอบครัวที่อยู่หน้าแรกของเล่ม และชื่อคนเขียน */
+  bookNote?: string;
+  bookBy?: string;
 };
 
 /** เอกสารยินยอมหนึ่งฉบับที่ผู้เล่าเซ็นแล้ว — ข้อความเต็มที่ท่านเห็นจริง พร้อมลายเซ็นหรือรูปถ่าย */

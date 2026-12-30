@@ -4,19 +4,20 @@
  * ⚠️ การยืนยันโดยมนุษย์เป็นขั้นบังคับ AI ไม่มีสิทธิ์พิมพ์อะไรเองทั้งสิ้น
  * หนังสือจะสร้างได้ก็ต่อเมื่อ approved = true เท่านั้น
  *
- * body JSON: { chapterId, paragraphs?, approved?, title? }
- * คืน: { chapter, shareUrl }
+ * body JSON: { chapterId, paragraphs?, approved?, title?, quoteId? }
+ * quoteId = ถ้อยคำที่ยกไปหน้าเปิดบท ต้องเป็นคำที่ตรวจแล้วและบทนี้ใช้จริง
+ * คืน: { chapter }
  */
 
 import { NextResponse } from "next/server";
-import { getChapter, getSession, saveParagraphEdit, track, updateChapter } from "@/lib/store";
+import { getChapter, getSession, listClips, saveParagraphEdit, track, updateChapter } from "@/lib/store";
 import { editDistance } from "@/lib/analytics";
 import type { Paragraph } from "@/lib/types";
-import { SITE_URL } from "@/lib/env";
+import { quoteChoices } from "@/lib/book";
 
 export async function PATCH(req: Request) {
   try {
-    const { chapterId, paragraphs, approved, title } = await req.json();
+    const { chapterId, paragraphs, approved, title, quoteId } = await req.json();
     if (!chapterId) {
       return NextResponse.json({ error: "ต้องระบุ chapterId" }, { status: 400 });
     }
@@ -39,12 +40,17 @@ export async function PATCH(req: Request) {
       }
     }
 
+    if (quoteId && !quoteChoices(current, await listClips(current.sessionId)).some((c) => c.id === quoteId)) {
+      return NextResponse.json({ error: "ใช้คำนี้เปิดบทไม่ได้" }, { status: 400 });
+    }
+
     if (paragraphs) await recordEdits(current.id, current.sessionId, current.paragraphs, paragraphs);
 
     const chapter = await updateChapter(String(chapterId), {
       ...(paragraphs ? { paragraphs } : {}),
       ...(approved !== undefined ? { approved: Boolean(approved) } : {}),
       ...(title ? { title: String(title) } : {}),
+      ...(quoteId ? { quoteId: String(quoteId) } : {}),
     });
 
     if (approved === true && !current.approved) {
@@ -54,10 +60,7 @@ export async function PATCH(req: Request) {
       });
     }
 
-    return NextResponse.json({
-      chapter,
-      shareUrl: chapter ? `${SITE_URL}/book/${chapter.shareToken}` : null,
-    });
+    return NextResponse.json({ chapter });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
     console.error("[/api/chapter]", msg);

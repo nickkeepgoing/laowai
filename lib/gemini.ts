@@ -282,20 +282,22 @@ export async function answerHelp(q: string): Promise<{ answer: string; id: strin
 export async function composeChapter(
   title: string,
   elderName: string,
-  claims: Claim[],
-  /** รับข้อมูลการเรียกโมเดลไปบันทึก (optional) — ไม่เปลี่ยน return type เดิม */
+  /** ถ้อยคำที่ตรวจแล้ว แยกตามคำถาม — หนึ่งคำถามเป็นหนึ่งเรื่องในเล่ม */
+  talks: { question: string; claims: Claim[] }[],
+  /** รับข้อมูลการเรียกโมเดลไปบันทึก (optional) */
   onMeta?: (m: AiMeta) => void
-): Promise<Paragraph[]> {
+): Promise<{ paragraphs: Paragraph[]; quoteId?: string }> {
   needRealAi();
+  const claims = talks.flatMap((t) => t.claims);
   if (!hasGemini()) {
     onMeta?.({ model: "mock", promptTokens: null, outputTokens: null });
-    return mockCompose(claims);
+    return { paragraphs: mockCompose(claims) };
   }
 
   const { value: res, model } = await callModel((c) =>
     ai().models.generateContent({
     model: c.model,
-    contents: COMPOSE_PROMPT(title, elderName, claims),
+    contents: COMPOSE_PROMPT(title, elderName, talks),
     config: {
       temperature: 0.4,
       responseMimeType: "application/json",
@@ -308,7 +310,7 @@ export async function composeChapter(
   const raw = JSON.parse(res.text ?? "{}");
   const valid = new Set(claims.map((c) => c.id));
 
-  return (raw.paragraphs ?? [])
+  const paragraphs = (raw.paragraphs ?? [])
     .map(
       (p: Record<string, unknown>, i: number): Paragraph => ({
         id: `p${i + 1}`,
@@ -320,6 +322,7 @@ export async function composeChapter(
     )
     // ย่อหน้าที่ไม่มีหลักฐานเลย = ไม่มีสิทธิ์อยู่ในหนังสือ
     .filter((p: Paragraph) => p.text.length > 0 && p.claimIds.length > 0);
+  return { paragraphs, quoteId: valid.has(raw.quoteId) ? String(raw.quoteId) : undefined };
 }
 
 /* ────────────────────────────── mock ────────────────────────────── */

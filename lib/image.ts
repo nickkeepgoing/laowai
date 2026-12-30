@@ -6,7 +6,7 @@ export type ImageBytes = { bytes: Uint8Array; type: "image/png" | "image/jpeg" |
  * ไม่รับ SVG เพราะมี <script> ได้ เปิดไฟล์ตรง ๆ จะกลายเป็น XSS
  */
 export async function readImage(f: Blob, maxBytes = 2 * 1024 * 1024): Promise<ImageBytes | string> {
-  if (f.size > maxBytes) return "รูปใหญ่เกิน 2 MB";
+  if (f.size > maxBytes) return `รูปใหญ่เกิน ${Math.round(maxBytes / 1024 / 1024)} MB`;
   const bytes = new Uint8Array(await f.arrayBuffer());
   const type = sniff(bytes);
   return type ? { bytes, type } : "รองรับเฉพาะรูป JPG, PNG หรือ WebP";

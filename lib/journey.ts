@@ -94,7 +94,7 @@ export function nextStep(s: Session, allClips: Clip[], allChapters: Chapter[], t
       title: `หนังสือของ${s.elderName} พร้อมแล้ว`,
       body: `บท${chapters[0].title}`,
       cta: "เปิดหนังสือ",
-      href: `/book/${chapters[0].shareToken}`,
+      href: `/book/${s.bookToken ?? chapters[0].shareToken}`,
       alt: next && { label: `เล่าต่อเรื่อง${next.title}`, href: `${talk}?topic=${next.id}` },
     };
   }

@@ -17,23 +17,13 @@ import { Button, Notice } from "./ui";
 import ConsentText from "./ConsentText";
 import SignaturePad from "./SignaturePad";
 import { CONSENT_TITLE, CONSENT_VERSION, consentDocument, EXTRA_CONSENTS } from "@/lib/consent";
+import { shrink } from "@/lib/shrink";
 
 export type SignedConsent = {
   signature: Blob | null;
   photo: Blob | null;
   extra: Record<(typeof EXTRA_CONSENTS)[number]["key"], boolean>;
 };
-
-/** ย่อรูปจากกล้อง (มัก 4–12 MB) ให้เหลือไม่กี่ร้อย KB ก่อนส่ง · ได้ JPEG เสมอ แม้ต้นทางเป็น HEIC */
-async function shrink(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.width * k);
-  c.height = Math.round(img.height * k);
-  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("แปลงรูปไม่ได้"))), "image/jpeg", 0.82));
-}
 
 export default function ConsentDialog({
   open,
@@ -146,7 +136,7 @@ export default function ConsentDialog({
                       if (!f) return;
                       setPhotoErr(null);
                       try {
-                        const blob = await shrink(f);
+                        const { blob } = await shrink(f);
                         setPhoto({ blob, url: URL.createObjectURL(blob) });
                       } catch {
                         setPhotoErr("เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่หรือเลือกรูปอื่น");
