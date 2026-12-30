@@ -3,16 +3,20 @@
 /** หน้าจัดเล่ม — ปกด้านซ้ายเปลี่ยนตามที่พิมพ์ทันที รูปปกบันทึกตอนเลือก ข้อความบันทึกตอนกดปุ่มทอง */
 
 import { useState } from "react";
+import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpen, ChevronRight, ImagePlus, Loader2, Printer, X } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronRight, ImagePlus, LayoutTemplate, Loader2, Printer, X } from "lucide-react";
 import BookCover from "@/components/BookCover";
 import Wave from "@/components/Wave";
 import { Page, Panel, Phrases } from "@/components/layout";
 import { Button, inputClass, Label, Notice } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { postJson } from "@/lib/api";
-import type { Quote } from "@/lib/book";
+import { PAGE_W } from "@/lib/design";
+import type { Book, Quote } from "@/lib/book";
+import { OwnPage } from "@/app/book/[token]/own";
+import "@/app/book/book.css";
 import { forPrint, sendPhoto, TOO_SMALL } from "@/lib/shrink";
 import type { Photo } from "@/lib/types";
 import RevokeLink from "./RevokeLink";
@@ -24,6 +28,7 @@ export default function CoverEditor({
   saved,
   autoTitle,
   cover: initialCover,
+  arranged,
   quote,
   chapters,
 }: {
@@ -34,6 +39,8 @@ export default function CoverEditor({
   /** ชื่อที่ใช้ถ้าไม่ตั้งเอง */
   autoTitle: string;
   cover: Photo | null;
+  /** จัดหน้าเองไว้แล้ว ตัวอย่างปกต้องเป็นหน้านั้น ไม่ใช่ปกมาตรฐาน */
+  arranged: Book | null;
   quote: Quote | null;
   chapters: { id: string; title: string; photos: number; ready: boolean }[];
 }) {
@@ -89,8 +96,12 @@ export default function CoverEditor({
 
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[22rem_1fr] lg:gap-6">
         <Panel title="หน้าปก" className="lg:sticky lg:top-24">
-          <div className="mx-auto aspect-[148/210] w-60 overflow-hidden rounded-r-lg rounded-l-sm shadow-[0_24px_40px_-22px_rgba(87,70,52,0.75)] lg:w-full">
-            <BookCover name={elderName} title={form.title.trim() || autoTitle} photo={cover?.url} wave={quote && <Wave of={quote} n={84} style={{ height: "100%" }} />} />
+          <div className={clsx("mx-auto aspect-[148/210] overflow-hidden rounded-r-lg rounded-l-sm shadow-[0_24px_40px_-22px_rgba(87,70,52,0.75)]", arranged ? "w-[240px]" : "w-60 lg:w-full")}>
+            {arranged ? (
+              <OwnPage page={arranged.design!.pages[0]} no={0} book={{ ...arranged, title: form.title.trim() || autoTitle, cover }} pages={arranged.design!.pages} mode="screen" clipUrl="" k={240 / PAGE_W} />
+            ) : (
+              <BookCover name={elderName} title={form.title.trim() || autoTitle} photo={cover?.url} wave={quote && <Wave of={quote} n={84} style={{ height: "100%" }} />} />
+            )}
           </div>
           <div className="mt-5 flex justify-center gap-2">
             <label className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-2xl border border-paper-400 bg-paper-50 px-5 font-medium text-earth-800 transition focus-within:ring-4 focus-within:ring-gold-200 hover:border-gold-400">
@@ -162,6 +173,19 @@ export default function CoverEditor({
                 ))}
               </ul>
             </Panel>
+          )}
+
+          {ready && (
+            <Link href={`/cover/${sessionId}/edit`} className="app-card group flex min-h-20 items-center gap-4 px-5 py-4 text-earth-900 transition hover:border-gold-500 sm:px-7">
+              <LayoutTemplate size={28} strokeWidth={1.6} className="shrink-0 text-gold-600" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-serif text-[1.3rem] leading-snug">จัดหน้าเอง</span>
+                <span className="block text-earth-700">
+                  <Phrases>ย้าย ย่อ หรือเอาออกได้ทุกชิ้น</Phrases>
+                </span>
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-earth-500" aria-hidden />
+            </Link>
           )}
 
           {ready && (

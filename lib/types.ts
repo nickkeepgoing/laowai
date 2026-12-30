@@ -86,7 +86,7 @@ export type Chapter = {
 export type Photo = {
   id: string;
   sessionId: string;
-  /** null = รูปหน้าปก */
+  /** null = รูปหน้าปก หรือรูปที่ใส่เพิ่มในหน้าจัดเล่ม (claimId = "free") */
   clipId: string | null;
   claimId: string | null;
   /** ลิงก์ชั่วคราวจากถังปิด หมดอายุเอง */

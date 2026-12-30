@@ -9,8 +9,22 @@
 
 import type { Chapter, Claim, Clip, Paragraph, Photo } from "./types";
 import type { SharedBook } from "./store";
+import { glue, glueEnd } from "./thai.ts";
+import { placed, takenOut, type Design } from "./design.ts";
 
-export type Line = { id: string; text: string; startMs: number; endMs: number; photos: Photo[] };
+export type Line = {
+  /** รหัสย่อหน้าในบท ใช้ตอนแก้ข้อความ */
+  id: string;
+  /**
+   * ชื่อประจำย่อหน้าสำหรับเล่มที่จัดเอง — มาจากถ้อยคำที่อ้าง ไม่ใช่ลำดับในบท
+   * เรียบเรียงใหม่แล้ว p1 กลายเป็นคนละเรื่อง กรอบที่จัดไว้ต้องไม่ไปหยิบเรื่องอื่นมาใส่
+   */
+  ref: string;
+  text: string;
+  startMs: number;
+  endMs: number;
+  photos: Photo[];
+};
 
 export type Story = {
   id: string;
@@ -35,6 +49,10 @@ export type Book = {
   by: string;
   cover: Photo | null;
   chapters: BookChapter[];
+  /** รูปที่ใส่เพิ่มในหน้าจัดเล่ม ไม่ได้อยู่กับเรื่องไหน */
+  extra: Photo[];
+  /** เล่มที่ครอบครัวจัดเอง · null = จัดให้อัตโนมัติ */
+  design: Design | null;
   /** ที่มาของเล่ม ไว้บอกในหน้าท้าย */
   talks: number;
   minutes: number;
@@ -43,12 +61,6 @@ export type Book = {
   /** เล่มตัวอย่าง ใช้ไฟล์เสียงทดสอบ — ห้ามบอกว่าเป็นเสียงจริง */
   sample: boolean;
 };
-
-/**
- * กันบรรทัดขาดผิดที่: "ๆ" ต้องติดคำที่มันซ้ำ และพจนานุกรมตัดคำของเบราว์เซอร์อ่าน "ต้องเตรียม" เป็น ต้องเต|รี|ยม
- * U+2060 = ตัวเชื่อมที่มองไม่เห็น ห้ามขึ้นบรรทัดใหม่ตรงนั้น
- */
-export const glue = (t: string) => t.replace(/ +ๆ/g, "\u00a0ๆ").replaceAll("เตรียม", "เต\u2060รี\u2060ยม");
 
 /** ลำดับชีวิต ไม่ใช่ลำดับที่อัด — งานวิจัยหนังสือชีวิตส่วนใหญ่เรียงตามเวลา และจบด้วยคำสอน */
 const LIFE = ["childhood", "olddays", "school", "friends", "work", "love", "parenting", "festival", "recipe", "own", "dreams", "wisdom"];
@@ -83,15 +95,31 @@ export function photoHome(paragraphs: Paragraph[], clips: Clip[], photo: Photo):
   return (mine.find((p) => p.claimIds.includes(photo.claimId ?? "")) ?? mine[0])?.id;
 }
 
+/** ย่อรหัสถ้อยคำที่ย่อหน้าอ้างให้สั้น (djb2) */
+const hash = (t: string) => {
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+
+/** รูปปก = ไม่ผูกกับเรื่องไหน · claimId "free" = รูปที่ใส่เพิ่มในหน้าจัดเล่ม */
+export const isCover = (p: Pick<Photo, "clipId" | "claimId">) => !p.clipId && !p.claimId;
+export const isExtra = (p: Pick<Photo, "clipId" | "claimId">) => !p.clipId && p.claimId === "free";
+
 function storiesOf(chapter: Chapter, clips: Clip[], photos: Photo[]): Story[] {
   const clipOf = new Map(clips.flatMap((c) => c.claims.map((x) => [x.id, c] as const)));
   const out: Story[] = [];
+  const twice = new Map<string, number>();
   for (const p of chapter.paragraphs) {
+    const h = hash(p.claimIds.join("+"));
+    const nth = twice.get(h) ?? 0;
+    twice.set(h, nth + 1);
     const clip = p.claimIds.map((id) => clipOf.get(id)).find(Boolean) ?? null;
     const said = clip ? clip.claims.filter((c) => p.claimIds.includes(c.id)) : [];
     const line: Line = {
       id: p.id,
-      text: glue(p.text),
+      ref: `${shortId(chapter.id)}.${h}${nth ? `.${nth}` : ""}`,
+      text: glueEnd(p.text),
       startMs: said.length ? Math.min(...said.map((c) => c.startMs)) : 0,
       endMs: said.length ? Math.max(...said.map((c) => c.endMs)) : 0,
       photos: [],
@@ -112,12 +140,13 @@ function storiesOf(chapter: Chapter, clips: Clip[], photos: Photo[]): Story[] {
   const lines = out.flatMap((x) => x.lines);
   for (const ph of photos) {
     const home = photoHome(chapter.paragraphs, clips, ph);
-    lines.find((l) => l.id === home)?.photos.push({ ...ph, caption: glue(ph.caption) });
+    lines.find((l) => l.id === home)?.photos.push({ ...ph, caption: glueEnd(ph.caption) });
   }
   return out;
 }
 
-export function buildBook(b: SharedBook, topics: { id: string; title: string }[], sample = false): Book {
+/** ข้อมูลดิบ → เล่ม · all = รวมสิ่งที่เอาออกแล้วด้วย ใช้เฉพาะในหน้าจัดเล่มของเจ้าของ */
+export function buildBook(b: SharedBook, topics: { id: string; title: string }[], { sample = false, all = false } = {}): Book {
   const chapters = orderChapters(b.chapters, topics);
   // รูปหนึ่งรูปอยู่ที่เดียวในเล่ม แม้เรื่องนั้นถูกอ้างจากสองบท
   let left = b.photos;
@@ -134,17 +163,34 @@ export function buildBook(b: SharedBook, topics: { id: string; title: string }[]
       stories,
     };
   });
-  const days = b.clips.map((c) => c.createdAt).sort();
+  // เอาออกจากเล่มแล้ว ต้องไม่ไปกับลิงก์ด้วย ไม่ใช่แค่มองไม่เห็นบนหน้ากระดาษ
+  const out = !all && b.design ? takenOut(b.design) : () => false;
+  const kept = built.flatMap((c) => {
+    const stories = c.stories.flatMap((s) => {
+      const lines = s.lines.filter((l) => !out(l.ref)).map((l) => ({ ...l, photos: l.photos.filter((p) => !out(`ph:${p.id}`)) }));
+      return lines.length ? [{ ...s, lines }] : [];
+    });
+    if (!stories.length) return [];
+    // คำเปิดบทมาจากเสียงของเรื่องที่ถูกเอาออก ก็ต้องออกไปด้วย · เอาแค่คำออก ลายเสียงยังอยู่ได้
+    const q = c.quote && stories.some((s) => s.audioUrl === c.quote!.audioUrl) ? c.quote : null;
+    return [{ ...c, stories, quote: q && out(`quote:${shortId(c.id)}`) ? { ...q, text: "" } : q }];
+  });
+  const used = new Set(kept.flatMap((c) => c.stories.map((s) => s.clipId)));
+  const clips = b.clips.filter((c) => used.has(c.id));
+  const design = b.whole && b.design ? b.design : null;
+  const days = clips.map((c) => c.createdAt).sort();
   return {
     elderName: b.session?.elderName ?? "ท่าน",
     relation: b.session?.relation ?? "",
-    title: b.session?.bookTitle || (built.length === 1 ? built[0].title : "เรื่องที่ท่านเล่าไว้"),
+    title: b.session?.bookTitle || (kept.length === 1 ? kept[0].title : "เรื่องที่ท่านเล่าไว้"),
     note: glue(b.session?.bookNote ?? ""),
     by: b.session?.bookBy ?? "",
-    cover: b.photos.find((p) => !p.clipId) ?? null,
-    chapters: built,
-    talks: b.clips.length,
-    minutes: Math.max(1, Math.round(b.clips.reduce((n, c) => n + c.durationMs, 0) / 60_000)),
+    cover: out("ph:cover") ? null : (b.photos.find(isCover) ?? null),
+    chapters: kept,
+    extra: b.photos.filter((p) => isExtra(p) && (all || (design && !out(`ph:${p.id}`)))),
+    design: design && { ...design, pages: design.pages.map((p) => ({ ...p, items: all ? p.items : p.items.filter((i) => !i.hide) })) },
+    talks: clips.length,
+    minutes: Math.max(1, Math.round(clips.reduce((n, c) => n + c.durationMs, 0) / 60_000)),
     from: days[0] ?? null,
     to: days.at(-1) ?? null,
     sample,
@@ -160,3 +206,34 @@ export const mmss = (ms: number) => {
 };
 
 export const thaiNum = (n: number) => String(n).replace(/\d/g, (d) => "๐๑๒๓๔๕๖๗๘๙"[Number(d)]);
+
+/** ทุกอย่างที่ลงเล่มได้ตอนนี้ — เก็บคู่กับเล่มที่จัดเอง จะได้รู้ว่าอะไรถูกเอาออก อะไรเพิ่งมาใหม่ (lib/design.ts) */
+export function everything(b: Book): string[] {
+  return [
+    ...(b.cover ? ["ph:cover"] : []),
+    ...b.extra.map((p) => `ph:${p.id}`),
+    ...b.chapters.flatMap((c) => [
+      ...(c.quote ? [`quote:${shortId(c.id)}`] : []),
+      ...c.stories.flatMap((s) => s.lines.flatMap((l) => [l.ref, ...l.photos.map((p) => `ph:${p.id}`)])),
+    ]),
+  ];
+}
+
+/** ส่วนของเล่มที่เพิ่มมาหลังจัดหน้าครั้งล่าสุด · null = ไม่มี */
+export function freshPart(b: Book, d: Design): Book | null {
+  const on = placed(d);
+  const known = new Set(d.known);
+  const isNew = (k: string) => !known.has(k) && !on.has(k);
+  const chapters = b.chapters.flatMap((c) => {
+    const stories = c.stories.flatMap((s) => {
+      const lines = s.lines.flatMap((l) => {
+        const photos = l.photos.filter((p) => isNew(`ph:${p.id}`));
+        // ย่อหน้าอยู่ในเล่มแล้ว มีแค่รูปที่มาใหม่
+        return isNew(l.ref) ? [{ ...l, photos }] : photos.length ? [{ ...l, photos, text: "" }] : [];
+      });
+      return lines.length ? [{ ...s, lines, question: lines.some((l) => l.text) ? s.question : "" }] : [];
+    });
+    return stories.length ? [{ ...c, stories }] : [];
+  });
+  return chapters.length ? { ...b, chapters } : null;
+}

@@ -18,22 +18,16 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, Loader2, Pause, Play, Printer, Share2 } from "lucide-react";
 import { envelope } from "@/lib/envelope";
 import type { Book } from "@/lib/book";
-import { Face, Measure, metrics, paginate, type Live, type Metrics, type Mode, type PageOf } from "./pages";
+import { PAGE_H, PAGE_W, type DesignPage } from "@/lib/design";
+import { shelfOf, spanOf, useOwnPages, usePages } from "./own";
+import { A5, Face, Measure, metrics, type Live, type PageOf } from "./pages";
 import "../book.css";
 
-/** วัดแล้วตัดหน้า · ตัดใหม่เมื่อขนาดเปลี่ยน และเมื่อฟอนต์หนังสือโหลดเสร็จ (ความสูงบรรทัดของฟอนต์สำรองไม่เท่ากัน) */
-function usePages(book: Book, m: Metrics) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState<PageOf[] | null>(null);
-  const [fonts, setFonts] = useState(0);
-  useEffect(() => {
-    void document.fonts.ready.then(() => setFonts(1));
-  }, []);
-  useLayoutEffect(() => {
-    if (ref.current) setPages(paginate(book, m, ref.current));
-  }, [book, m, fonts]);
-  return [pages, ref] as const;
-}
+/** เล่มจริงมีจำนวนหน้าเป็นเลขคู่เสมอ เพิ่มหรือลบหน้าเองแล้วเป็นเลขคี่ ปกหลังจะไปอยู่ผิดด้าน */
+const even = (pages: DesignPage[]): PageOf[] => {
+  const all = pages.length % 2 ? [...pages.slice(0, -1), { id: "blank", bg: "paper" as const, items: [] }, ...pages.slice(-1)] : pages;
+  return all.map((own) => ({ kind: "own", own }));
+};
 
 export default function BookReader({
   book,
@@ -54,7 +48,12 @@ export default function BookReader({
   const [printing, setPrinting] = useState<"" | "wait" | "ready">("");
   const stage = useRef<HTMLDivElement>(null);
   const m = useMemo(() => metrics(size.w, size.h, zoom), [size, zoom]);
-  const [pages, measure] = usePages(book, m);
+  /** ครอบครัวจัดหน้าไว้เอง → เปิดหน้านั้นก่อน · ปุ่ม ก สลับไปแบบตัวใหญ่ที่เรียงใหม่ให้พอดีจอ */
+  const [arranged, setArranged] = useState(book.design !== null);
+  const [own, ripper] = useOwnPages(book, book.design !== null);
+  const ownPages = useMemo(() => own && even(own), [own]);
+  const [flow, measure] = usePages(book, m);
+  const pages = arranged ? ownPages : flow;
 
   useLayoutEffect(() => {
     const fit = () => {
@@ -67,14 +66,14 @@ export default function BookReader({
       const maxW = spread ? availW / 2 : availW;
       const w = Math.floor(Math.min(maxW, availH / 1.414));
       // จอมือถือสูงกว่ากระดาษ A5 ใช้ที่ว่างให้หมด จะได้ไม่ต้องพลิกบ่อย
-      const h = Math.floor(spread ? w * 1.414 : Math.min(availH, w * 1.72));
+      const h = Math.floor(arranged ? (w * PAGE_H) / PAGE_W : spread ? w * 1.414 : Math.min(availH, w * 1.72));
       setTwoUp(spread);
       setSize((s) => (s.w === w && s.h === h ? s : { w, h }));
     };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, []);
+  }, [arranged]);
 
   /* ─────────── พลิกหน้า ─────────── */
   const per = twoUp ? 2 : 1;
@@ -104,18 +103,28 @@ export default function BookReader({
 
   /** ขยายตัวอักษรแล้วเลขหน้าเปลี่ยนหมด จำย่อหน้าที่อ่านค้างไว้ แล้วเปิดกลับไปที่เดิม */
   const place = useRef<string | null>(null);
-  const keyOf = (p: PageOf): string[] =>
-    p.kind === "opener" ? [`บท ${p.ch}`] : p.kind === "text" ? p.blocks.flatMap((b) => (b.kind === "para" ? [b.key.replace(/\/\d+$/, "")] : [])) : [];
+  const keyOf = useCallback(
+    (p: PageOf): string[] => {
+      if (p.kind === "own") return p.own.items.flatMap((i) => spanOf(i, shelfOf(book)) ?? []).map((f) => `${f.ch}/${f.line.id}`);
+      if (p.kind === "opener") return [`บท ${p.ch}`];
+      return p.kind === "text" ? p.blocks.flatMap((b) => (b.kind === "para" ? [b.key.replace(/\/\d+$/, "")] : [])) : [];
+    },
+    [book],
+  );
   const resize = () => {
     place.current = pages?.slice(seen[0], seen[1] + 1).flatMap(keyOf)[0] ?? null;
-    setZoom((z) => (z >= 1.4 ? 1 : Math.round((z + 0.15) * 100) / 100));
+    if (arranged) {
+      setArranged(false);
+      setZoom(1.15);
+    } else if (book.design && zoom >= 1.4) setArranged(true);
+    else setZoom(zoom >= 1.4 ? 1 : Math.round((zoom + 0.15) * 100) / 100);
   };
   useEffect(() => {
     if (!pages || !place.current) return;
     const page = pages.findIndex((p) => keyOf(p).includes(place.current!));
     place.current = null;
     if (page >= 0) setSheet(sheetOf(page));
-  }, [pages, sheetOf]);
+  }, [pages, sheetOf, keyOf]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -131,15 +140,22 @@ export default function BookReader({
   /* ─────────── เสียง ─────────── */
   const tracks = useMemo(() => book.chapters.flatMap((c, ch) => c.stories.filter((s) => s.audioUrl && !s.again).map((s) => ({ ch, clipId: s.clipId!, url: s.audioUrl! }))), [book]);
   /** ข้อความแต่ละท่อนอยู่หน้าไหน ท่านพูดตอนวินาทีไหน */
-  const cues = useMemo(
-    () =>
-      (pages ?? []).flatMap((p, page) =>
-        p.kind !== "text"
+  const cues = useMemo(() => {
+    const at = (ch: number, clipId: string) => tracks.findIndex((t) => t.ch === ch && t.clipId === clipId);
+    return (pages ?? [])
+      .flatMap((p, page) =>
+        p.kind === "own"
+          ? p.own.items.flatMap((i) => {
+              const f = spanOf(i, shelfOf(book));
+              return f?.story.clipId ? [{ page, key: `${p.own.id}/${i.id}`, at: f.startMs, end: f.endMs, track: at(f.ch, f.story.clipId) }] : [];
+            })
+          : p.kind !== "text"
           ? []
-          : p.blocks.flatMap((b) => (b.kind === "para" && b.clipId ? [{ page, key: b.key, at: b.startMs, end: b.endMs, track: tracks.findIndex((t) => t.ch === p.ch && t.clipId === b.clipId) }] : [])),
-      ),
-    [pages, tracks],
-  );
+          : p.blocks.flatMap((b) => (b.kind === "para" && b.clipId ? [{ page, key: b.key, at: b.startMs, end: b.endMs, track: at(p.ch, b.clipId) }] : [])),
+      )
+      // ย่อหน้าถูกย้ายไปไว้ตรงไหนก็ได้ แต่เสียงยังเดินตามเวลา
+      .sort((a, b) => (arranged ? a.track - b.track || a.at - b.at : 0));
+  }, [pages, tracks, book, arranged]);
   const audio = useRef<HTMLAudioElement>(null);
   const [track, setTrack] = useState(-1);
   const [key, setKey] = useState<string | null>(null);
@@ -262,6 +278,7 @@ export default function BookReader({
           }}
         />
         <Measure ref={measure} book={book} m={m} mode="screen" />
+        {ripper}
 
         {/* ── แถบบน ── */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3 sm:gap-3 sm:px-7 sm:pt-4">
@@ -275,7 +292,7 @@ export default function BookReader({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button type="button" onClick={resize} aria-label="เปลี่ยนขนาดตัวอักษร" className={tool}>
+            <button type="button" onClick={resize} aria-label={arranged ? "อ่านแบบตัวใหญ่" : "เปลี่ยนขนาดตัวอักษร"} className={tool}>
               <span className="text-[15px]">ก</span>
               <span className="text-[21px]">ก</span>
             </button>
@@ -361,24 +378,28 @@ export default function BookReader({
         </p>
       </div>
 
-      {printing === "ready" && <PrintBook book={book} clipUrl={clipUrl} />}
+      {printing === "ready" && (book.design ? ownPages && <Paper pages={ownPages} book={book} clipUrl={clipUrl} /> : <PrintBook book={book} clipUrl={clipUrl} />)}
     </>
   );
 }
 
-/** A5 ที่ 96 dpi — ต่ำกว่า 210 มม. เศษหนึ่ง ไม่งั้นปัดเศษแล้วได้หน้าเปล่าแทรก */
-const A5 = metrics(559, 793, 1.1);
-
 function PrintBook({ book, clipUrl }: { book: Book; clipUrl: string }) {
   const [pages, measure] = usePages(book, A5);
-  const mode: Mode = "print";
+  return (
+    <Paper pages={pages ?? []} book={book} clipUrl={clipUrl}>
+      <Measure ref={measure} book={book} m={A5} mode="print" />
+    </Paper>
+  );
+}
+
+function Paper({ pages, book, clipUrl, children }: { pages: PageOf[]; book: Book; clipUrl: string; children?: React.ReactNode }) {
   return (
     <div className="book-print" aria-hidden>
       <style>{"@page{size:A5;margin:0}"}</style>
-      <Measure ref={measure} book={book} m={A5} mode={mode} />
-      {pages?.map((p, i) => (
+      {children}
+      {pages.map((p, i) => (
         <div key={i} className="book-print__page">
-          <Face page={p} no={i} book={book} pages={pages} m={A5} mode={mode} clipUrl={clipUrl} twoUp />
+          <Face page={p} no={i} book={book} pages={pages} m={A5} mode="print" clipUrl={clipUrl} twoUp />
         </div>
       ))}
     </div>

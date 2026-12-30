@@ -890,3 +890,21 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('photos', 'photos', false, 4194304, array['image/png', 'image/jpeg', 'image/webp'])
 on conflict (id) do update
   set public = false, file_size_limit = 4194304, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v12: เล่มที่ครอบครัวจัดเอง (ย้าย ย่อ ซ้อน เอาออก) เก็บเป็นโครงหน้า ไม่เก็บคำของท่านซ้ำ
+--
+-- แยกตารางจาก sessions เพราะหนึ่งเล่มอาจใหญ่หลายแสนตัวอักษร หน้าหลักที่ดึงรายชื่อท่านต้องไม่โหลดไปด้วย
+-- rev กันสองเครื่องเปิดแก้พร้อมกันแล้วเขียนทับกัน
+-- ⚠️ ต้องรันก่อนขึ้นโค้ดชุดนี้ · รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists book_designs (
+  session_id uuid primary key references sessions(id) on delete cascade,
+  design     jsonb,
+  rev        int not null default 1,
+  updated_at timestamptz not null default now()
+);
+alter table book_designs enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
+revoke all on book_designs from anon, authenticated;

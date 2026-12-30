@@ -8,6 +8,14 @@
 import clsx from "clsx";
 import "./book-cover.css";
 
+/** ป้ายให้หน้าจัดเล่มแกะปกออกเป็นชิ้นที่ย้ายได้ (rip ใน app/book/[token]/own.tsx) */
+const tag = (o: object) => JSON.stringify(o);
+const PHOTO = tag({ kind: "photo", photo: "cover", fx: 50, fy: 28 });
+const NAME = tag({ kind: "text", src: "name" });
+const TITLE = tag({ kind: "text", src: "title" });
+const FREE = tag({ kind: "text" });
+const SPINE = tag({ kind: "spine" });
+
 export default function BookCover({
   name,
   title,
@@ -26,16 +34,16 @@ export default function BookCover({
   return (
     <div className={clsx("bk-cover", !photo && "bk-cover--cloth", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {photo && <img src={photo} alt={`รูปของ${name}`} className="bk-cover__photo" />}
+      {photo && <img src={photo} alt={`รูปของ${name}`} data-i={PHOTO} className="bk-cover__photo" />}
       <div className="bk-cover__text">
         {wave && <div className="bk-cover__wave">{wave}</div>}
-        <p className="bk-cover__name" style={{ fontSize: `${size}cqw` }}>
+        <p data-i={NAME} className="bk-cover__name" style={{ fontSize: `${size}cqw` }}>
           {name}
         </p>
-        <p className="bk-cover__title">{title}</p>
-        <p className="bk-cover__mark">เล่าไว้</p>
+        <p data-i={TITLE} className="bk-cover__title">{title}</p>
+        <p data-i={FREE} className="bk-cover__mark">เล่าไว้</p>
       </div>
-      <span className="bk-cover__spine" aria-hidden />
+      <span data-i={SPINE} className="bk-cover__spine" aria-hidden />
     </div>
   );
 }

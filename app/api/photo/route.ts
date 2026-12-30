@@ -1,7 +1,8 @@
 /**
  * /api/photo — รูปครอบครัวในหนังสือ
  *
- * POST   multipart: sessionId, photo, w, h, caption?, clipId?, claimId?   ไม่มี clipId = รูปหน้าปก
+ * POST   multipart: sessionId, photo, w, h, caption?, clipId?, claimId?, free?
+ *        ไม่มี clipId = รูปหน้าปก · free=1 = รูปที่ใส่เพิ่มในหน้าจัดเล่ม
  * PATCH  { id, caption }
  * DELETE { id }
  *
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
     const made = await addPhoto({
       sessionId: String(f.get("sessionId") ?? ""),
       clipId,
-      claimId: clipId ? String(f.get("claimId") ?? "") : null,
+      claimId: clipId ? String(f.get("claimId") ?? "") : f.get("free") ? "free" : null,
       caption: clean(f.get("caption")),
       w: side(f.get("w")),
       h: side(f.get("h")),

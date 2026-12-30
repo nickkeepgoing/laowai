@@ -16,7 +16,10 @@ import { QRCodeSVG } from "qrcode.react";
 import BookCover from "@/components/BookCover";
 import Wave from "@/components/Wave";
 import { Phrases } from "@/components/layout";
-import { mmss, shortId, thaiNum, type Book, type Line, type Quote, type Story } from "@/lib/book";
+import { mmss, shortId, thaiNum, type Book, type BookChapter, type Line, type Quote, type Story } from "@/lib/book";
+import { PAGE_H, PAGE_W, type DesignPage } from "@/lib/design";
+import { bare, WORDS } from "@/lib/thai";
+import { OwnPage } from "./own";
 import type { Photo } from "@/lib/types";
 
 /* ═════════ ขนาด ═════════ */
@@ -47,19 +50,24 @@ export function metrics(w: number, h: number, zoom: number) {
   };
 }
 
+/** A5 ที่ 96 dpi — ต่ำกว่า 210 มม. เศษหนึ่ง ไม่งั้นปัดเศษแล้วได้หน้าเปล่าแทรก */
+export const A5 = metrics(PAGE_W, PAGE_H, 1.1);
+
 /* ═════════ ชนิดของหน้า ═════════ */
 
 /** mt = ระยะห่างจากชิ้นก่อนหน้า */
 export type Block = { mt: number } & (
   | { kind: "head"; story: Story }
-  | { kind: "para"; key: string; text: string; lead: boolean; clipId: string | null; startMs: number; endMs: number }
+  /** at to = ตำแหน่งตัวอักษรในย่อหน้าเต็ม ไม่นับตัวเชื่อมที่มองไม่เห็น · ท่อนสุดท้ายไม่มี to */
+  | { kind: "para"; key: string; ref: string; at: number; to?: number; text: string; lead: boolean; clipId: string | null; startMs: number; endMs: number }
   | { kind: "photo"; photo: Photo; w: number; h: number; look: "bleed" | "side" | "column" | "page" }
 );
 
 export type PageOf =
   | { kind: "cover" | "front" | "contents" | "colophon" | "write" | "back" }
   | { kind: "opener"; ch: number }
-  | { kind: "text"; ch: number; blocks: Block[] };
+  | { kind: "text"; ch: number; blocks: Block[] }
+  | { kind: "own"; own: DesignPage };
 
 /* ═════════ ตัดหน้า ═════════ */
 
@@ -68,11 +76,10 @@ const lineKey = (ch: number, l: Line) => `${ch}/${l.id}`;
 export function paginate(book: Book, m: Metrics, box: HTMLElement): PageOf[] {
   const tall = new Map([...box.children].map((e) => [(e as HTMLElement).dataset.m, e.getBoundingClientRect().height]));
   const probe = box.querySelector<HTMLElement>("[data-m=probe]")!;
-  const words = new Intl.Segmenter("th", { granularity: "word" });
 
   /** ข้อความช่วงต้นที่ลงได้พอดี n บรรทัด — ตัดตรงขอบคำเดียวกับที่เบราว์เซอร์ตัดบรรทัด รอยต่อหน้าจึงเต็มบรรทัด */
   const cut = (text: string, lead: boolean, n: number): [string, string] => {
-    const w = [...words.segment(text)].map((s) => s.segment);
+    const w = [...WORDS.segment(text)].map((s) => s.segment);
     probe.style.textIndent = lead ? "0" : `${m.indent}px`;
     let lo = 1;
     let hi = w.length - 1;
@@ -141,6 +148,7 @@ export function paginate(book: Book, m: Metrics, box: HTMLElement): PageOf[] {
       }
       s.lines.forEach((l, i) => {
         let rest = l.text;
+        const len = bare(l.text).length;
         let lead = i === 0;
         let from = 0;
         for (let part = 0; rest; part++) {
@@ -169,7 +177,7 @@ export function paginate(book: Book, m: Metrics, box: HTMLElement): PageOf[] {
           const to = next ? from + (text.length / l.text.length) : 1;
           const span = l.endMs - l.startMs;
           add(
-            { kind: "para", key: `${lineKey(ch, l)}/${part}`, text, lead, clipId: s.clipId, startMs: l.startMs + span * from, endMs: l.startMs + span * to, mt },
+            { kind: "para", key: `${lineKey(ch, l)}/${part}`, ref: l.ref, at: len - bare(rest).length, to: next ? len - bare(next).length : undefined, text, lead, clipId: s.clipId, startMs: l.startMs + span * from, endMs: l.startMs + span * to, mt },
             n * m.line + mt,
           );
           from = to;
@@ -245,9 +253,12 @@ export type Mode = "screen" | "print";
 
 const para = (m: Metrics, lead: boolean): React.CSSProperties => ({ fontSize: m.fs, lineHeight: `${m.line}px`, textIndent: lead ? 0 : m.indent });
 
-function Caption({ text, m }: { text: string; m: Metrics }) {
+/** ป้ายให้หน้าจัดเล่มแกะหน้านี้ออกเป็นชิ้น ๆ (rip ใน own.tsx) · ใส่เฉพาะตอนจัดหน้ากระดาษจริง */
+const tag = (mode: Mode, o: object) => (mode === "print" ? { "data-i": JSON.stringify(o) } : {});
+
+function Caption({ text, m, tags }: { text: string; m: Metrics; tags?: object }) {
   return text ? (
-    <p className="bk-cap" style={{ fontSize: Math.max(14, m.fs * 0.82), paddingTop: 9, paddingBottom: 5 }}>
+    <p {...tags} className="bk-cap" style={{ fontSize: Math.max(14, m.fs * 0.82), paddingTop: 9, paddingBottom: 5 }}>
       {text}
     </p>
   ) : (
@@ -261,17 +272,17 @@ function Head({ story, m, mode, url, on, onPlay }: { story: Story; m: Metrics; m
   return (
     <div className="bk-head" style={{ gridTemplateColumns: `1fr ${side}px`, minHeight: side }}>
       <div>
-        <p className="bk-ask" style={{ fontSize: m.fs * 0.94, lineHeight: 1.6 }}>
+        <p {...tag(mode, { kind: "text" })} className="bk-ask" style={{ fontSize: m.fs * 0.94, lineHeight: 1.6 }}>
           <Phrases>{story.question}</Phrases>
         </p>
         {story.audioUrl && (
-          <p className="bk-listen" style={{ fontSize: Math.max(14, m.fs * 0.8) }}>
+          <p {...tag(mode, { kind: "text", src: `listen:${shortId(story.clipId ?? "")}` })} className="bk-listen" style={{ fontSize: Math.max(14, m.fs * 0.8) }}>
             {mode === "print" ? "สแกนฟังท่านเล่า" : "ฟังท่านเล่า"} {mmss(story.durationMs)}
           </p>
         )}
       </div>
       {!story.audioUrl ? null : mode === "print" ? (
-        <QRCodeSVG value={url || "x"} size={side} level="M" marginSize={0} fgColor="#1d160d" />
+        <QRCodeSVG {...tag(mode, { kind: "listen", clip: shortId(story.clipId ?? "") })} value={url || "x"} size={side} level="M" marginSize={0} fgColor="#1d160d" />
       ) : (
         <button type="button" onClick={onPlay} aria-label={`${on ? "หยุด" : "ฟังท่านเล่า"}: ${story.question}`} className="bk-play">
           {on ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
@@ -281,9 +292,48 @@ function Head({ story, m, mode, url, on, onPlay }: { story: Story; m: Metrics; m
   );
 }
 
-const thaiDate = (iso: string) => new Date(iso).toLocaleDateString("th-TH", { dateStyle: "long", timeZone: "Asia/Bangkok" });
+export const thaiDate = (iso: string) => new Date(iso).toLocaleDateString("th-TH", { dateStyle: "long", timeZone: "Asia/Bangkok" });
 
 const waveOf = (q: Quote | null, n: number) => q && <Wave of={q} n={n} style={{ height: "100%" }} />;
+
+/** สารบัญ · at = หน้าที่บทนั้นเริ่ม */
+export function Toc({ rows, jump }: { rows: { c: BookChapter; title: string; at: number }[]; jump?: (page: number) => void }) {
+  return (
+    <ol className="bk-toc">
+      {rows.map(({ c, title, at }, i) => {
+        const talks = c.stories.filter((s) => s.audioUrl && !s.again);
+        const row = (
+          <>
+            <span className="bk-toc__n">{thaiNum(i + 1)}</span>
+            <span className="bk-toc__t">
+              {title}
+              {rows.length < 9 && <small>{talks.length} เรื่อง เสียงยาว {mmss(talks.reduce((n, s) => n + s.durationMs, 0))}</small>}
+            </span>
+            <span className="bk-toc__p">{at}</span>
+          </>
+        );
+        return (
+          <li key={c.id}>
+            {jump ? (
+              <button type="button" onClick={() => jump(at)}>
+                {row}
+              </button>
+            ) : (
+              <div>{row}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** ที่มาของเล่ม ใช้ทั้งหน้าอัตโนมัติและหน้าที่จัดเอง */
+export const daysOf = (b: Book) => (!b.from || !b.to ? "" : thaiDate(b.from) === thaiDate(b.to) ? thaiDate(b.from) : `${thaiDate(b.from)} ถึง ${thaiDate(b.to)}`);
+export const sumOf = (b: Book) => `${b.talks} เรื่อง ราว ${b.minutes} นาที`;
+export const howOf = (mode: Mode) =>
+  mode === "print" ? "เปิดกล้องมือถือ ส่องลายสี่เหลี่ยมข้างเรื่องไหนก็ได้ แล้วกดฟังท่านเล่าเอง" : "กดปุ่มนี้หรือกดข้อความตรงไหนก็ได้ แล้วฟังท่านเล่าเอง";
+export const waveCap = (b: Book) => (b.sample ? "ลายเสียงจากไฟล์ตัวอย่าง" : `ลายเสียงจริงของ${b.elderName} ตอนพูดประโยคนี้`);
 
 /* ═════════ หน้ากระดาษหนึ่งหน้า ═════════ */
 
@@ -326,16 +376,29 @@ export function Face({
     </p>
   );
 
+  const text = tag(mode, { kind: "text" });
+
   switch (page.kind) {
-    case "cover":
+    case "own":
+      return <OwnPage page={page.own} no={no} book={book} pages={pages} mode={mode} clipUrl={clipUrl} live={live} k={m.w / PAGE_W} />;
+
+    case "cover": {
+      const c = book.chapters.find((c) => c.quote);
       return (
         <BookCover
           name={book.elderName}
           title={book.title}
           photo={book.cover?.url}
-          wave={waveOf(book.chapters.find((c) => c.quote)?.quote ?? null, 84)}
+          wave={
+            c && (
+              <div {...tag(mode, { kind: "wave", ch: shortId(c.id) })} style={{ height: "100%" }}>
+                {waveOf(c.quote, 84)}
+              </div>
+            )
+          }
         />
       );
+    }
 
     case "front":
       return (
@@ -343,40 +406,40 @@ export function Face({
           <div className="my-auto">
             {book.note ? (
               <>
-                <p className="bk-label">จากครอบครัว</p>
-                <p className="bk-note" style={{ fontSize: m.fs * 1.04, lineHeight: 1.95 }}>
+                <p {...text} className="bk-label">
+                  จากครอบครัว
+                </p>
+                <p {...tag(mode, { kind: "text", src: "note" })} className="bk-note" style={{ fontSize: m.fs * 1.04, lineHeight: 1.95 }}>
                   {book.note}
                 </p>
-                {book.by && <p className="bk-by" style={{ fontSize: m.fs }}>{book.by}</p>}
+                {book.by && (
+                  <p {...tag(mode, { kind: "text", src: "by" })} className="bk-by" style={{ fontSize: m.fs }}>
+                    {book.by}
+                  </p>
+                )}
               </>
             ) : (
-              <p className="bk-epi">
+              <p {...tag(mode, { kind: "text", text: "วันที่อยากฟัง\nอาจไม่ใช่วันที่ยังได้ฟัง" })} className="bk-epi">
                 วันที่อยากฟัง
                 <br />
                 อาจไม่ใช่วันที่ยังได้ฟัง
               </p>
             )}
           </div>
-          <div className="bk-how">
+          <div className="bk-how" data-rule="top">
             {mode === "print" ? (
-              <>
-                <QRCodeSVG value={clipUrl} size={78} level="M" marginSize={0} fgColor="#1d160d" />
-                <p>
-                  <b>เล่มนี้มีเสียง</b>
-                  เปิดกล้องมือถือ ส่องลายสี่เหลี่ยมข้างเรื่องไหนก็ได้ แล้วกดฟังท่านเล่าเอง
-                </p>
-              </>
+              <QRCodeSVG {...tag(mode, { kind: "listen", clip: "book" })} value={clipUrl} size={78} level="M" marginSize={0} fgColor="#1d160d" />
             ) : (
-              <>
-                <span className="bk-play" aria-hidden>
-                  <Play size={20} fill="currentColor" className="ml-0.5" />
-                </span>
-                <p>
-                  <b>เล่มนี้มีเสียง</b>
-                  กดปุ่มนี้หรือกดข้อความตรงไหนก็ได้ แล้วฟังท่านเล่าเอง
-                </p>
-              </>
+              <span className="bk-play" aria-hidden>
+                <Play size={20} fill="currentColor" className="ml-0.5" />
+              </span>
             )}
+            <p>
+              <b {...text}>เล่มนี้มีเสียง</b>
+              <span {...tag(mode, { kind: "text", src: "how" })} className="block">
+                {howOf(mode)}
+              </span>
+            </p>
           </div>
           {folio}
         </div>
@@ -385,34 +448,10 @@ export function Face({
     case "contents":
       return (
         <div className="pg" style={pad}>
-          <h2 className="bk-h2">สารบัญ</h2>
-          <ol className="bk-toc">
-            {book.chapters.map((c, i) => {
-              const at = pages.findIndex((p) => p.kind === "opener" && p.ch === i);
-              const talks = c.stories.filter((s) => s.audioUrl && !s.again);
-              const row = (
-                <>
-                  <span className="bk-toc__n">{thaiNum(i + 1)}</span>
-                  <span className="bk-toc__t">
-                    {c.title}
-                    {book.chapters.length < 9 && <small>{talks.length} เรื่อง เสียงยาว {mmss(talks.reduce((n, s) => n + s.durationMs, 0))}</small>}
-                  </span>
-                  <span className="bk-toc__p">{at}</span>
-                </>
-              );
-              return (
-                <li key={c.id}>
-                  {live ? (
-                    <button type="button" onClick={() => live.jump(at)}>
-                      {row}
-                    </button>
-                  ) : (
-                    <div>{row}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
+          <h2 {...text} className="bk-h2">สารบัญ</h2>
+          <div {...tag(mode, { kind: "toc" })}>
+            <Toc rows={book.chapters.map((c, i) => ({ c, title: c.title, at: pages.findIndex((p) => p.kind === "opener" && p.ch === i) }))} jump={live?.jump} />
+          </div>
           {folio}
         </div>
       );
@@ -421,15 +460,17 @@ export function Face({
       const q = chapter!.quote;
       return (
         <div className="pg pg--opener" style={{ ...pad, paddingTop: m.top * 1.7 }}>
-          {book.chapters.length > 1 && <p className="bk-label">บทที่ {thaiNum(page.ch + 1)}</p>}
-          <h2 className="bk-title">{chapter!.title}</h2>
+          {book.chapters.length > 1 && <p {...text} className="bk-label">บทที่ {thaiNum(page.ch + 1)}</p>}
+          <h2 {...tag(mode, { kind: "text", id: `title-${shortId(chapter!.id)}` })} className="bk-title">
+            {chapter!.title}
+          </h2>
           {q && (
             <figure className="bk-quote">
-              <blockquote>“{q.text}”</blockquote>
-              <div className="bk-quote__wave" style={{ marginLeft: -m.padX, marginRight: -m.padX }}>
+              {q.text && <blockquote {...tag(mode, { kind: "text", src: `quote:${shortId(chapter!.id)}` })}>“{q.text}”</blockquote>}
+              <div {...tag(mode, { kind: "wave", ch: shortId(chapter!.id), cap: true })} className="bk-quote__wave" style={{ marginLeft: -m.padX, marginRight: -m.padX }}>
                 {waveOf(q, 96)}
               </div>
-              <figcaption>{book.sample ? "ลายเสียงจากไฟล์ตัวอย่าง" : `ลายเสียงจริงของ${book.elderName} ตอนพูดประโยคนี้`}</figcaption>
+              <figcaption>{waveCap(book)}</figcaption>
             </figure>
           )}
           {folio}
@@ -460,7 +501,7 @@ export function Face({
               const wide = b.look === "bleed" || b.look === "page";
               const img = (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={b.photo.url} alt={b.photo.caption || `รูปในบท${chapter!.title}`} style={{ width: wide ? "100%" : b.w, height: b.h }} />
+                <img {...tag(mode, { kind: "photo", photo: b.photo.id, fx: 50, fy: 30 })} src={b.photo.url} alt={b.photo.caption || `รูปในบท${chapter!.title}`} style={{ width: wide ? "100%" : b.w, height: b.h }} />
               );
               return (
                 <figure
@@ -470,7 +511,7 @@ export function Face({
                 >
                   {img}
                   <div style={wide ? { padding: `0 ${m.padX}px` } : undefined}>
-                    <Caption text={b.photo.caption} m={m} />
+                    <Caption text={b.photo.caption} m={m} tags={tag(mode, { kind: "text", src: `cap:${b.photo.id}` })} />
                   </div>
                 </figure>
               );
@@ -479,6 +520,7 @@ export function Face({
             return (
               <p
                 key={i}
+                {...tag(mode, { kind: "text", src: `line:${b.ref}`, from: b.at || undefined, to: b.to })}
                 data-audio={can ? "" : undefined}
                 onClick={can ? () => live.play(page.ch, b.clipId!, b.startMs) : undefined}
                 className={clsx("bk-p", can && "bk-p--can", live?.key === b.key && "bk-p--on")}
@@ -496,29 +538,30 @@ export function Face({
       return (
         <div className="pg pg--front" style={pad}>
           <div className="my-auto">
-            <p className="bk-label">ที่มาของเล่มนี้</p>
-            <dl className="bk-facts">
-              <div>
-                <dt>ผู้เล่า</dt>
-                <dd>{book.elderName}</dd>
-              </div>
-              {book.from && book.to && (
-                <div>
-                  <dt>อัดเสียง</dt>
-                  <dd>{thaiDate(book.from) === thaiDate(book.to) ? thaiDate(book.from) : `${thaiDate(book.from)} ถึง ${thaiDate(book.to)}`}</dd>
-                </div>
+            <p {...text} className="bk-label">
+              ที่มาของเล่มนี้
+            </p>
+            <dl className="bk-facts" data-rule="top">
+              {(
+                [
+                  ["ผู้เล่า", book.elderName, "name"],
+                  ["อัดเสียง", daysOf(book), "days"],
+                  ["เสียงในเล่ม", sumOf(book), "sum"],
+                ] as const
+              ).map(
+                ([k, v, src]) =>
+                  v && (
+                    <div key={k} data-rule="bottom">
+                      <dt {...text}>{k}</dt>
+                      <dd {...tag(mode, { kind: "text", src })}>{v}</dd>
+                    </div>
+                  ),
               )}
-              <div>
-                <dt>เสียงในเล่ม</dt>
-                <dd>
-                  {book.talks} เรื่อง ราว {book.minutes} นาที
-                </dd>
-              </div>
             </dl>
-            <p className="bk-fine">
+            <p {...text} className="bk-fine">
               AI ช่วยถอดเสียงและเรียบเรียงให้อ่านรื่น ทุกย่อหน้าอ้างถ้อยคำที่{book.elderName}พูดจริง และครอบครัวอ่านทวนก่อนเป็นเล่ม
             </p>
-            {book.sample && <p className="bk-fine">เล่มนี้เป็นเล่มตัวอย่าง ใช้เสียงทดสอบและภาพประกอบ</p>}
+            {book.sample && <p {...text} className="bk-fine">เล่มนี้เป็นเล่มตัวอย่าง ใช้เสียงทดสอบและภาพประกอบ</p>}
           </div>
           {folio}
         </div>
@@ -527,8 +570,10 @@ export function Face({
     case "write":
       return (
         <div className="pg" style={pad}>
-          <h2 className="bk-h2">บันทึกของครอบครัว</h2>
-          <div className="bk-lines" />
+          <h2 {...text} className="bk-h2">
+            บันทึกของครอบครัว
+          </h2>
+          <div {...tag(mode, { kind: "lines" })} className="bk-lines" />
           {folio}
         </div>
       );
@@ -536,14 +581,16 @@ export function Face({
     case "back":
       return (
         <div className="pg pg--back">
-          <div className="bk-back">
-            <QRCodeSVG value={clipUrl} size={Math.round(m.w * 0.3)} level="M" marginSize={0} fgColor="#1d160d" />
+          <div {...tag(mode, { kind: "shape" })} className="bk-back">
+            <QRCodeSVG {...tag(mode, { kind: "listen", clip: "qr" })} value={clipUrl} size={Math.round(m.w * 0.3)} level="M" marginSize={0} fgColor="#1d160d" />
             <p>
-              <b>ฟังเสียงของ{book.elderName}</b>
-              {clipUrl.replace(/^https?:\/\//, "")}
+              <b {...text}>ฟังเสียงของ{book.elderName}</b>
+              <span {...tag(mode, { kind: "text", src: "url" })} className="block">
+                {clipUrl.replace(/^https?:\/\//, "")}
+              </span>
             </p>
           </div>
-          <p className="bk-back__mark">เล่าไว้</p>
+          <p {...text} className="bk-back__mark">เล่าไว้</p>
         </div>
       );
   }

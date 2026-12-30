@@ -449,6 +449,67 @@ button.bk-play:hover {
   color: #6d4c10;
 }
 
+/* ═══════════ หน้าที่ครอบครัวจัดเอง (app/book/[token]/own.tsx) ═══════════ */
+.own {
+  display: block;
+}
+.own--cloth {
+  background:
+    radial-gradient(120% 70% at 60% 8%, rgba(255, 248, 226, 0.75), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(120, 82, 20, 0.055) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(120, 82, 20, 0.045) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #f3dca2, #e6bd6b);
+}
+.own-t {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.own-t--line {
+  text-wrap: pretty;
+}
+.own-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  background: #efe4d0;
+}
+/* กล่องเท่า QR ตอนพิมพ์ (≥ 2 ซม.) แต่บนจอเป็นปุ่มกลมพอดีนิ้ว */
+.own-play {
+  height: 72%;
+  width: 72%;
+  margin: 14%;
+}
+.own-wave {
+  position: relative;
+  height: 100%;
+}
+.own-wave > p {
+  position: absolute;
+  top: calc(100% + 10px);
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #6b5945;
+}
+/* ถอดคลื่นไม่ได้ ก็ไม่ทิ้งคำบรรยายของสิ่งที่ไม่มี */
+.own-wave:not(:has(rect)) > p {
+  display: none;
+}
+.own-rip {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* ลายเสียงยังโหลดไม่เสร็จก็ต้องรู้ตำแหน่งของมัน */
+.own-rip .bk-quote__wave,
+.own-rip .bk-quote__wave + figcaption {
+  display: block !important;
+}
+
 /* กล่องวัดความสูงสำหรับตัดหน้า (ไม่แสดงผล) */
 .bk-measure {
   position: absolute;
@@ -480,6 +541,7 @@ button.bk-play:hover {
 }
 @media print {
   .book-reader,
+  .own-rip,
   .book-print .bk-measure {
     display: none !important;
   }

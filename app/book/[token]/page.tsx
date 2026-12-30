@@ -61,7 +61,7 @@ export default async function BookPage({ params }: { params: Promise<{ token: st
 
   return (
     <BookReader
-      book={buildBook(shared, await listTopics(), isDemo && PLACEHOLDER_AUDIO)}
+      book={buildBook(shared, await listTopics(), { sample: isDemo && PLACEHOLDER_AUDIO })}
       clipUrl={`${SITE_URL}/clip/${token}`}
       backHref={user ? "/library" : "/"}
       editHref={owner && user ? `/cover/${shared.session!.id}` : undefined}

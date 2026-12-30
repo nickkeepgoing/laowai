@@ -22,8 +22,8 @@ export const forPrint = (file: File) => shrink(file, 2000, 0.86);
 
 export type Shrunk = Awaited<ReturnType<typeof shrink>>;
 
-/** ส่งรูปเข้าหนังสือ · ไม่มี clipId = รูปปก */
-export async function sendPhoto(pic: Shrunk, to: { sessionId: string; clipId?: string; claimId?: string; caption?: string }): Promise<Photo> {
+/** ส่งรูปเข้าหนังสือ · ไม่มี clipId = รูปปก · free = รูปที่ใส่เพิ่มในหน้าจัดเล่ม */
+export async function sendPhoto(pic: Shrunk, to: { sessionId: string; clipId?: string; claimId?: string; caption?: string; free?: "1" }): Promise<Photo> {
   const body = new FormData();
   body.set("photo", pic.blob, "photo.jpg");
   for (const [k, v] of Object.entries({ ...to, w: pic.w, h: pic.h })) if (v !== undefined) body.set(k, String(v));

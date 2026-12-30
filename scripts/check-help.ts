@@ -12,7 +12,9 @@ const cases: [string, string][] = [
   ["เสียเงินไหม กี่บาท", "price"],
   ["ข้อมูลเราใครเห็นบ้าง", "privacy"],
   ["ล็อกอินไม่ได้", "login"],
+  ["ลืมรหัสผ่านทำไง", "password"],
   ["ไม่รู้จะถามอะไรท่านดี", "ask"],
+  ["อยากย้ายรูปในหน้าหนังสือ", "arrange"],
 ];
 for (const [q, id] of cases) assert.equal(findHelp(q)?.id, id, q);
 assert.equal(findHelp("asdf"), undefined);

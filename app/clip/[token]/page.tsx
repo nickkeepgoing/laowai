@@ -39,7 +39,7 @@ export default async function ClipPage({
   const ms = Number(t);
   return (
     <ClipPlayer
-      book={buildBook(shared, await listTopics(), isDemo && PLACEHOLDER_AUDIO)}
+      book={buildBook(shared, await listTopics(), { sample: isDemo && PLACEHOLDER_AUDIO })}
       scanned={typeof c === "string" && c.length >= 6 ? c : undefined}
       startMs={typeof t === "string" && Number.isFinite(ms) && ms > 0 ? ms : undefined}
       bookHref={`/book/${token}`}

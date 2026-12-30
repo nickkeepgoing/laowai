@@ -10,6 +10,8 @@
 
 import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isCover } from "./book";
+import type { Design } from "./design";
 import type {
   TeamMember,
   AdminRole,
@@ -79,6 +81,8 @@ type Mem = {
   clips: Clip[];
   chapters: Chapter[];
   photos: Photo[];
+  /** เล่มที่จัดเอง — key = รหัสผู้เล่า */
+  designs: Record<string, { design: Design | null; rev: number }>;
   corrections: Correction[];
   events: AppEvent[];
   paragraphEdits: ParagraphEdit[];
@@ -101,6 +105,7 @@ mem.consents ??= [];
 mem.clips ??= [];
 mem.chapters ??= [];
 mem.photos ??= [];
+mem.designs ??= {};
 mem.corrections ??= [];
 mem.events ??= [];
 mem.paragraphEdits ??= [];
@@ -642,6 +647,8 @@ export type SharedBook = {
   draft?: Chapter;
   clips: Clip[];
   photos: Photo[];
+  /** เล่มที่ครอบครัวจัดเอง ลิงก์รายบทก็ต้องรู้ว่าอะไรถูกเอาออกไปแล้ว */
+  design?: Design | null;
 };
 
 /**
@@ -686,6 +693,8 @@ export async function getSharedBook(token: string): Promise<SharedBook | null> {
   const used = new Set(done.flatMap((c) => c.paragraphs.flatMap((p) => p.claimIds)));
   clips = clips.filter((c) => c.claims.some((x) => used.has(x.id)));
   const inBook = new Set(clips.map((c) => c.id));
+  const [pics, { design }] = done.length ? await Promise.all([photosOf(client, session.id), designOf(client, session.id)]) : [[], { design: null }];
+  const photos = pics.filter((p) => (p.clipId ? inBook.has(p.clipId) : true));
   return {
     whole,
     session: {
@@ -698,7 +707,8 @@ export async function getSharedBook(token: string): Promise<SharedBook | null> {
     chapters: done,
     draft: whole ? undefined : chapters.find((c) => !c.approved),
     clips,
-    photos: done.length ? (await photosOf(client, session.id)).filter((p) => !p.clipId || inBook.has(p.clipId)) : [],
+    photos,
+    design,
   };
 }
 
@@ -741,15 +751,15 @@ export async function listPhotos(sessionId: string): Promise<Photo[]> {
 /** รูปปกของแต่ละเล่ม ใช้ในหน้าหลัก · ⚠️ ids ต้องมาจาก listSessionsOfUser เท่านั้น */
 export async function listCovers(ids: string[]): Promise<Record<string, string>> {
   const client = await fam();
-  if (!client) return Object.fromEntries(mem.photos.filter((p) => !p.clipId && ids.includes(p.sessionId)).map((p) => [p.sessionId, p.url]));
+  if (!client) return Object.fromEntries(mem.photos.filter((p) => isCover(p) && ids.includes(p.sessionId)).map((p) => [p.sessionId, p.url]));
   if (!ids.length) return {};
-  const { data } = await client.from("photos").select("session_id, path").in("session_id", ids).is("clip_id", null);
+  const { data } = await client.from("photos").select("session_id, path").in("session_id", ids).is("clip_id", null).is("claim_id", null);
   if (!data?.length) return {};
   const { data: links } = await client.storage.from(PHOTO_BUCKET).createSignedUrls(data.map((d) => d.path as string), PHOTO_TTL);
   return Object.fromEntries(data.flatMap((d, i) => (links?.[i]?.signedUrl ? [[d.session_id as string, links[i].signedUrl]] : [])));
 }
 
-/** เพิ่มรูป · clipId/claimId = null คือรูปหน้าปก ซึ่งมีได้รูปเดียว รูปเก่าจึงถูกแทน · คืนข้อความถ้าใส่ไม่ได้ */
+/** เพิ่มรูป · clipId/claimId = null คือรูปหน้าปก ซึ่งมีได้รูปเดียว รูปเก่าจึงถูกแทน · claimId "free" = รูปจากหน้าจัดเล่ม · คืนข้อความถ้าใส่ไม่ได้ */
 export async function addPhoto(input: {
   sessionId: string;
   clipId: string | null;
@@ -786,7 +796,7 @@ export async function addPhoto(input: {
     const { data: link } = await client.storage.from(PHOTO_BUCKET).createSignedUrl(path, PHOTO_TTL);
     made = toPhoto(data, link?.signedUrl ?? "");
   }
-  if (!clipId) for (const old of have.filter((p) => !p.clipId)) await deletePhoto(old.id);
+  if (isCover(row)) for (const old of have.filter(isCover)) await deletePhoto(old.id);
   return made;
 }
 
@@ -828,6 +838,44 @@ export async function deletePhoto(id: string): Promise<boolean> {
   const { error } = await client.from("photos").delete().eq("id", id);
   if (error) throw new Error(error.message);
   return true;
+}
+
+/* ── เล่มที่ครอบครัวจัดเอง ── */
+
+/** ⚠️ ไม่ตรวจสิทธิ์ ผู้เรียกต้องตรวจมาก่อน */
+async function designOf(client: SupabaseClient | null, sessionId: string): Promise<{ design: Design | null; rev: number }> {
+  if (!client) return mem.designs[sessionId] ?? { design: null, rev: 0 };
+  // ยังไม่ได้รัน schema v12 → เล่มจัดให้อัตโนมัติเหมือนเดิม ไม่ใช่เปิดหนังสือไม่ได้
+  const { data } = await client.from("book_designs").select("design, rev").eq("session_id", sessionId).maybeSingle();
+  return { design: (data?.design as Design | null) ?? null, rev: (data?.rev as number) ?? 0 };
+}
+
+export async function getDesign(sessionId: string): Promise<{ design: Design | null; rev: number }> {
+  return (await getSession(sessionId)) ? designOf(await fam(), sessionId) : { design: null, rev: 0 };
+}
+
+/**
+ * บันทึกเล่มที่จัด · rev = รุ่นที่หน้าจอนี้ถืออยู่ ไม่ตรงกับในคลังแปลว่ามีอีกเครื่องแก้ไปแล้ว ห้ามเขียนทับ
+ * คืนรุ่นใหม่ · "conflict" · null = ไม่ใช่ผู้เล่าของคนนี้
+ */
+export async function saveDesign(sessionId: string, design: Design | null, rev: number): Promise<number | "conflict" | null> {
+  if (!(await getSession(sessionId))) return null;
+  const client = await fam();
+  if (!client) {
+    if ((mem.designs[sessionId]?.rev ?? 0) !== rev) return "conflict";
+    mem.designs[sessionId] = { design, rev: rev + 1 };
+    return rev + 1;
+  }
+  const row = { design, rev: rev + 1, updated_at: new Date().toISOString() };
+  if (rev === 0) {
+    const { error } = await client.from("book_designs").insert({ session_id: sessionId, ...row });
+    if (error?.code === "23505") return "conflict";
+    if (error) throw new Error(error.message);
+    return 1;
+  }
+  const { data, error } = await client.from("book_designs").update(row).eq("session_id", sessionId).eq("rev", rev).select("rev");
+  if (error) throw new Error(error.message);
+  return data?.length ? rev + 1 : "conflict";
 }
 
 /* ── ชื่อเล่มและคำจากครอบครัว ── */
@@ -976,6 +1024,7 @@ export async function deleteMyFamilyData(only?: string): Promise<string[]> {
       mem.sessions = mem.sessions.filter((x) => x.id !== s.id);
       mem.consents = mem.consents.filter((x) => x.sessionId !== s.id);
       mem.photos = mem.photos.filter((x) => x.sessionId !== s.id);
+      delete mem.designs[s.id];
       logWholeDeletion(s.id, uid, clips, chapters, fixes.length);
       done.push(s.id);
     }
@@ -1016,7 +1065,7 @@ export async function deleteMyFamilyData(only?: string): Promise<string[]> {
     if (chapters.length)
       must(await c.from("paragraph_edits").delete().in("chapter_id", chapters.map((x) => x.id)));
     must(await c.from("feedback").delete().eq("session_id", id));
-    // clips chapters photos และ consent_records หายตามด้วย on delete cascade
+    // clips chapters photos book_designs และ consent_records หายตามด้วย on delete cascade
     must(await c.from("sessions").delete().eq("id", id).eq("user_id", uid));
     logWholeDeletion(id, uid, clips.map(toClip), chapters.map(toChapter), fixes?.length ?? 0);
     done.push(id);

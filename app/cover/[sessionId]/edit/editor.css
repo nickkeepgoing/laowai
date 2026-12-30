@@ -1,0 +1,153 @@
+/* หน้าจัดเล่ม — เต็มจอ ไม่เลื่อนทั้งหน้า เลื่อนเฉพาะแผงเครื่องมือ */
+.ed {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  /* กระดาษได้ความกว้างเต็มจอ ที่เหลือข้างล่างเป็นของเครื่องมือ ไม่ต่ำกว่า 15rem */
+  grid-template: "top" 3.75rem "stage" min(141.9vw, 100dvh - 22.5rem) "bar" 2.9rem "panel" minmax(0, 1fr) / minmax(0, 1fr);
+  background: var(--color-paper-200);
+  touch-action: manipulation;
+}
+.ed-top {
+  grid-area: top;
+}
+.ed-stage {
+  grid-area: stage;
+  /* ลากของบนกระดาษ ไม่ใช่เลื่อนจอ */
+  touch-action: none;
+}
+.ed-bar {
+  grid-area: bar;
+}
+.ed-panel {
+  grid-area: panel;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 64rem) {
+  .ed {
+    grid-template: "top top top" 4rem "strip stage panel" minmax(0, 1fr) "strip bar panel" 3.5rem / 9.5rem minmax(0, 1fr) 23rem;
+  }
+  .ed-strip {
+    grid-area: strip;
+    overflow-y: auto;
+  }
+}
+
+/* ── หน้าทั้งหมด ── */
+.ed-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 0.75rem;
+  justify-items: center;
+}
+.ed-strip .ed-thumbs {
+  grid-template-columns: 1fr;
+  gap: 0.4rem;
+  padding: 0.9rem 0 2rem;
+}
+.ed-thumb {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.6rem 0.2rem;
+}
+.ed-thumb:hover {
+  background: var(--color-paper-300);
+}
+.ed-thumb[aria-current] {
+  background: var(--color-gold-200);
+}
+.ed-thumb__paper {
+  display: block;
+  width: 104px;
+  height: 147.5px;
+  overflow: hidden;
+  background: #fffdf8;
+  box-shadow: 0 0 0 1px var(--color-paper-400);
+  pointer-events: none;
+  /* เล่มหนาเป็นร้อยหน้า วาดเฉพาะที่มองเห็น */
+  content-visibility: auto;
+  contain-intrinsic-size: 104px 147.5px;
+}
+.ed-thumb[aria-current] .ed-thumb__paper {
+  box-shadow: 0 0 0 2px var(--color-gold-500);
+}
+
+/* ── ชิ้นบนกระดาษ ── */
+.ed-piece:hover {
+  outline: 1.5px solid var(--color-gold-500);
+  outline-offset: 2px;
+}
+/* เส้นบาง 1 หน่วย กดด้วยนิ้วไม่โดน */
+.ed-piece--thin::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  pointer-events: auto;
+}
+.ed-frame {
+  outline: 2px solid #574634;
+  box-shadow: 0 0 0 3.5px rgba(255, 255, 255, 0.85);
+}
+.ed-frame--lock {
+  outline-style: dashed;
+}
+.ed-frame--crop {
+  outline: 3px solid var(--color-gold-500);
+}
+.ed-handle,
+.ed-turn {
+  position: absolute;
+  display: grid;
+  height: 30px;
+  width: 30px;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+.ed-handle::before {
+  content: "";
+  height: 14px;
+  width: 14px;
+  border: 2px solid #574634;
+  border-radius: 99px;
+  background: #fff;
+}
+.ed-handle--v::before {
+  height: 22px;
+  width: 8px;
+}
+.ed-handle--h::before {
+  height: 8px;
+  width: 22px;
+}
+.ed-turn {
+  left: 50%;
+  border: 2px solid #574634;
+  border-radius: 99px;
+  background: #fff;
+  color: #574634;
+  cursor: grab;
+}
+@media (pointer: coarse) {
+  .ed-handle,
+  .ed-turn {
+    height: 38px;
+    width: 38px;
+  }
+  .ed-handle::before {
+    height: 18px;
+    width: 18px;
+  }
+  .ed-handle--v::before {
+    height: 26px;
+    width: 10px;
+  }
+  .ed-handle--h::before {
+    height: 10px;
+    width: 26px;
+  }
+}

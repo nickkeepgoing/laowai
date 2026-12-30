@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import LinkProblem from "@/components/LinkProblem";
-import { buildBook } from "@/lib/book";
+import { buildBook, isCover } from "@/lib/book";
 import { getSession, getSharedBook, listChaptersOfSession, listPhotos, listTopics } from "@/lib/store";
 import { currentUser } from "@/lib/supabase/server";
 import CoverEditor from "./CoverEditor";
@@ -30,7 +30,8 @@ export default async function CoverPage({ params }: { params: Promise<{ sessionI
       // ช่องกรอกต้องได้ค่าที่พิมพ์ไว้จริง ไม่ใช่ค่าที่จัดบรรทัดแล้วใน buildBook
       saved={{ title: session.bookTitle ?? "", note: session.bookNote ?? "", by: session.bookBy ?? "" }}
       autoTitle={(book && buildBook({ ...shared, session: { ...shared.session!, bookTitle: "" } }, topics).title) || "เรื่องที่ท่านเล่าไว้"}
-      cover={photos.find((p) => !p.clipId) ?? null}
+      cover={photos.find(isCover) ?? null}
+      arranged={book?.design ? book : null}
       quote={book?.chapters.find((c) => c.quote)?.quote ?? null}
       chapters={[
         ...(book?.chapters ?? []).map((c) => ({ id: c.id, title: c.title, photos: c.stories.flatMap((s) => s.lines.flatMap((l) => l.photos)).length, ready: true })),
