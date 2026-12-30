@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Chapter, Clip, Session, Topic } from "../lib/types.ts";
-import { clipsForTopic, nextStep } from "../lib/journey.ts";
+import { cleanTitle, clipsForTopic, nextStep, ownTopic } from "../lib/journey.ts";
 
 const topics: Topic[] = JSON.parse(readFileSync("data/questions.json", "utf8"));
 const [A, B] = topics;
@@ -31,6 +31,17 @@ const ids = (title: string, cs: Clip[], ch: Chapter[] = []) => clipsForTopic(cs,
 assert.deepEqual(ids(B.title, [a(0), b0, free]), ["b0", "free"]);
 assert.deepEqual(ids(B.title, [a(0), b0, free], [chap(A.title, ["a0", "free"], true)]), ["b0"], "ลงบทอื่นแล้ว ไม่ลงซ้ำ");
 assert.deepEqual(ids(A.title, [a(0), free], [chap(A.title, ["a0", "free"], false)]), ["a0", "free"], "เรียบเรียงใหม่ได้ครบ");
+
+// เรื่องที่ตั้งชื่อเอง: เชื่อชื่อเรื่องที่บันทึกมากับคลิป ไม่เดาจากข้อความคำถาม
+const own = { ...clip("own", A.questions[0].text), topic: "ตอนบวช" };
+assert.deepEqual(ids("ตอนบวช", [a(0), own]), ["own"]);
+assert.deepEqual(ids(A.title, [a(0), own]), ["a0"]);
+assert.match(at([own]).href, /\?title=/, "ทำต่อในเรื่องที่ตั้งเอง");
+assert.equal(ownTopic(A.title, topics).id, A.id, "ชื่อซ้ำกับหัวข้อที่มี ใช้หัวข้อนั้น");
+assert.equal(ownTopic("ตอนบวช", topics).id, "own");
+assert.equal(cleanTitle("  <b>ตอน\nบวช</b> "), "b ตอน บวช /b");
+assert.equal(cleanTitle("   "), undefined);
+assert.equal(cleanTitle("ก".repeat(99))?.length, 60);
 console.log("✅ เส้นทางผู้ใช้ถูกต้องทุกกรณี");
 
 // ทุกหัวข้อต้องมีภาพที่วาดเอง ไม่งั้นจะตกไปใช้กรอบคำพูดเหมือนกันหมด

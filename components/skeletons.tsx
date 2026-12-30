@@ -50,17 +50,7 @@ export function LibrarySkeleton() {
 export function ReviewSkeleton() {
   return (
     <Page width="read">
-      <SkeletonLine className="h-3 w-28" />
-      <SkeletonLine className="mt-3 h-9 w-56" />
-      <div className="mt-4 flex flex-wrap gap-2">
-        {[40, 28, 44].map((w, i) => (
-          <div
-            key={i}
-            className="h-8 animate-pulse rounded-full bg-paper-200"
-            style={{ width: `${w}%`, maxWidth: 220 }}
-          />
-        ))}
-      </div>
+      <SkeletonLine className="mx-auto h-9 w-56" />
       <div className="card-soft mt-8 space-y-6 rounded-3xl p-6">
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i}>

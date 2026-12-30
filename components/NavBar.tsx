@@ -18,13 +18,14 @@ import { useEffect, useState } from "react";
 import { BookOpen, Menu, Mic, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { DEMO_BOOK } from "@/lib/chrome";
+import { HelpButton } from "./HelpBot";
 import Logo from "./Logo";
 import ModeSwitch from "./ModeSwitch";
 import ProfileMenu from "./ProfileMenu";
 
 const PUBLIC_LINKS = [
   { href: "/#how", label: "วิธีใช้งาน" },
-  { href: "/#proof", label: "ต่างตรงไหน" },
+  { href: "/#ask", label: "คำถามชวนคุย" },
   { href: "/#pricing", label: "ค่าบริการ" },
   { href: "/#faq", label: "คำถามที่พบบ่อย" },
 ];
@@ -114,7 +115,8 @@ export default function NavBar({
             })}
           </div>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+          <div className="ml-auto flex items-center gap-1 sm:gap-3">
+            <HelpButton />
             {/* มือถือใช้ปุ่มไมค์กลางแท็บล่างแทน และหน้าหลักมีปุ่มทองของงานถัดไปอยู่แล้ว — ไม่ให้มีปุ่มเริ่มซ้ำกันในจอเดียว */}
             {pathname !== "/library" && (
               <Link
@@ -156,12 +158,12 @@ export default function NavBar({
         </Link>
 
         {onLogin ? (
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm text-earth-700 hover:bg-paper-200"
-          >
-            กลับหน้าแรก
-          </Link>
+          <div className="flex items-center">
+            <HelpButton />
+            <Link href="/" className="inline-flex min-h-11 items-center rounded-full px-4 text-earth-700 hover:bg-paper-200">
+              กลับหน้าแรก
+            </Link>
+          </div>
         ) : (
           <>
             <div className="hidden items-center gap-1 lg:flex">
@@ -177,6 +179,7 @@ export default function NavBar({
             </div>
 
             <div className="flex items-center gap-1.5">
+              <HelpButton className="max-sm:hidden" />
               <Link
                 href="/login"
                 className="hidden min-h-11 items-center rounded-xl px-4 font-medium text-earth-800 transition hover:bg-paper-200 sm:inline-flex"

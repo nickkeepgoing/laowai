@@ -12,7 +12,7 @@ export default function ModeSwitch({ at }: { at: "user" | "admin" }) {
       href={href}
       aria-current={mode === at ? "true" : undefined}
       className={clsx(
-        "inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[0.95rem] whitespace-nowrap transition",
+        "inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-[0.95rem] whitespace-nowrap max-sm:px-2.5 transition",
         mode !== at ? "text-earth-700 hover:text-earth-900" : at === "admin" ? "bg-ink-800 font-medium text-paper-50" : "bg-gold-200 font-medium text-earth-900",
       )}
     >

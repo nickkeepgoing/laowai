@@ -23,6 +23,9 @@ export function hidesBottomTabs(pathname: string): boolean {
   return false;
 }
 
+/** หน้าที่ไม่มีปุ่มผู้ช่วย: อัดเสียง เครื่องอ่านหนังสือ สไลด์ คลิปที่แชร์ และแอดมิน */
+export const hidesHelp = (pathname: string): boolean => /^\/(book|deck|clip|admin|invite)(\/|$)|^\/interview\/(?!new$)/.test(pathname);
+
 /**
  * กัน open redirect: ?next= รับเฉพาะ path ในเว็บเราเอง
  * "//เว็บอื่น" และ "/\\เว็บอื่น" เบราว์เซอร์อ่านเป็นเว็บอื่นทั้งคู่ จึงต้องกันสองแบบ

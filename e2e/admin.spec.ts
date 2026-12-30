@@ -479,6 +479,15 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
   });
 });
 
+test("ผู้ช่วยตอบจากคู่มือ ไม่สะท้อนโค้ดที่พิมพ์มา", async ({ request }) => {
+  const ask = (q: unknown) => request.post("/api/help", { ...as("help@test.local"), data: { q } });
+  const r = await (await ask("ส่งให้พี่น้องในไลน์ยังไง")).json();
+  expect(r.answer).toContain("แชร์");
+  expect(r.link.href).toBe("/library#books");
+  expect((await ask("  ")).status()).toBe(400);
+  expect((await (await ask("<img src=x onerror=alert(1)>")).json()).answer).not.toContain("<img");
+});
+
 test("หนังสือตัวอย่างไม่มีประโยคที่ AI เขียนเกิน", async ({ request }) => {
   const html = await (await request.get("/book/demo-token-7f3a9c2e")).text();
   expect(html).toContain("ยายตื่นตีห้า");

@@ -17,6 +17,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
+import { HELP } from "./help";
 import type { Claim, Clip, Paragraph } from "./types";
 import { GEMINI_API_KEY, GEMINI_MODEL, hasGemini, hasSupabase } from "./env";
 import { demoClips } from "./demo";
@@ -26,6 +27,8 @@ import {
   ANALYZE_SCHEMA,
   COMPOSE_PROMPT,
   COMPOSE_SCHEMA,
+  HELP_PROMPT,
+  HELP_SCHEMA,
   QUESTIONS_PROMPT,
   QUESTIONS_SCHEMA,
 } from "./prompts";
@@ -254,11 +257,24 @@ export async function suggestQuestions(p: Parameters<typeof QUESTIONS_PROMPT>[0]
     ai().models.generateContent({
       model: c.model,
       contents: QUESTIONS_PROMPT(p),
-      config: { temperature: 0.8, responseMimeType: "application/json", responseSchema: QUESTIONS_SCHEMA },
+      config: { temperature: 0.8, ...(c.thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: "application/json", responseSchema: QUESTIONS_SCHEMA },
     })
   );
   const raw = JSON.parse(res.text ?? "{}");
   return (raw.questions ?? []).map((q: unknown) => String(q).trim().slice(0, 200)).filter(Boolean).slice(0, 5);
+}
+
+/** ผู้ช่วยตอบวิธีใช้ ตอบจากคู่มือใน lib/help.ts เท่านั้น */
+export async function answerHelp(q: string): Promise<{ answer: string; id: string }> {
+  const { value: res } = await callModel((c) =>
+    ai().models.generateContent({
+      model: c.model,
+      contents: HELP_PROMPT(q, HELP),
+      config: { temperature: 0.2, maxOutputTokens: 600, ...(c.thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: "application/json", responseSchema: HELP_SCHEMA },
+    })
+  );
+  const raw = JSON.parse(res.text ?? "{}");
+  return { answer: String(raw.answer ?? "").trim().slice(0, 600), id: String(raw.id ?? "") };
 }
 
 /* ─────────────────────── 2. Claim → ย่อหน้าหนังสือ ─────────────────────── */

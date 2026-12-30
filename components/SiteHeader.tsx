@@ -1,6 +1,7 @@
 import { myProfile } from "@/lib/store";
 import NavBar from "./NavBar";
 import BottomTabs from "./BottomTabs";
+import HelpBot from "./HelpBot";
 import { isAdmin } from "@/lib/admin";
 
 /**
@@ -20,6 +21,7 @@ export default async function SiteHeader() {
     <>
       <NavBar signedIn={signedIn} name={me?.name ?? ""} email={me?.email ?? ""} avatar={me?.avatar ?? undefined} admin={admin} />
       <BottomTabs signedIn={signedIn} />
+      <HelpBot />
     </>
   );
 }

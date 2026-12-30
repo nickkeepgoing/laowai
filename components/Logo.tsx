@@ -73,7 +73,7 @@ export default function Logo({
       {mark}
       <span className="flex flex-col leading-none">
         <span
-          className="font-serif text-[1.35rem] tracking-[0.02em]"
+          className="font-serif whitespace-nowrap text-[1.35rem] tracking-[0.02em]"
           style={{ color: ink }}
         >
           เล่าไว้
