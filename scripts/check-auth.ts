@@ -1,5 +1,6 @@
 /** ด่านรหัสผ่านและข้อความผิดพลาดของหน้าเข้าสู่ระบบ */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { authErrorCode, loginUrl, weakPassword } from "../lib/auth-error.ts";
 
 for (const p of ["short1", "12345678", "87654321", "11111111", "password1", "Qwerty123", "somchai99", "x".repeat(73) + "ab1"])
@@ -17,4 +18,11 @@ assert.equal(authErrorCode({ code: "same_password", message: "New password shoul
 assert.equal(authErrorCode("อะไรก็ไม่รู้"), "failed");
 console.error = log;
 assert.equal(loginUrl("https://a.th", { error: "wrong", next: "/book/x" }), "https://a.th/login?error=wrong&next=%2Fbook%2Fx");
+
+// แบบอีเมลใน Supabase: ลิงก์ต้องตรงกับที่ app/auth/callback รับ และใช้เฉพาะตัวแปรที่ Supabase รู้จัก
+for (const [file, type] of [["reset-password", "recovery"], ["confirm-signup", "email"]]) {
+  const html = readFileSync(`supabase/emails/${file}.html`, "utf8");
+  assert.deepEqual([...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]), [`{{ .SiteURL }}/auth/callback?type=${type}&amp;token_hash={{ .TokenHash }}`], file);
+  assert.deepEqual([...html.matchAll(/{{ (.*?) }}/g)].map((m) => m[1]), [".Email", ".SiteURL", ".TokenHash"], file);
+}
 console.log("✅ รหัสผ่านและข้อความผิดพลาดถูกต้อง");

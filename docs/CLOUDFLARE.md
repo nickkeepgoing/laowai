@@ -12,7 +12,7 @@
 
    | แม่แบบ | หัวเรื่อง | เนื้อหา |
    |---|---|---|
-   | Confirm signup | ยืนยันอีเมลของคุณ — เล่าไว้ | `<p>กดปุ่มนี้เพื่อเริ่มใช้เล่าไว้</p><p><a href="{{ .SiteURL }}/auth/callback?type=email&token_hash={{ .TokenHash }}">ยืนยันอีเมล</a></p><p>ถ้าคุณไม่ได้สมัคร ไม่ต้องทำอะไร</p>` |
+   | Confirm signup | ยืนยันอีเมลของคุณ — เล่าไว้ | คัดลอกทั้งไฟล์ [`supabase/emails/confirm-signup.html`](../supabase/emails/confirm-signup.html) |
    | Reset password | ตั้งรหัสผ่านใหม่ — เล่าไว้ | คัดลอกทั้งไฟล์ [`supabase/emails/reset-password.html`](../supabase/emails/reset-password.html) ใส่ได้ทุกเมื่อ |
 4. **Gemini** — ใช้กุญแจแบบผูกบัตร และตั้งเพดานเงินต่อเดือนใน AI Studio
 5. **Cloudflare** — สมัคร Workers Paid แพ็กเกจฟรีให้เวลาประมวลผล 10 มิลลิวินาทีต่อครั้ง ไม่พอสำหรับเว็บนี้
