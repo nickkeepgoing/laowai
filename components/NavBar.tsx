@@ -73,7 +73,7 @@ export default function NavBar({
   // หน้าอัดเสียงมีหัวของตัวเอง — กดโลโก้พลาดกลางคันแล้วเสียงที่ท่านกำลังเล่าหาย
   if (/^\/interview\/(?!new$)/.test(pathname)) return null;
 
-  const onLogin = pathname === "/login";
+  const onLogin = pathname.startsWith("/login");
 
   /* ───────── ล็อกอินแล้ว: แถบแอปเต็มความกว้าง ───────── */
   if (signedIn) {
