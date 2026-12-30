@@ -10,7 +10,7 @@
 
 import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { isCover } from "./book";
+import { buildBook, isCover } from "./book";
 import type { Design } from "./design";
 import type {
   TeamMember,
@@ -44,6 +44,7 @@ import { currentUser, supabaseServer } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import type { Admin } from "./admin";
 import type { ImageBytes } from "./image";
+import { nameHider } from "./analytics";
 import questionsJson from "@/data/questions.json";
 
 /**
@@ -125,7 +126,7 @@ export const newToken = () => crypto.randomUUID().replace(/-/g, "");
 /* ── เสียง ── */
 
 /**
- * อัปโหลดไฟล์เสียงแล้วคืน URL สาธารณะ
+ * อัปโหลดไฟล์เสียงแล้วคืนชื่อไฟล์ในถัง — ไม่ใช่ลิงก์ ถังนี้ปิด เปิดฟังได้ทาง openAudio() เท่านั้น
  * ไม่มี Supabase → คืน data URL (ใหญ่แต่ใช้ได้ สำหรับ dev เท่านั้น)
  */
 export async function putAudio(file: Blob, name: string): Promise<string> {
@@ -134,7 +135,6 @@ export async function putAudio(file: Blob, name: string): Promise<string> {
     const b64 = Buffer.from(await file.arrayBuffer()).toString("base64");
     return `data:${file.type || "audio/webm"};base64,${b64}`;
   }
-  // ชื่อไฟล์สุ่ม: ถังนี้เปิดอ่านสาธารณะ ชื่อที่เดาได้ (เวลา) = ใครก็ไล่เดาไฟล์เสียงของบ้านอื่นได้
   const ext =
     name
       .split(".")
@@ -149,7 +149,77 @@ export async function putAudio(file: Blob, name: string): Promise<string> {
       upsert: false,
     });
   if (error) throw new Error(`อัปโหลดเสียงไม่สำเร็จ: ${error.message}`);
-  return client.storage.from(AUDIO_BUCKET).getPublicUrl(path).data.publicUrl;
+  return path;
+}
+
+/** ชื่อไฟล์ในถังเสียง — แถวเก่าเก็บ URL สาธารณะเต็ม แถวใหม่เก็บแค่ชื่อไฟล์ · null = ไม่ใช่ไฟล์ในถัง (เช่น data URL) */
+function audioPath(stored: string | null | undefined): string | null {
+  const p = decodeURIComponent((stored ?? "").split(`/object/public/${AUDIO_BUCKET}/`).pop()!.split("?")[0]);
+  return !p || p.startsWith("/") || p.includes(":") ? null : p;
+}
+
+/**
+ * คลิปที่ส่งออกไปหน้าเว็บ: เปลี่ยนที่อยู่ไฟล์เป็น /api/audio/<คลิป> ซึ่งตรวจสิทธิ์ใหม่ทุกครั้งที่ขอ
+ * ไม่ส่งลิงก์อายุสั้นของ Supabase ไปตรง ๆ เพราะเปิดหนังสือค้างไว้นานกว่าอายุลิงก์แล้วจะกดฟังไม่ได้
+ * token = มาจากหนังสือที่แชร์ ยกเลิกลิงก์เมื่อไรเสียงหยุดด้วย
+ */
+const playable = (c: Clip, token?: string): Clip => ({ ...c, audioUrl: `/api/audio/${c.id}${token ? `?t=${token}` : ""}` });
+
+/**
+ * เปิดไฟล์เสียงของคลิป (หรือเสียงยินยอมแบบเก่า ซึ่งใช้รหัสผู้เล่า) — null = คนนี้ไม่มีสิทธิ์ฟัง หรือไม่มีไฟล์
+ *
+ * เจ้าของฟังได้ทุกคลิปของตัวเอง · คนที่ถือลิงก์หนังสือฟังได้เฉพาะเรื่องที่เล่มนั้นแสดงอยู่ตอนนี้
+ * range ส่งต่อให้ที่เก็บไฟล์ เพราะ iPhone ไม่ยอมเล่นถ้าขอทีละช่วงไม่ได้
+ */
+export async function openAudio(id: string, token: string | null, range: string | null): Promise<Response | null> {
+  const client = await fam();
+  let owner: string | null;
+  let file: string | null;
+  if (!client) {
+    const c = mem.clips.find((c) => c.id === id);
+    const s = mem.sessions.find((s) => s.id === (c?.sessionId ?? id));
+    owner = s?.userId ?? null;
+    file = c?.audioUrl ?? s?.consentAudioUrl ?? null;
+  } else {
+    if (!UUID.test(id)) return null;
+    const { data: c } = await client.from("clips").select("session_id, audio_url").eq("id", id).maybeSingle();
+    const { data: s } = await client.from("sessions").select("user_id, consent_audio_url").eq("id", c?.session_id ?? id).maybeSingle();
+    owner = (s?.user_id as string | null) ?? null;
+    file = (c?.audio_url ?? s?.consent_audio_url ?? null) as string | null;
+  }
+  if (!file) return null;
+  // session ทดลองที่ไม่มีเจ้าของ: ลิงก์ = กุญแจ (เหมือน canUse) แต่คนที่มากับ token ต้องผ่านกติกาของ token เสมอ
+  const mine = owner ? owner === (await currentUserId()) : !token;
+  if (!mine) {
+    const book = token && (await getSharedBook(token, { pics: false }));
+    // buildBook ตัดเรื่องที่ครอบครัวเอาออกจากเล่มแล้วให้ด้วย เสียงจึงใช้กติกาเดียวกับหน้าหนังสือเสมอ
+    if (!book || !buildBook(book, []).chapters.some((c) => c.stories.some((s) => s.clipId === id))) return null;
+  }
+  if (!client) return dataAudio(file, range);
+  const path = audioPath(file);
+  const { data } = path ? await client.storage.from(AUDIO_BUCKET).createSignedUrl(path, 60) : { data: null };
+  if (!data) return null;
+  return fetch(data.signedUrl, { headers: { "accept-encoding": "identity", ...(range ? { range } : {}) }, cache: "no-store" });
+}
+
+/** โหมด memory: data URL → ไฟล์ รองรับการขอทีละช่วงแบบเดียวกับที่เก็บไฟล์จริง */
+function dataAudio(url: string, range: string | null): Response {
+  const [head, b64 = ""] = url.split(";base64,");
+  const all = Buffer.from(b64, "base64");
+  const m = /^bytes=(\d+)-(\d*)$/.exec(range ?? "");
+  const from = m ? Number(m[1]) : 0;
+  const to = Math.min(m?.[2] ? Number(m[2]) : Infinity, all.length - 1);
+  if (m && from > to) return new Response(null, { status: 416, headers: { "content-range": `bytes */${all.length}` } });
+  const body = all.subarray(from, to + 1);
+  return new Response(body, {
+    status: m ? 206 : 200,
+    headers: {
+      "content-type": head.slice("data:".length),
+      "content-length": String(body.length),
+      "accept-ranges": "bytes",
+      ...(m ? { "content-range": `bytes ${from}-${to}/${all.length}` } : {}),
+    },
+  });
 }
 
 /* ── sessions ── */
@@ -301,13 +371,14 @@ export async function withdrawExtraConsent(
 ): Promise<boolean> {
   if (!(await getSession(sessionId))) return false;
   const client = await fam();
-  if (!client) {
-    mem.sessions.find((s) => s.id === sessionId)![key] = false;
-    return true;
+  if (!client) mem.sessions.find((s) => s.id === sessionId)![key] = false;
+  else {
+    const column = key === "researchConsent" ? "research_consent" : "audio_training_consent";
+    const { error } = await client.from("sessions").update({ [column]: false }).eq("id", sessionId);
+    if (error) throw new Error(error.message);
   }
-  const column = key === "researchConsent" ? "research_consent" : "audio_training_consent";
-  const { error } = await client.from("sessions").update({ [column]: false }).eq("id", sessionId);
-  if (error) throw new Error(error.message);
+  // ข้อความก่อน/หลังแก้เก็บไว้ได้เพราะท่านยอมให้วิจัย เลิกยอมแล้วต้องไม่เหลือ
+  if (key === "researchConsent") for (const ch of await listChaptersOfSession(sessionId)) await blankEdits(ch.id);
   return true;
 }
 
@@ -334,7 +405,8 @@ const toSession = (d: Record<string, unknown>): Session => ({
   elderName: d.elder_name as string,
   relation: d.relation as string,
   topic: d.topic as string,
-  consentAudioUrl: (d.consent_audio_url as string | null) ?? null,
+  // เสียงยินยอมแบบเก่าอยู่ในถังเดียวกัน เปิดฟังทาง openAudio() ด้วยรหัสผู้เล่า
+  consentAudioUrl: d.consent_audio_url ? `/api/audio/${d.id}` : null,
   createdAt: d.created_at as string,
   region: (d.region as Region | null) ?? undefined,
   visitFrequency:
@@ -391,20 +463,20 @@ export async function getSession(id: string): Promise<Session | null> {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** คลิปนี้อยู่ใน session ที่คนนี้ใช้ได้ไหม */
-async function clipAllowed(clipId: string): Promise<boolean> {
+/** ผู้เล่าของคลิปนี้ — null = ไม่มีคลิป หรือเป็นของคนอื่น */
+async function sessionOfClip(clipId: string): Promise<Session | null> {
   const client = await fam();
   if (!client) {
     const c = mem.clips.find((c) => c.id === clipId);
-    return Boolean(c && (await getSession(c.sessionId)));
+    return c ? getSession(c.sessionId) : null;
   }
-  if (!UUID.test(clipId)) return false;
+  if (!UUID.test(clipId)) return null;
   const { data } = await client
     .from("clips")
     .select("session_id")
     .eq("id", clipId)
     .maybeSingle();
-  return Boolean(data && (await getSession(data.session_id as string)));
+  return data ? getSession(data.session_id as string) : null;
 }
 
 /* ── corrections (Dialect Correction Flywheel) ──
@@ -430,9 +502,13 @@ export async function saveCorrection(input: {
     createdAt: new Date().toISOString(),
     status: "pending",
   };
-  // ผูกคลิปได้เฉพาะคลิปของตัวเอง ไม่งั้นใครก็แปะคู่คำถิ่นไว้กับเสียงของบ้านอื่นได้
-  if (row.clipId && !(await clipAllowed(row.clipId)))
-    throw new Error("ไม่พบคลิปนี้");
+  if (row.clipId) {
+    // ผูกคลิปได้เฉพาะคลิปของตัวเอง ไม่งั้นใครก็แปะคู่คำถิ่นไว้กับเสียงของบ้านอื่นได้
+    const s = await sessionOfClip(row.clipId);
+    if (!s) throw new Error("ไม่พบคลิปนี้");
+    // เจ้าของเสียงคือผู้เล่า: ท่านไม่ได้เซ็นยอมให้ใช้เสียงฝึก AI หลานติ๊กแทนก็ผูกไม่ได้
+    if (!s.audioTrainingConsent) row.clipId = row.spanStartMs = null;
+  }
   const client = await fam();
   if (!client) {
     mem.corrections.push(row);
@@ -465,7 +541,7 @@ export async function countCorrections(): Promise<number> {
 
 /** ปุ่มลืมต้องลืมจริง — ในโหมด Supabase มี on delete cascade ให้แล้ว */
 export async function deleteCorrectionsOfClip(clipId: string): Promise<number> {
-  if (!(await clipAllowed(clipId))) return 0;
+  if (!(await sessionOfClip(clipId))) return 0;
   const client = await fam();
   if (!client) {
     const before = mem.corrections.length;
@@ -490,7 +566,7 @@ export async function saveClip(
   const client = await fam();
   if (!client) {
     mem.clips.push(row);
-    return row;
+    return playable(row);
   }
   const { data, error } = await client
     .from("clips")
@@ -506,10 +582,15 @@ export async function saveClip(
     })
     .select()
     .single();
-  if (error) throw new Error(error.message);
-  return { ...row, id: data.id, createdAt: data.created_at };
+  if (error) {
+    // แถวไม่ถูกบันทึก = ไม่เหลืออะไรชี้ไปที่ไฟล์นี้ "ลบทั้งหมด" จะหาไม่เจอ ต้องลบตอนนี้
+    await removeAudio(client, [clip.audioUrl]);
+    throw new Error(error.message);
+  }
+  return playable({ ...row, id: data.id, createdAt: data.created_at });
 }
 
+/** ⚠️ audioUrl จากตรงนี้เป็นที่อยู่ไฟล์ดิบ ต้องผ่าน playable() ก่อนส่งออกไปหน้าเว็บ */
 const toClip = (d: Record<string, unknown>): Clip => ({
   id: d.id as string,
   sessionId: d.session_id as string,
@@ -526,13 +607,13 @@ const toClip = (d: Record<string, unknown>): Clip => ({
 export async function listClips(sessionId: string): Promise<Clip[]> {
   if (!(await getSession(sessionId))) return [];
   const client = await fam();
-  if (!client) return mem.clips.filter((c) => c.sessionId === sessionId);
+  if (!client) return mem.clips.filter((c) => c.sessionId === sessionId).map((c) => playable(c));
   const { data } = await client
     .from("clips")
     .select()
     .eq("session_id", sessionId)
     .order("created_at");
-  return (data ?? []).map(toClip);
+  return (data ?? []).map((d) => playable(toClip(d)));
 }
 
 /**
@@ -553,17 +634,17 @@ export async function listClipsOfSessions(
   sessionIds = sessionIds.filter((id) => mine.has(id));
   if (sessionIds.length === 0) return [];
   const client = await fam();
-  if (!client) return mem.clips.filter((c) => sessionIds.includes(c.sessionId));
+  if (!client) return mem.clips.filter((c) => sessionIds.includes(c.sessionId)).map((c) => playable(c));
   const { data } = await client
     .from("clips")
     .select()
     .in("session_id", sessionIds)
     .order("created_at");
-  return (data ?? []).map(toClip);
+  return (data ?? []).map((d) => playable(toClip(d)));
 }
 
 export async function deleteClip(clipId: string): Promise<void> {
-  if (!(await clipAllowed(clipId))) return;
+  if (!(await sessionOfClip(clipId))) return;
   const client = await fam();
   if (!client) {
     const i = mem.clips.findIndex((c) => c.id === clipId);
@@ -573,23 +654,22 @@ export async function deleteClip(clipId: string): Promise<void> {
   }
   // อ่านชื่อไฟล์รูปก่อน แถวหายไปพร้อมคลิป (on delete cascade)
   const { data: pics } = await client.from("photos").select("path").eq("clip_id", clipId);
-  const { data } = await client.from("clips").delete().eq("id", clipId).select("audio_url").maybeSingle();
-  // ลบไฟล์เสียงด้วย ไม่งั้นลิงก์สาธารณะของไฟล์ยังเปิดฟังได้ แม้แถวในฐานข้อมูลหายไปแล้ว
-  const err = await removeAudio(supabaseAdmin() ?? client, [data?.audio_url as string | null]);
-  if (err) console.error("ลบไฟล์เสียงไม่สำเร็จ", err);
+  // ไฟล์ก่อนแถว: ลบแถวก่อนแล้วไฟล์ลบไม่ได้ เสียงจะค้างอยู่โดยไม่มีอะไรบอกว่าเป็นของใคร
+  const { data } = await client.from("clips").select("audio_url").eq("id", clipId).maybeSingle();
+  const err = await removeAudio(client, [data?.audio_url as string | null]);
+  if (err) throw new Error(`ลบไฟล์เสียงไม่สำเร็จ: ${err}`);
+  const { error } = await client.from("clips").delete().eq("id", clipId);
+  if (error) throw new Error(error.message);
   const errPic = await removeImages(PHOTO_BUCKET, (pics ?? []).map((p) => p.path as string));
   if (errPic) console.error("ลบรูปไม่สำเร็จ", errPic);
 }
 
-/** ลบไฟล์ในถังเสียงจาก URL สาธารณะ — คืนข้อความ error ถ้าลบไม่ได้ (ไฟล์ที่ไม่มีอยู่แล้วไม่นับเป็น error) */
+/** ลบไฟล์ในถังเสียง — คืนข้อความ error ถ้าลบไม่ได้ (ไฟล์ที่ไม่มีอยู่แล้วไม่นับเป็น error) */
 async function removeAudio(
   client: SupabaseClient,
   urls: (string | null | undefined)[],
 ): Promise<string | null> {
-  const marker = `/object/public/${AUDIO_BUCKET}/`;
-  const paths = urls
-    .filter((u): u is string => Boolean(u?.includes(marker)))
-    .map((u) => decodeURIComponent(u.split(marker)[1].split("?")[0]));
+  const paths = urls.map(audioPath).filter((p): p is string => p !== null);
   if (paths.length === 0) return null;
   const { error } = await client.storage.from(AUDIO_BUCKET).remove(paths);
   return error?.message ?? null;
@@ -656,7 +736,11 @@ export type SharedBook = {
  * คืนเฉพาะสิ่งที่อยู่ในบทที่ยืนยันแล้ว: คลิปที่บทไม่ได้อ้างไม่ส่งออกไป
  * (ของเดิมส่งทุกคลิปของท่าน คนที่ได้ลิงก์บทเดียวจึงกดฟังเรื่องที่ยังไม่ได้ตรวจได้ด้วย)
  */
-export async function getSharedBook(token: string): Promise<SharedBook | null> {
+export async function getSharedBook(
+  token: string,
+  /** pics: false = ไม่ออกลิงก์รูป ใช้ตอนตรวจแค่ว่าเสียงอยู่ในเล่มไหม (openAudio) */
+  { pics: withPics = true } = {},
+): Promise<SharedBook | null> {
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(token)) return null;
   const client = await fam();
   let session: Session | null;
@@ -693,7 +777,7 @@ export async function getSharedBook(token: string): Promise<SharedBook | null> {
   const used = new Set(done.flatMap((c) => c.paragraphs.flatMap((p) => p.claimIds)));
   clips = clips.filter((c) => c.claims.some((x) => used.has(x.id)));
   const inBook = new Set(clips.map((c) => c.id));
-  const [pics, { design }] = done.length ? await Promise.all([photosOf(client, session.id), designOf(client, session.id)]) : [[], { design: null }];
+  const [pics, { design }] = done.length ? await Promise.all([withPics ? photosOf(client, session.id) : [], designOf(client, session.id)]) : [[], { design: null }];
   const photos = pics.filter((p) => (p.clipId ? inBook.has(p.clipId) : true));
   return {
     whole,
@@ -706,7 +790,7 @@ export async function getSharedBook(token: string): Promise<SharedBook | null> {
     },
     chapters: done,
     draft: whole ? undefined : chapters.find((c) => !c.approved),
-    clips,
+    clips: clips.map((c) => playable(c, token)),
     photos,
     design,
   };
@@ -950,6 +1034,45 @@ export async function updateChapter(
   return data ? toChapter(data) : null;
 }
 
+/** ล้างข้อความก่อน/หลังแก้ที่เก็บไว้วิจัย เหลือแค่ตัวเลข · ⚠️ ไม่ตรวจสิทธิ์ ผู้เรียกต้องตรวจมาก่อน */
+async function blankEdits(chapterId: string, paragraphIds?: string[]): Promise<void> {
+  const client = await fam();
+  if (!client) {
+    for (const e of mem.paragraphEdits)
+      if (e.chapterId === chapterId && (!paragraphIds || paragraphIds.includes(e.paragraphId))) e.aiText = e.finalText = null;
+    return;
+  }
+  const q = client.from("paragraph_edits").update({ ai_text: null, final_text: null }).eq("chapter_id", chapterId);
+  const { error } = await (paragraphIds ? q.in("paragraph_id", paragraphIds) : q);
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * ปุ่มลืม: เอาย่อหน้าที่มาจากถ้อยคำเหล่านี้ออกจาก "ทุกบท" ของท่าน
+ * เรื่องเดียวอยู่ได้หลายบท ลบแค่บทที่เปิดอยู่แล้วความลับยังอ่านได้จากอีกบทในลิงก์ที่ส่งไปแล้ว
+ */
+export async function forgetParagraphs(
+  sessionId: string,
+  claimIds: string[],
+): Promise<{ removed: number; chapters: Chapter[] }> {
+  const gone = (p: Chapter["paragraphs"][number]) => p.claimIds.some((id) => claimIds.includes(id));
+  const chapters: Chapter[] = [];
+  let removed = 0;
+  for (const ch of await listChaptersOfSession(sessionId)) {
+    const out = ch.paragraphs.filter(gone).map((p) => p.id);
+    if (out.length === 0) {
+      chapters.push(ch);
+      continue;
+    }
+    await blankEdits(ch.id, out);
+    const next = await updateChapter(ch.id, { paragraphs: ch.paragraphs.filter((p) => !gone(p)) });
+    if (!next) throw new Error("ลบข้อความในหนังสือไม่สำเร็จ ลองอีกครั้ง");
+    removed += out.length;
+    chapters.push(next);
+  }
+  return { removed, chapters };
+}
+
 /* ── สิทธิ์ของครอบครัว: ยกเลิกลิงก์ และลบข้อมูลทั้งหมด ──
  * เฉพาะเจ้าของที่ล็อกอินอยู่ ไม่ใช้ canUse() เพราะมันยอม session ทดลองที่ไม่มีเจ้าของด้วย
  */
@@ -1096,11 +1219,15 @@ function logWholeDeletion(
  *
  * client แบบไม่ผูก cookie ใช้กับงานที่ทำ "หลังตอบผู้ใช้ไปแล้ว" (after())
  * เพราะตอนนั้น request จบแล้ว อ่าน cookie ไม่ได้ และงานพวกนี้ไม่ต้องรู้ว่าใครเป็นคนทำ
- * ตารางใหม่เปิดให้ anon "เพิ่มแถว" ได้อย่างเดียว (ดู schema v3) จึงไม่ต้องใช้ service role
+ *
+ * ตั้งแต่ SQL v13 คนนอกเพิ่มแถวในตารางพวกนี้เองไม่ได้แล้ว (เดิมใครก็ยัดหลักฐานการลบปลอมได้) จึงเขียนด้วยกุญแจเซิร์ฟเวอร์
+ * ยังไม่ได้ตั้ง service key → ถอยไปใช้ anon (ใช้ได้จนกว่าจะรัน v13)
  */
 let plainClient: SupabaseClient | null = null;
 function plain(): SupabaseClient | null {
   if (!hasSupabase()) return null;
+  const svc = supabaseAdmin();
+  if (svc) return svc;
   plainClient ??= createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -1154,7 +1281,7 @@ export function track(
       return;
     }
     if (!region && sessionId) {
-      const { data } = await (supabaseAdmin() ?? client)
+      const { data } = await client
         .from("sessions")
         .select("region")
         .eq("id", sessionId)
@@ -1166,6 +1293,29 @@ export function track(
       .insert({ type, session_id: sessionId, region, meta: opts.meta ?? {} });
     if (error) throw new Error(error.message);
   });
+}
+
+/**
+ * บัญชีนี้เรียก AI ไปแล้วกี่ครั้งใน 24 ชั่วโมง
+ * นับจากฐานข้อมูล เพราะตัวนับใน lib/rate-limit.ts แยกกันต่อเครื่องและหายเมื่อเริ่มใหม่ กันบิลค่า AI ไม่อยู่
+ * ponytail: ดูแค่ผู้เล่า 100 คนล่าสุดของบัญชี (รหัสต้องใส่ใน URL ของคำถาม) · ไม่นับการช่วยคิดคำถาม ซึ่งถูกมาก
+ * และลบผู้เล่าแล้วเลขของท่านหายไปด้วย · เพดานเงินจริงต้องตั้งงบที่ Google
+ */
+export async function aiCallsToday(): Promise<number> {
+  const uid = await currentUserId();
+  if (!uid) return 0;
+  const types = ["clip_submitted", "compose_ok", "compose_fail"];
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const ids = (await listSessionsOfUser(uid)).slice(0, 100).map((s) => s.id);
+  const client = await fam();
+  if (!client) return mem.events.filter((e) => types.includes(e.type) && ids.includes(e.sessionId ?? "") && e.createdAt >= since).length;
+  const { count } = await client
+    .from("events")
+    .select("id", { count: "exact", head: true })
+    .in("type", types)
+    .in("session_id", ids)
+    .gte("created_at", since);
+  return count ?? 0;
 }
 
 /** การแก้ย่อหน้าของครอบครัว 1 ครั้ง — ข้อความเก็บเฉพาะเมื่อยอมให้วิจัย (ผู้เรียกตัดสิน) */
@@ -1424,7 +1574,8 @@ const toAdminSession = (s: {
   region: s.region ?? null,
   visitFrequency: s.visitFrequency ?? null,
   relationCategory: relationCategory(s.relation),
-  topic: s.topic,
+  // ชื่อเรื่องที่ครอบครัวตั้งเองมีชื่อคนได้ หน้าแอดมินและไฟล์ส่งออกจึงเห็นแค่ว่า "ตั้งเอง"
+  topic: !s.topic || /^[a-z]{1,20}$/.test(s.topic) ? s.topic : "own",
   hasConsent: Boolean(s.consentAudioUrl) || s.consentMethod === "written",
   consentMethod: s.consentAudioUrl
     ? "voice"
@@ -1892,6 +2043,14 @@ export async function adminSessionDetail(
     ]);
     clips = (a.data ?? []).map(toClip);
     chapters = (b.data ?? []).map(toChapter);
+    // ลิงก์อายุ 1 ชั่วโมง ออกให้หลังบันทึกการเข้าถึงแล้วเท่านั้น หมดอายุแล้วเปิดหน้าใหม่ = ถูกบันทึกอีกครั้ง
+    clips = await Promise.all(
+      clips.map(async (x) => {
+        const path = audioPath(x.audioUrl);
+        const link = path && (await c.storage.from(AUDIO_BUCKET).createSignedUrl(path, 3600)).data?.signedUrl;
+        return { ...x, audioUrl: link || "" };
+      }),
+    );
   }
   return {
     session: toAdminSession(raw),
@@ -1944,14 +2103,20 @@ export async function adminConsentedTranscripts(admin: Admin): Promise<
       clips.push(...(data ?? []).map(toClip));
     }
   }
-  return clips.map((x) => ({
-    sessionId: x.sessionId,
-    topic: ok.get(x.sessionId)?.topic ?? "",
-    region: ok.get(x.sessionId)?.region ?? null,
-    question: x.question,
-    transcript: x.transcript,
-    durationMs: x.durationMs,
-  }));
+  const names = new Map<string, string>();
+  if (!c) for (const s of mem.sessions) names.set(s.id, s.elderName);
+  else for (const d of await readAll(c, "sessions", "id,elder_name")) names.set(d.id as string, d.elder_name as string);
+  return clips.map((x) => {
+    const hide = nameHider(names.get(x.sessionId) ?? "");
+    return {
+      sessionId: x.sessionId,
+      topic: ok.get(x.sessionId)?.topic ?? "",
+      region: ok.get(x.sessionId)?.region ?? null,
+      question: hide(x.question),
+      transcript: hide(x.transcript),
+      durationMs: x.durationMs,
+    };
+  });
 }
 
 /* ── ความเป็นส่วนตัว ── */
@@ -2013,15 +2178,20 @@ export async function adminRevokeShareToken(
   if (!c) {
     const ch = mem.chapters.find((x) => x.shareToken === token);
     const s = mem.sessions.find((x) => x.bookToken === token);
+    if (!ch && !s) return false;
+    await logAccess(admin, ch?.sessionId ?? s!.id, "ยกเลิกลิงก์หนังสือ");
     if (ch) ch.shareToken = newToken();
     if (s) s.bookToken = newToken();
-    return Boolean(ch || s);
+    return true;
   }
   // ลิงก์เป็นได้ทั้งเล่มรวมและรายบท
-  for (const [table, column] of [["chapters", "share_token"], ["sessions", "book_token"]] as const) {
-    const { data, error } = await c.from(table).update({ [column]: newToken() }).eq(column, token).select("id");
+  for (const [table, column, id] of [["chapters", "share_token", "session_id"], ["sessions", "book_token", "id"]] as const) {
+    const { data, error } = await c.from(table).update({ [column]: newToken() }).eq(column, token).select(id);
     if (error) throw new Error(error.message);
-    if (data?.length) return true;
+    if (data?.length) {
+      await logAccess(admin, (data[0] as Record<string, string>)[id], "ยกเลิกลิงก์หนังสือ");
+      return true;
+    }
   }
   return false;
 }

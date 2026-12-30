@@ -81,6 +81,9 @@ const usage = (res: Usage, model: string): AiMeta => ({
  * ทั้งหมดต้องจบภายในเพดาน 45 วินาทีที่ route ตั้งไว้
  */
 
+/** เสียง 5 นาทีหรือบทยาว ๆ ใช้ไม่ถึงครึ่ง · กันโมเดลวนพิมพ์คำเดิมจนเต็มเพดาน 65,000 ซึ่งคิดเงินทุกคำ */
+const MAX_OUT = 16_384;
+
 export type Candidate = { model: string; thinking: boolean };
 
 /**
@@ -208,6 +211,7 @@ export async function analyzeAudio(
       // จนช้าถึง 4 นาทีตอนเจอเสียงที่ฟังไม่ออก (วัดจริงแล้ว)
       // ⚠️ ส่งเฉพาะโมเดลที่รองรับ — ตระกูล lite จะตอบ 400 ถ้าส่งไปด้วย
       ...(c.thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      maxOutputTokens: MAX_OUT,
       responseMimeType: "application/json",
       responseSchema: ANALYZE_SCHEMA,
     },
@@ -300,6 +304,7 @@ export async function composeChapter(
     contents: COMPOSE_PROMPT(title, elderName, talks),
     config: {
       temperature: 0.4,
+      maxOutputTokens: MAX_OUT,
       responseMimeType: "application/json",
       responseSchema: COMPOSE_SCHEMA,
     },

@@ -8,6 +8,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, test, type APIRequestContext, type APIResponse } from "@playwright/test";
+import { nameHider, toCsv } from "../lib/analytics";
 import { safeNext } from "../lib/chrome";
 import { CONSENT_VERSION } from "../lib/consent";
 
@@ -556,6 +557,183 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
     const html = await read(request.get(`/interview/${id}?title=${encodeURIComponent("<script>x</script>บวช")}`, A));
     expect(html).not.toContain("<script>x");
     expect(html).toContain("บวช");
+  });
+});
+
+/* ───────── ช่องโหว่ที่ปิดตอนตรวจความปลอดภัย ธ.ค. 2569 ───────── */
+
+test.describe("ปิดช่องโหว่", () => {
+  const AUDIO = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.from(Array.from({ length: 300 }, (_, i) => i % 251)) };
+
+  /** ผู้เล่าหนึ่งคนของบัญชีนี้ พร้อมตัวช่วยเล่าและทำบท */
+  async function family(request: APIRequestContext, email: string, over: Record<string, string> = {}) {
+    const me = as(email);
+    const f = { elderName: "ยายบัวลอยลับ", relation: "ยาย", topic: "childhood", ...signed(), ...over };
+    const s = (await (await request.post("/api/session", { ...me, multipart: f })).json()).session as { id: string; bookToken: string };
+    return {
+      me,
+      ...s,
+      talk: async (question: string, topic: string) =>
+        (await (await request.post("/api/analyze", { ...me, multipart: { audio: AUDIO, question, topic, sessionId: s.id, durationMs: "60000" } })).json())
+          .clip as { id: string; audioUrl: string; transcript: string; claims: { id: string; quote: string }[] },
+      compose: async (title: string) =>
+        (await (await request.post("/api/compose", { ...me, data: { sessionId: s.id, title } })).json()).chapter as {
+          id: string;
+          paragraphs: { id: string; text: string; claimIds: string[]; flags: string[] }[];
+        },
+      patch: (data: object, who: object = me) => request.patch("/api/chapter", { ...who, data }),
+    };
+  }
+
+  test("เสียงเปิดได้เฉพาะเจ้าของกับคนที่ถือลิงก์ที่ยังใช้ได้ และเฉพาะเรื่องที่อยู่ในเล่ม", async ({ request }) => {
+    const a = await family(request, "audio-a@test.local");
+    const open = await a.talk("คำถามในเล่ม", "บทเปิด");
+    const done = await a.compose("บทเปิด");
+    await a.patch({ chapterId: done.id, approved: true });
+    const secret = await a.talk("คำถามที่ยังไม่ลงเล่ม", "บทลับ");
+    await a.compose("บทลับ");
+
+    const get = (id: string, who: object = as(null), t?: string, range?: string) => {
+      const { headers = {} } = who as { headers?: Record<string, string> };
+      return request.get(`/api/audio/${id}${t === undefined ? "" : `?t=${t}`}`, { headers: { ...headers, ...(range ? { range } : {}) } });
+    };
+    const code = async (...x: Parameters<typeof get>) => (await get(...x)).status();
+
+    // หน้าหนังสือไม่มีที่อยู่ไฟล์จริง มีแต่ทางที่ตรวจสิทธิ์ทุกครั้ง
+    const html = await read(request.get(`/book/${a.bookToken}`));
+    expect(html).toContain(`/api/audio/${open.id}?t=${a.bookToken}`);
+    for (const raw of ["data:audio", "/object/public/", "/object/sign/"]) expect(html).not.toContain(raw);
+    expect(open.audioUrl).toBe(`/api/audio/${open.id}`);
+
+    const whole = await get(open.id, as(null), a.bookToken);
+    expect(whole.status()).toBe(200);
+    expect(whole.headers()["content-type"]).toBe("audio/webm");
+    expect(whole.headers()["cache-control"]).toContain("private");
+    expect(await whole.body()).toEqual(AUDIO.buffer);
+    // iPhone ขอทีละช่วง ถ้าไม่ได้ 206 จะไม่เล่นเลย และเลื่อนฟังกลางเรื่องไม่ได้
+    const part = await get(open.id, as(null), a.bookToken, "bytes=100-109");
+    expect(part.status()).toBe(206);
+    expect(part.headers()["content-range"]).toBe("bytes 100-109/300");
+    expect(await part.body()).toEqual(AUDIO.buffer.subarray(100, 110));
+    expect(await code(open.id, as(null), a.bookToken, "bytes=900-")).toBe(416);
+
+    expect(await code(open.id, a.me)).toBe(200);
+    expect(await code(secret.id, a.me)).toBe(200);
+    const B = as("audio-b@test.local");
+    for (const who of [B, as(null)]) {
+      expect(await code(open.id, who), "ไม่มีรหัสลิงก์").toBe(404);
+      expect(await code(open.id, who, "0123456789abcdef"), "รหัสมั่ว").toBe(404);
+      expect(await code(secret.id, who, a.bookToken), "เรื่องที่ไม่ได้ลงเล่ม").toBe(404);
+    }
+
+    // เอาเรื่องออกจากเล่มในหน้าจัดเล่ม เสียงต้องออกตาม แต่เจ้าของยังฟังได้ทุกเรื่อง
+    const refs = [...(await read(request.get(`/cover/${a.id}/edit`, a.me))).matchAll(/\\"ref\\":\\"([^\\"]+)/g)].map((m) => m[1]);
+    expect(refs.length).toBeGreaterThan(0);
+    const arrange = (rev: number, known: string[]) =>
+      request.put("/api/book/design", {
+        ...a.me,
+        data: { sessionId: a.id, rev, design: { v: 1, known, pages: [{ id: "p1", bg: "paper", items: [{ id: "t1", kind: "text", text: "ปก", w: 300, h: 40 }] }] } },
+      });
+    expect((await arrange(0, refs)).status()).toBe(200);
+    expect(await code(open.id, as(null), a.bookToken), "เอาออกจากเล่มแล้ว").toBe(404);
+    expect(await code(open.id, a.me, a.bookToken)).toBe(200);
+    expect((await arrange(1, [])).status()).toBe(200);
+    expect(await code(open.id, as(null), a.bookToken)).toBe(200);
+
+    // ยกเลิกลิงก์แล้วขอเสียงไม่ได้ทันที
+    expect((await request.delete("/api/book", { ...a.me, data: { sessionId: a.id } })).status()).toBe(200);
+    expect(await code(open.id, as(null), a.bookToken), "ยกเลิกลิงก์แล้ว").toBe(404);
+    expect(await code(open.id, a.me)).toBe(200);
+  });
+
+  test("ปุ่มลืมลบคำของท่านจากทุกบท ไม่ใช่แค่บทที่เปิดอยู่", async ({ request }) => {
+    const a = await family(request, "forget-a@test.local");
+    const clip = await a.talk("เรื่องที่อยากลืม", "บทเดียวกัน");
+    const first = await a.compose("บทเดียวกัน");
+    await a.patch({ chapterId: first.id, approved: true });
+    // ยืนยันแล้วเรียบเรียงใหม่ = ได้อีกบทจากถ้อยคำชุดเดียวกัน
+    const second = await a.compose("บทเดียวกัน");
+    expect(second.id).not.toBe(first.id);
+    const text = first.paragraphs[0].text.slice(0, 20);
+    const shared = async () => (await read(request.get(`/book/${a.bookToken}`))).includes(text);
+    expect(await shared()).toBe(true);
+
+    const gone = await (await request.post("/api/forget", { ...a.me, data: { clipId: clip.id, sessionId: a.id, chapterId: second.id } })).json();
+    expect(gone.chapter.id).toBe(second.id);
+    expect(gone.removedParagraphs).toBe(first.paragraphs.length + second.paragraphs.length);
+    expect(await shared()).toBe(false);
+    expect((await request.get(`/api/audio/${clip.id}`, a.me)).status()).toBe(404);
+  });
+
+  test("หน้าตรวจแก้ได้แค่คำ ปลอมที่มาของเสียงหรือยัดข้อความก้อนใหญ่ไม่ได้", async ({ request }) => {
+    const a = await family(request, "edit-a@test.local");
+    await a.talk("คำถาม", "บทแก้");
+    const ch = await a.compose("บทแก้");
+    const [p, ...rest] = ch.paragraphs;
+    const save = (paragraphs: unknown, who?: object) => a.patch({ chapterId: ch.id, paragraphs }, who);
+    expect((await save([{ ...p, text: "x" }], as("edit-b@test.local"))).status()).toBe(404);
+    expect((await save([{ id: "ไม่มีจริง", text: "แต่งเอง", claimIds: p.claimIds, flags: [] }])).status()).toBe(400);
+    expect((await save([p, p])).status(), "ย่อหน้าซ้ำ").toBe(400);
+    expect((await save([{ ...p, text: "ก".repeat(4001) }])).status()).toBe(400);
+    expect((await save("x")).status()).toBe(400);
+
+    const ok = (await (await save([{ ...p, text: "แก้คำแล้ว", claimIds: ["ปลอม"], extra: "x".repeat(50) }, ...rest])).json()).chapter as typeof ch;
+    expect(ok.paragraphs[0]).toEqual({ ...p, text: "แก้คำแล้ว" });
+    expect(ok.paragraphs.length).toBe(ch.paragraphs.length);
+    const long = await (await a.patch({ chapterId: ch.id, title: `<b>${"ก".repeat(500)}` })).json();
+    expect(long.chapter.title.length).toBeLessThanOrEqual(60);
+    expect(long.chapter.title).not.toContain("<");
+  });
+
+  test("คู่คำถิ่นผูกกับเสียงได้ต่อเมื่อผู้เล่าเซ็นยอมไว้ หลานติ๊กแทนไม่ได้", async ({ request }) => {
+    for (const agreed of [false, true]) {
+      const a = await family(request, `dialect-${agreed}@test.local`, agreed ? { audioTrainingConsent: "1" } : {});
+      const clip = await a.talk("คำถาม", "บท");
+      const send = (who: object) => request.post("/api/correct", { ...who, data: { asrText: "บ่ฮู้", humanText: "บ่ฮู้จัก", clipId: clip.id, optIn: true } });
+      expect((await (await send(a.me)).json()).linkedToAudio).toBe(agreed);
+      expect((await send(as("dialect-b@test.local"))).ok(), "คลิปของบ้านอื่น").toBe(false);
+    }
+  });
+
+  test("ไฟล์ส่งออกและหน้าแอดมินไม่มีชื่อท่านที่ซ่อนอยู่ในคำถามหรือชื่อเรื่อง", async ({ request }) => {
+    const a = await family(request, "export-a@test.local", { researchConsent: "1", topic: "ตอนบัวลอยลับไปเมืองนอก" });
+    await a.talk("ยายบัวลอยลับเกิดที่ไหนคะ แล้วใครเรียกว่าบัวลอยลับ", "บท");
+    const csv = await read(request.get("/api/admin/export?kind=transcripts", as(ADMIN)));
+    expect(csv).toContain("[ชื่อผู้เล่า]เกิดที่ไหนคะ");
+    const seen = [csv, await read(request.get("/api/admin/export?kind=sessions", as(ADMIN))), await read(request.get("/admin/research", as(ADMIN)))];
+    for (const body of seen) expect(body).not.toContain("บัวลอยลับ");
+
+    expect(nameHider("ยายดี")("ยายดีเป็นคนดี")).toBe("[ชื่อผู้เล่า]เป็นคนดี");
+    expect(nameHider("ยาย")("ยายเล่าให้ฟัง")).toBe("ยายเล่าให้ฟัง");
+    // Excel รันเซลล์ที่ขึ้นต้นด้วยอักขระพวกนี้เป็นสูตร
+    for (const x of ["=", "+", "-", "@", "\t=", "\r="]) expect(toCsv(["a"], [[`${x}1`]])).toMatch(/\r\n"?'/);
+  });
+
+  test("ปลอม IP ให้พ้นเพดานความถี่ไม่ได้", async ({ request }) => {
+    const ask = async (n: number) =>
+      (await request.post("/api/help", { headers: { "cf-connecting-ip": `198.51.100.${n}`, "x-forwarded-for": "203.0.113.9" }, data: { q: "ส่งให้พี่น้องในไลน์ยังไง" } })).status();
+    for (let n = 0; n < 20; n++) expect(await ask(n)).toBe(200);
+    expect(await ask(99)).toBe(429);
+  });
+
+  test("รัน schema.sql จบไฟล์แล้ว ถังเสียงเป็นถังปิด และคนนอกเขียนสถิติหรือหลักฐานการลบเองไม่ได้", () => {
+    // รันซ้ำทั้งไฟล์ได้เสมอ สิ่งที่มีผลคือคำสั่งสุดท้ายของแต่ละเรื่อง
+    const sql = readFileSync("supabase/schema.sql", "utf8").replace(/--.*$/gm, "").replace(/\s+/g, " ").toLowerCase().split(";");
+    const last = (what: RegExp) => sql.filter((q) => what.test(q)).at(-1) ?? "";
+    expect(last(/update storage\.buckets set public .*'clips'/)).toContain("public = false");
+    expect(sql.filter((q) => /buckets/.test(q) && /'clips'/.test(q) && /\btrue\b/.test(q))).toEqual([]);
+    for (const p of ["clips_public_read", "clips_anon_upload"]) expect(last(new RegExp(p))).toContain("drop policy");
+    for (const t of ["events", "paragraph_edits", "deletion_log", "feedback"]) {
+      expect(last(new RegExp(`(grant|revoke) .* on .*\\b${t}\\b`)), t).toContain("revoke all");
+      expect(last(new RegExp(`policy .*insert_only on ${t}\\b`)), t).toContain("drop policy");
+    }
+    expect(last(/on function owns_session/)).toContain("revoke all");
+  });
+
+  test("ทุกหน้ามีรายการที่อนุญาตให้โหลดและส่งข้อมูล (CSP)", async ({ request }) => {
+    const csp = (await request.get("/")).headers()["content-security-policy"];
+    for (const rule of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'self'"]) expect(csp).toContain(rule);
+    expect(csp.match(/connect-src ([^;]*)/)![1]).not.toContain("http");
   });
 });
 

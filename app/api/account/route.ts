@@ -9,6 +9,7 @@
 
 import { NextResponse } from "next/server";
 import { AVATAR_MAX_BYTES, deleteMyFamilyData, myProfile, updateMyProfile } from "@/lib/store";
+import { say } from "@/lib/guard";
 import { hit } from "@/lib/rate-limit";
 import { readImage } from "@/lib/image";
 import { isSpeaker } from "@/lib/speaker";
@@ -69,7 +70,8 @@ export async function POST(req: Request) {
   try {
     return NextResponse.json(await updateMyProfile(input));
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    console.error("[POST /api/account]", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: say(e) }, { status: 500 });
   }
 }
 

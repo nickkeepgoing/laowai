@@ -8,7 +8,7 @@
  *
  * ⚠️ ความเป็นส่วนตัวเป็นค่าตั้งต้น ไม่ใช่ตัวเลือก
  * เก็บเฉพาะ asrText → humanText + ภาค
- * clipId/spanStartMs เก็บต่อเมื่อ optIn === true เท่านั้น
+ * clipId/spanStartMs เก็บต่อเมื่อ optIn === true และผู้เล่าเซ็นยอมให้ใช้เสียงฝึก AI ไว้แล้ว (ตรวจใน saveCorrection)
  * (proposal เราประกาศว่าไม่เอาเสียงไปฝึกโมเดลโดยไม่มีความยินยอมแยก)
  *
  * body JSON: { asrText, humanText, region?, clipId?, spanStartMs?, optIn? }
@@ -16,13 +16,15 @@
  */
 
 import { NextResponse } from "next/server";
-import { guard } from "@/lib/guard";
+import { guard, say } from "@/lib/guard";
 import { countCorrections, saveCorrection } from "@/lib/store";
 import { normalizeThai } from "@/lib/verify";
 
+const REGIONS = ["central", "north", "northeast", "south"] as const;
+
 export async function POST(req: Request) {
   try {
-    const denied = await guard(req, "correct", 60, 10 * 60_000);
+    const denied = await guard(req, "correct", 60, 10 * 60_000, { login: true });
     if (denied) return denied;
     const body = await req.json();
     const asrText = String(body.asrText ?? "").trim();
@@ -43,23 +45,23 @@ export async function POST(req: Request) {
       return NextResponse.json({ saved: false, reason: "ข้อความยาวเกินกว่าจะเป็นคู่คำ" });
     }
 
-    await saveCorrection({
+    const saved = await saveCorrection({
       asrText,
       humanText,
-      region: body.region,
+      region: REGIONS.find((r) => r === body.region),
       // ⬇️ จุดบังคับเรื่องความยินยอม
-      clipId: optIn ? (body.clipId ?? null) : null,
-      spanStartMs: optIn ? (body.spanStartMs ?? null) : null,
+      clipId: optIn && body.clipId ? String(body.clipId) : null,
+      spanStartMs: optIn && Number.isInteger(body.spanStartMs) ? body.spanStartMs : null,
     });
 
     return NextResponse.json({
       saved: true,
       totalPairs: await countCorrections(),
-      linkedToAudio: optIn,
+      linkedToAudio: Boolean(saved.clipId),
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
     console.error("[/api/correct]", msg);
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: say(e) }, { status: 500 });
   }
 }

@@ -3,7 +3,7 @@
  *
  * รวม claim ที่ verified แล้วของทั้งหัวข้อ → เรียบเรียงเป็นบทหนังสือ
  *
- * body JSON: { sessionId, title, elderName? }
+ * body JSON: { sessionId, title }
  * คืน: { chapter, verifiedParagraphs, totalParagraphs, claimsUsed, mode }
  *
  * verifiedParagraphs/totalParagraphs คือตัวเลขที่เอาไปพูดบนเวที
@@ -12,9 +12,9 @@
 
 import { NextResponse } from "next/server";
 import { composeChapter } from "@/lib/gemini";
-import { listChaptersOfSession, listClips, listTopics, saveChapter, track, updateChapter } from "@/lib/store";
+import { getSession, listChaptersOfSession, listClips, listTopics, saveChapter, track, updateChapter } from "@/lib/store";
 import { cleanTitle, clipsForTopic } from "@/lib/journey";
-import { guard } from "@/lib/guard";
+import { aiQuota, guard, say } from "@/lib/guard";
 import { errorCode } from "@/lib/analytics";
 import type { AiMeta } from "@/lib/gemini";
 import { indexClaims, verifyChapter, verifyParagraph } from "@/lib/verify";
@@ -26,17 +26,18 @@ export async function POST(req: Request) {
   const started = Date.now();
   let sid: string | null = null;
   try {
-    const denied = await guard(req, "compose", 12, 10 * 60_000, { login: true });
+    const denied = (await guard(req, "compose", 12, 10 * 60_000, { login: true })) ?? (await aiQuota());
     if (denied) return denied;
     const body = await req.json();
-    const { sessionId, elderName } = body;
+    const { sessionId } = body;
     const title = cleanTitle(body.title);
     sid = sessionId ? String(sessionId) : null;
     if (!sessionId || !title) {
       return NextResponse.json({ error: "ต้องระบุ sessionId และ title" }, { status: 400 });
     }
 
-    const [all, chapters, topics] = await Promise.all([
+    const [session, all, chapters, topics] = await Promise.all([
+      getSession(String(sessionId)),
       listClips(String(sessionId)),
       listChaptersOfSession(String(sessionId)),
       listTopics(),
@@ -62,7 +63,8 @@ export async function POST(req: Request) {
 
     let meta: AiMeta | null = null;
     const { paragraphs: drafted, quoteId } = await withTimeout(
-      composeChapter(String(title), String(elderName ?? "ท่าน"), talks, (m) => (meta = m)),
+      // ชื่อท่านอ่านจากคลังเอง ข้อความที่ส่งมากับคำขอยาวเท่าไรก็ได้ และจะกลายเป็นส่วนหนึ่งของคำสั่ง AI
+      composeChapter(String(title), session?.elderName ?? "ท่าน", talks, (m) => (meta = m)),
       45_000,
       "การเรียบเรียงบท"
     );
@@ -125,6 +127,6 @@ export async function POST(req: Request) {
         { status: 504 }
       );
     }
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: say(e) }, { status: 500 });
   }
 }

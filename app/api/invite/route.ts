@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/supabase/server";
 import { acceptInvite } from "@/lib/store";
+import { say } from "@/lib/guard";
 import { hit } from "@/lib/rate-limit";
 
 /** มีไว้ให้ชุดทดสอบตรวจว่าไม่ล็อกอินแล้วได้ 401 */
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ok: true, role });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
+    console.error("[/api/invite]", e instanceof Error ? e.message : e);
+    return NextResponse.json({ error: say(e) }, { status: 500 });
   }
 }

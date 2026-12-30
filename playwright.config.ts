@@ -23,6 +23,8 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       ADMIN_EMAILS: "admin@test.local",
+      // เว็บจริงอยู่บน Vercel ซึ่งเชื่อหัวบอก IP คนละตัวกับ Cloudflare (lib/guard.ts)
+      VERCEL: "1",
       // ค่าว่างกันไม่ให้ .env.local ของเครื่องนั้นพาเทสต์ไปยิง Supabase/Gemini จริง
       SUPABASE_URL: "",
       NEXT_PUBLIC_SUPABASE_URL: "",

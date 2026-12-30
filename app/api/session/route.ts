@@ -16,7 +16,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { guard } from "@/lib/guard";
+import { guard, say } from "@/lib/guard";
 import { createSession, deleteMyFamilyData, myProfile, track, withdrawExtraConsent } from "@/lib/store";
 import { CONSENT_VERSION, consentDocument } from "@/lib/consent";
 import { readImage, type ImageBytes } from "@/lib/image";
@@ -115,7 +115,6 @@ export async function DELETE(req: Request) {
 }
 
 function fail(e: unknown) {
-  const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
-  console.error("[/api/session]", msg);
-  return NextResponse.json({ error: msg }, { status: 500 });
+  console.error("[/api/session]", e instanceof Error ? e.message : e);
+  return NextResponse.json({ error: say(e) }, { status: 500 });
 }

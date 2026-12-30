@@ -117,9 +117,10 @@ grant select, insert, update, delete on corrections to anon, authenticated;
 -- bucket แบบ public ให้สิทธิ์ "อ่าน" สาธารณะเท่านั้น
 -- การอัปโหลดยังต้องมี policy บน storage.objects ไม่งั้นจะอัปไม่ขึ้น
 -- ─────────────────────────────────────────────────────────────
+-- (ตอนนี้ถังเสียงเป็นถังปิดแล้ว ดูส่วน v13 · do nothing = รันไฟล์นี้ซ้ำแล้วไม่เผลอเปิดกลับเป็นสาธารณะ)
 insert into storage.buckets (id, name, public)
-values ('clips', 'clips', true)
-on conflict (id) do update set public = true;
+values ('clips', 'clips', false)
+on conflict (id) do nothing;
 
 drop policy if exists clips_public_read on storage.objects;
 drop policy if exists clips_anon_upload on storage.objects;
@@ -908,3 +909,30 @@ create table if not exists book_designs (
 alter table book_designs enable row level security;
 -- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
 revoke all on book_designs from anon, authenticated;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v13: ปิดถังเสียง + ปิดการเขียนตรงจากคนนอก (ตรวจความปลอดภัย ธ.ค. 2569)
+--
+-- ⚠️⚠️ ต้องรัน "หลัง" ขึ้นโค้ดชุดนี้แล้วเท่านั้น (ต่างจากส่วนอื่นที่ต้องรันก่อน)
+--   โค้ดเก่าให้เบราว์เซอร์เปิดไฟล์จากลิงก์สาธารณะ ปิดถังก่อนขึ้นโค้ด = กดฟังไม่ได้ทั้งเว็บจนกว่าโค้ดใหม่จะขึ้น
+--   โค้ดใหม่ทำงานได้ทั้งก่อนและหลังรันส่วนนี้ แต่ช่องโหว่ยังเปิดอยู่จนกว่าจะรัน
+-- ต้องมี SUPABASE_SERVICE_ROLE_KEY บน Vercel (มีอยู่แล้วถ้ารัน v9 แล้ว)
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม ไฟล์เสียงและแถวเก่าใช้ต่อได้เลย ไม่ต้องย้าย
+-- ถอยกลับ: update storage.buckets set public = true where id = 'clips';
+-- ═══════════════════════════════════════════════════════════════
+
+-- เดิมใครได้ลิงก์ไฟล์เสียงไปก็ฟังได้ตลอดไป แม้ครอบครัวยกเลิกลิงก์หนังสือแล้ว
+-- ตอนนี้เสียงออกทาง /api/audio ซึ่งตรวจสิทธิ์ทุกครั้ง · QR ที่พิมพ์แล้วชี้ไปหน้า /clip จึงใช้ได้เหมือนเดิม
+update storage.buckets set public = false where id = 'clips';
+
+-- เดิม anon key เพิ่มแถวได้ตรง ๆ จึงยัดหลักฐานการลบ สถิติ และความเห็นปลอมได้ไม่จำกัด
+-- ตอนนี้เซิร์ฟเวอร์เป็นคนเขียนด้วย service role
+revoke all on events, paragraph_edits, deletion_log, feedback, admin_access_log from anon, authenticated;
+drop policy if exists insert_only on events;
+drop policy if exists insert_only on paragraph_edits;
+drop policy if exists insert_only on deletion_log;
+drop policy if exists insert_only on feedback;
+
+-- ฟังก์ชันของ v8 ไม่มี policy ไหนใช้แล้วตั้งแต่ v9 แต่ยังเรียกผ่าน REST ถามได้ว่ารหัสผู้เล่านี้มีจริงไหม
+revoke all on function owns_session(uuid) from public, anon, authenticated;

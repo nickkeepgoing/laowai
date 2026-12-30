@@ -11,6 +11,7 @@
 
 import { NextResponse } from "next/server";
 import { DEV_EMAIL_COOKIE, devIdentityAllowed } from "@/lib/admin";
+import { safeNext } from "@/lib/chrome";
 
 export async function GET(req: Request) {
   if (!devIdentityAllowed()) {
@@ -18,8 +19,7 @@ export async function GET(req: Request) {
   }
   const url = new URL(req.url);
   const email = (url.searchParams.get("email") ?? "").trim().toLowerCase();
-  const nextRaw = url.searchParams.get("next") ?? "/admin";
-  const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/admin";
+  const next = safeNext(url.searchParams.get("next") ?? "/admin");
 
   const res = NextResponse.redirect(new URL(next, url.origin));
   if (email) res.cookies.set(DEV_EMAIL_COOKIE, email, { httpOnly: true, sameSite: "lax", path: "/" });

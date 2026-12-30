@@ -204,7 +204,7 @@ export default function InterviewClient({
       const { chapter } = await postJson<{ chapter: Chapter }>("/api/compose", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: elder.id, title: topic.title, elderName: elder.name }),
+        body: JSON.stringify({ sessionId: elder.id, title: topic.title }),
       });
       router.push(`/review/${chapter.id}`);
     } catch (e) {

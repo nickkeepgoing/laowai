@@ -292,10 +292,22 @@ export function toCsv(
 ): string {
   const cell = (v: string | number | boolean | null | undefined) => {
     let s = v === null || v === undefined ? "" : String(v);
-    if (/^[=+\-@]/.test(s)) s = `'${s}`;
+    if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return "\uFEFF" + [columns, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+/**
+ * ปิดชื่อผู้เล่าในข้อความที่ส่งออกไปวิจัย ทั้งแบบที่ครอบครัวเรียก ("ยายสมจิต") และชื่อเปล่า ("สมจิต")
+ * ponytail: ปิดได้เฉพาะชื่อที่กรอกไว้ ชื่อคนอื่นที่ท่านเล่าถึงยังต้องให้คนตรวจ (หน้าส่งออกเตือนไว้แล้ว)
+ */
+export function nameHider(elderName: string): (text: string) => string {
+  const full = elderName.trim();
+  const bare = full.replace(/^(คุณ)?(ยาย|ตา|ย่า|ปู่|แม่|พ่อ|ป้า|ลุง|น้า|อา|ทวด)?\s*/, "");
+  // ชื่อสั้นมาก (เช่น "ดี") ไปชนคำทั่วไป จึงปิดเฉพาะตอนมีคำนำหน้า · ไม่มีชื่อเลย (แค่ "ยาย") ไม่ต้องปิด
+  const names = [bare && full, bare.length >= 3 && bare].filter((n): n is string => Boolean(n));
+  return (text) => names.reduce((t, n) => t.replaceAll(n, "[ชื่อผู้เล่า]"), text);
 }
 
 export const toJsonl = (rows: object[]): string => rows.map((r) => JSON.stringify(r)).join("\n") + "\n";

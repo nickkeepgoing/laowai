@@ -14,6 +14,7 @@
  * เราก็โกหกเขา และจะตอบกรรมการเรื่อง PDPA ไม่ได้
  *
  * body JSON: { clipId, sessionId, chapterId? }
+ * chapterId = บทที่เปิดอยู่ ใช้เลือกว่าจะส่งบทไหนกลับไปให้หน้าจอ · ย่อหน้าถูกลบจาก "ทุกบท" ของท่านเสมอ
  * คืน: { removedClaimIds, removedParagraphs, removedCorrections, chapter }
  */
 
@@ -21,16 +22,18 @@ import { NextResponse } from "next/server";
 import {
   deleteClip,
   deleteCorrectionsOfClip,
-  getChapter,
   currentUserId,
+  forgetParagraphs,
   listClips,
   saveDeletionLog,
   track,
-  updateChapter,
 } from "@/lib/store";
+import { guard, say } from "@/lib/guard";
 
 export async function POST(req: Request) {
   try {
+    const denied = await guard(req, "forget", 60, 10 * 60_000, { login: true });
+    if (denied) return denied;
     const { clipId, sessionId, chapterId } = await req.json();
     if (!clipId || !sessionId) {
       return NextResponse.json({ error: "ต้องระบุ clipId และ sessionId" }, { status: 400 });
@@ -44,24 +47,14 @@ export async function POST(req: Request) {
 
     const removedClaimIds = target.claims.map((c) => c.id);
 
+    // คำในหนังสือก่อน คลิปทีหลัง: พังกลางทางแล้วคลิปยังอยู่ ครอบครัวกดลบซ้ำได้จนหมดจริง
+    const { removed: removedParagraphs, chapters } = await forgetParagraphs(String(sessionId), removedClaimIds);
+    const chapter = chapters.find((c) => c.id === chapterId) ?? null;
+
     // ลบ correction ก่อนลบคลิป เพื่อให้นับจำนวนได้ในโหมด memory
     // (โหมด Supabase มี on delete cascade อยู่แล้ว แต่ลบตรง ๆ จะได้ตัวเลขกลับมารายงาน)
     const removedCorrections = await deleteCorrectionsOfClip(String(clipId));
     await deleteClip(String(clipId));
-
-    let removedParagraphs = 0;
-    let chapter = null;
-
-    if (chapterId) {
-      const ch = await getChapter(String(chapterId));
-      if (ch) {
-        const kept = ch.paragraphs.filter(
-          (p) => !p.claimIds.some((id) => removedClaimIds.includes(id))
-        );
-        removedParagraphs = ch.paragraphs.length - kept.length;
-        chapter = await updateChapter(ch.id, { paragraphs: kept });
-      }
-    }
 
     // หลักฐานว่าลบจริง (PDPA) — มีแค่จำนวน ห้ามใส่เนื้อหาที่เพิ่งลบเข้าไปเด็ดขาด
     saveDeletionLog({
@@ -86,6 +79,6 @@ export async function POST(req: Request) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : "เกิดข้อผิดพลาดที่ไม่รู้จัก";
     console.error("[/api/forget]", msg);
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: say(e) }, { status: 500 });
   }
 }

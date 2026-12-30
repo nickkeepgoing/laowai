@@ -21,7 +21,7 @@ import { analyzeAudio, knownFrom } from "@/lib/gemini";
 import { getSession, listClips, putAudio, saveClip, track } from "@/lib/store";
 import { cleanTitle } from "@/lib/journey";
 import { errorCode } from "@/lib/analytics";
-import { audioProblem, guard } from "@/lib/guard";
+import { aiQuota, audioProblem, guard, say } from "@/lib/guard";
 import { keepVerified } from "@/lib/verify";
 import { GEMINI_MODEL, hasGemini, runtimeMode, TimeoutError, withTimeout } from "@/lib/env";
 
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   let sessionId = "";
   let audioS = 0;
   try {
-    const denied = await guard(req, "analyze", 30, 10 * 60_000, { login: true });
+    const denied = (await guard(req, "analyze", 30, 10 * 60_000, { login: true })) ?? (await aiQuota());
     if (denied) return denied;
     const form = await req.formData();
     const audio = form.get("audio");
@@ -72,7 +72,6 @@ export async function POST(req: Request) {
     track("clip_submitted", { sessionId, meta: { audio_s: audioS } });
     track("question_asked", { sessionId, meta: { source, question_id: questionId } });
 
-    const audioUrl = await putAudio(audio, `clip-${Date.now()}.webm`);
     // ตัดจบเองที่ 45 วินาที ก่อนที่ Vercel จะตัดแล้วตอบเป็น HTML แทน JSON
     const result = await withTimeout(
       analyzeAudio(audio, question, durationMs, knownFrom(await listClips(sessionId))),
@@ -96,10 +95,12 @@ export async function POST(req: Request) {
     // claim ที่ตรวจไม่ผ่านถูกคัดทิ้งตรงนี้ ไม่ให้ไหลเข้าขั้นเรียบเรียง
     const { kept, dropped } = keepVerified(scoped);
 
+    // เก็บไฟล์หลัง AI ถอดเสียงสำเร็จแล้วเท่านั้น — เก็บก่อนแล้ว AI ล้ม ไฟล์จะค้างในถังโดยไม่มีแถวไหนชี้ถึง
+    // ครอบครัวกด "ลบทั้งหมด" ก็ลบไม่เจอ (เสียงต้นฉบับยังอยู่ในเครื่องของหลานจนกว่าจะส่งสำเร็จ)
     const clip = await saveClip({
       sessionId,
       question,
-      audioUrl,
+      audioUrl: await putAudio(audio, "clip.webm"),
       durationMs,
       transcript: result.transcript,
       claims: kept,
@@ -142,6 +143,6 @@ export async function POST(req: Request) {
         { status: 504 }
       );
     }
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: say(e) }, { status: 500 });
   }
 }
