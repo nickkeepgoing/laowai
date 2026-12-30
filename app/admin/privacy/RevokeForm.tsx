@@ -22,7 +22,7 @@ export default function RevokeForm() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error ?? "เพิกถอนไม่สำเร็จ");
-      setMsg({ ok: true, text: "เพิกถอนแล้ว ลิงก์และ QR เดิมใช้ไม่ได้ ครอบครัวจะเห็นลิงก์ใหม่ในหน้าตรวจบทของตัวเอง" });
+      setMsg({ ok: true, text: "เพิกถอนแล้ว ลิงก์และ QR เดิมใช้ไม่ได้ ครอบครัวเปิดหนังสือแล้วกดแชร์จะได้ลิงก์ใหม่" });
       setLink("");
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : "เพิกถอนไม่สำเร็จ" });

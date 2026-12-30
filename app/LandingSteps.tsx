@@ -1,6 +1,8 @@
-import { Camera, Check, Pause, Pencil, Play, Printer, Send, TriangleAlert, X } from "lucide-react";
+import { Camera, Check, ImagePlus, Pause, Pencil, Play, TriangleAlert, X } from "lucide-react";
 import clsx from "clsx";
+import { QRCodeSVG } from "qrcode.react";
 import { mo, Phrases } from "@/components/layout";
+import { SITE_URL } from "@/lib/env";
 
 /**
  * ทำอะไรได้บ้าง — หนึ่งกรอบต่อหนึ่งความสามารถ ฝั่งหนึ่งเป็นคำกับภาพถ่าย อีกฝั่งเป็นหน้าจอจริงของแอป
@@ -125,10 +127,13 @@ function Review() {
         <p>บ้านหลังแรกของยายอยู่ริมคลอง เป็นเรือนไม้ใต้ถุนสูง</p>
         <p className="mt-3 flex flex-wrap gap-2.5 font-sans text-[17px] leading-normal">
           <span className="btn-warm flex items-center gap-2 rounded-xl px-4 py-2 font-medium">
-            <Play size={16} fill="currentColor" /> ฟังเสียงท่าน
+            <Play size={16} fill="currentColor" /> ฟัง
           </span>
           <span className="flex items-center gap-2 rounded-xl border border-paper-400 bg-paper-50 px-4 py-2">
             <Pencil size={16} /> แก้
+          </span>
+          <span className="flex items-center gap-2 rounded-xl border border-paper-400 bg-paper-50 px-4 py-2">
+            <ImagePlus size={17} /> ใส่รูป
           </span>
         </p>
       </div>
@@ -148,25 +153,33 @@ function Review() {
 function Book() {
   return (
     <>
-      <p className="text-center font-book text-[1.6rem] font-bold">วัยเด็กริมคลอง</p>
-      <div className="mt-4 space-y-4 font-book text-[1.2rem] leading-loose">
-        {["บ้านหลังแรกของยายอยู่ริมคลอง เป็นเรือนไม้ใต้ถุนสูง", "ยายตื่นตีห้าทุกวัน ไปช่วยแม่หาบขนมไปขาย"].map((t, i) => (
-          <p key={t} className="mo-fade flex gap-3.5" style={{ "--gap": "0.6s", ...mo(i, 0.7) } as React.CSSProperties}>
-            <span className="btn-warm mo-pop mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full">
-              <Play size={16} fill="currentColor" className="ml-0.5" />
-            </span>
-            <span>{t}</span>
-          </p>
-        ))}
+      <div className="flex items-center gap-4">
+        <p className="min-w-0 flex-1 leading-snug font-semibold text-gold-600">
+          <Phrases>บ้านตอนเด็กของยาย อยู่แถวไหนคะ</Phrases>
+          <span className="block text-base font-normal text-earth-700">ฟังท่านเล่า 0:40</span>
+        </p>
+        <span className="btn-warm mo-pop grid h-14 w-14 shrink-0 place-items-center rounded-full" style={mo(0, 0.5)}>
+          <Play size={21} fill="currentColor" className="ml-0.5" />
+        </span>
       </div>
-      <p className="mt-6 grid grid-cols-2 gap-2.5 border-t border-paper-300 pt-5 text-[17px]">
-        <span className="flex items-center justify-center gap-2 rounded-xl border border-paper-400 py-2.5">
-          <Send size={17} /> ส่งให้พี่น้อง
-        </span>
-        <span className="flex items-center justify-center gap-2 rounded-xl border border-paper-400 py-2.5">
-          <Printer size={17} /> สั่งพิมพ์
-        </span>
-      </p>
+      <div className="mt-3 font-book text-[1.2rem] leading-[1.85]">
+        {/* สีทองเดียวกับในเล่ม ไม่ใช่สีเตือนของหน้าอ่านทวน */}
+        <p className="mo-sweep -mx-2 rounded-lg px-2" style={{ "--color-warn-200": "#f8e7bf", ...mo(0, 1) } as React.CSSProperties}>
+          บ้านหลังแรกของยายอยู่ริมคลอง เป็นเรือนไม้ใต้ถุนสูง
+        </p>
+        <p className="mt-1.5">ไปโรงเรียนต้องพายเรือสามสิบนาที</p>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/img/floating-market.webp" alt="" loading="lazy" className="mt-3 aspect-[5/3] w-full rounded-lg object-cover object-[50%_28%]" />
+      <p className="mt-2 text-base text-earth-700">เรือพายในคลอง แบบเดียวกับที่ยายนั่งไปโรงเรียน</p>
+      <div className="mt-4 flex items-center gap-4 border-t border-paper-300 pt-4 text-[17px] leading-snug">
+        {/* ใช้ได้จริง เปิดเรื่องแรกของเล่มตัวอย่าง */}
+        <QRCodeSVG value={`${SITE_URL}/clip/demo-token-7f3a9c2e`} size={92} level="M" marginSize={0} fgColor="#1d160d" className="shrink-0" />
+        <p>
+          <b className="block font-semibold">เล่มที่พิมพ์ก็ฟังได้</b>
+          ส่องลายข้างเรื่องด้วยกล้องมือถือ แล้วกดฟัง
+        </p>
+      </div>
     </>
   );
 }
@@ -200,8 +213,8 @@ const ROWS = [
     img: "grandma-boy.jpg",
     alt: "คุณยายอยู่กับหลานชาย",
     pos: "50% 30%",
-    title: "หนังสือที่กดฟังเสียงท่านได้",
-    text: "เปิดอ่านบนมือถือ ส่งลิงก์ให้ทั้งบ้าน หรือพิมพ์เก็บเป็นเล่ม",
+    title: "หนังสือที่มีทั้งรูปและเสียงของท่าน",
+    text: "ใส่รูปของครอบครัวได้ เปิดอ่านบนมือถือ ส่งลิงก์ให้ทั้งบ้าน หรือพิมพ์เก็บเป็นเล่ม",
     Screen: Book,
   },
 ];

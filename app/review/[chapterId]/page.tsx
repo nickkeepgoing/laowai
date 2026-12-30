@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getChapter, getSession, listChaptersOfSession, listClips, listTopics } from "@/lib/store";
+import { getChapter, getSession, listChaptersOfSession, listClips, listPhotos, listTopics } from "@/lib/store";
 import { clipsForTopic } from "@/lib/journey";
 import ReviewClient from "./ReviewClient";
 
@@ -28,11 +28,12 @@ export default async function ReviewPage({
     );
   }
 
-  const [clips, session, topics, chapters] = await Promise.all([
+  const [clips, session, topics, chapters, photos] = await Promise.all([
     listClips(chapter.sessionId),
     getSession(chapter.sessionId),
     listTopics(),
     listChaptersOfSession(chapter.sessionId),
+    listPhotos(chapter.sessionId),
   ]);
 
   return (
@@ -42,6 +43,8 @@ export default async function ReviewPage({
       clips={clipsForTopic(clips, chapter.title, topics, chapters)}
       elderName={session?.elderName ?? "ท่าน"}
       region={session?.region}
+      bookToken={session?.bookToken ?? chapter.shareToken}
+      photos={photos.filter((p) => p.clipId)}
     />
   );
 }

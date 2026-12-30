@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, Check, ChevronRight, ClipboardCheck, FileSignature, Mic, Plus, UserPlus } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ChevronRight, ClipboardCheck, FileSignature, ImagePlus, Mic, Plus, UserPlus } from "lucide-react";
 import { Suspense } from "react";
 import clsx from "clsx";
 import { HOME_GRID, Page, Panel, Phrases } from "@/components/layout";
 import FeedbackBox from "@/components/FeedbackBox";
 import { HomeBodySkeleton } from "@/components/skeletons";
 import { currentUser } from "@/lib/supabase/server";
-import { listChaptersOfUser, listClipsOfSessions, listSessionsOfUser, listTopics, myProfile } from "@/lib/store";
+import { listChaptersOfUser, listClipsOfSessions, listCovers, listSessionsOfUser, listTopics, myProfile } from "@/lib/store";
 import { DEMO_BOOK } from "@/lib/chrome";
 import type { Chapter, Clip, Session, Topic } from "@/lib/types";
 import { nextStep, type NextStep } from "@/lib/journey";
-import RevokeLink from "./RevokeLink";
+import BookCover from "@/components/BookCover";
 import TopicIcon from "@/components/TopicIcon";
 import { inputClass } from "@/components/ui";
 
@@ -78,7 +78,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             />
             <TopicsPanel title="เลือกเรื่องที่อยากฟัง" topics={topics} base="/interview/new" />
           </div>
-          <BooksPanel chapters={[]} sessions={[]} topics={topics} />
+          <BooksPanel chapters={[]} sessions={[]} covers={{}} />
         </div>
       ) : (
         <Suspense fallback={<HomeBodySkeleton />}>
@@ -104,9 +104,11 @@ async function LibraryBody({
   topics: Topic[];
   who?: string | string[];
 }) {
-  const [chapters, allClips] = await Promise.all([
+  const ids = sessions.map((s) => s.id);
+  const [chapters, allClips, covers] = await Promise.all([
     listChaptersOfUser(userId),
-    listClipsOfSessions(sessions.map((s) => s.id)),
+    listClipsOfSessions(ids),
+    listCovers(ids),
   ]);
 
   // คนที่คุยด้วยล่าสุดขึ้นก่อน — เปิดหน้ามาเจองานของท่านนั้นเลย
@@ -183,7 +185,7 @@ async function LibraryBody({
           />
         </div>
         <div className="flex flex-col gap-5 lg:gap-6">
-          <BooksPanel chapters={chapters} sessions={sessions} topics={topics} />
+          <BooksPanel chapters={chapters} sessions={elders} covers={covers} />
           {/* เฉพาะคนที่ใช้ไปแล้วอย่างน้อยหนึ่งเรื่อง คนที่ยังไม่เคยใช้ไม่มีอะไรให้ติ */}
           <FeedbackBox page="library" folded />
         </div>
@@ -335,64 +337,62 @@ function TopicLink({
   );
 }
 
-/** หนังสือของทุกท่านในบ้าน ไม่เปลี่ยนตามผู้เล่าที่เลือก เพราะแท็บ "หนังสือ" พามาที่นี่ตรง ๆ */
-function BooksPanel({ chapters, sessions, topics }: { chapters: Chapter[]; sessions: Session[]; topics: Topic[] }) {
+/** หนังสือของทุกท่านในบ้าน หนึ่งท่านหนึ่งเล่ม · ไม่เปลี่ยนตามผู้เล่าที่เลือก เพราะแท็บ "หนังสือ" พามาที่นี่ตรง ๆ */
+function BooksPanel({ chapters, sessions, covers }: { chapters: Chapter[]; sessions: Session[]; covers: Record<string, string> }) {
+  const books = sessions.flatMap((s) => {
+    const mine = chapters.filter((c) => c.sessionId === s.id);
+    return mine.length ? [{ s, ready: mine.filter((c) => c.approved), waiting: mine.filter((c) => !c.approved) }] : [];
+  });
   return (
     <Panel id="books" title="หนังสือของครอบครัว" className="grow">
-      {chapters.length === 0 ? (
+      {books.length === 0 ? (
         <>
-          <span className="block overflow-hidden rounded-xl border border-paper-300">
-            {/* ขยายนิดหนึ่งให้ขอบดำรอบภาพพ้นกรอบ */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/img/book-sample.jpg"
-              alt="หน้าหนังสือตัวอย่าง มีปุ่มฟังเสียงข้างทุกย่อหน้า"
-              width={1200}
-              height={855}
-              loading="lazy"
-              className="h-auto w-full scale-[1.09]"
-            />
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/img/book-sample.jpg"
+            alt="หนังสือตัวอย่างเปิดอยู่ มีรูปเต็มหน้า ประโยคที่ท่านพูด และลายเสียง"
+            width={1200}
+            height={848}
+            loading="lazy"
+            className="h-auto w-full rounded-xl border border-paper-300"
+          />
           <Link href={DEMO_BOOK} className={BOOK_BUTTON}>
             <BookOpen size={18} /> ดูหนังสือตัวอย่าง
           </Link>
         </>
       ) : (
-        <>
-          <ul>
-            {chapters.map((c) => {
-              const elder = sessions.find((s) => s.id === c.sessionId)?.elderName ?? "";
-              return (
-                <li key={c.id} className="border-paper-300 not-first:mt-6 not-first:border-t not-first:pt-6">
-                  <div className="flex items-center gap-4">
-                    <span
-                      aria-hidden
-                      className="grid h-24 w-18 shrink-0 place-items-center rounded-r-md rounded-l-sm border-l-[6px] border-gold-500 bg-gradient-to-br from-[#fbedc6] to-gold-300 text-earth-800 shadow-[0_10px_18px_-12px_rgba(87,70,52,0.7)]"
-                    >
-                      <TopicIcon id={topics.find((t) => t.title === c.title)?.id} size={32} />
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-serif text-xl leading-snug text-earth-900">{c.title}</h3>
-                      <p className="text-earth-700">เรื่องของ{elder}</p>
-                      <p className={clsx("mt-1 font-medium", c.approved ? "text-verified-600" : "text-gold-600")}>
-                        {c.approved ? "พร้อมแชร์แล้ว" : "รอคุณตรวจ"}
-                      </p>
-                    </div>
-                  </div>
-                  <Link href={c.approved ? `/book/${c.shareToken}` : `/review/${c.id}`} className={BOOK_BUTTON}>
-                    {c.approved ? <BookOpen size={18} /> : <ClipboardCheck size={18} />}
-                    {c.approved ? "เปิดหนังสือ" : "ตรวจบทนี้"}
-                  </Link>
-                  {c.approved && (
-                    <div className="text-center">
-                      <RevokeLink chapterId={c.id} title={c.title} />
-                    </div>
+        <ul>
+          {books.map(({ s, ready, waiting }) => (
+            <li key={s.id} className="border-paper-300 not-first:mt-6 not-first:border-t not-first:pt-6">
+              <div className="flex items-center gap-5">
+                <span className="block aspect-[148/210] w-26 shrink-0 overflow-hidden rounded-r-md rounded-l-sm shadow-[0_14px_22px_-13px_rgba(87,70,52,0.8)]" aria-hidden>
+                  <BookCover name={s.elderName} title={s.bookTitle || (ready.length === 1 ? ready[0].title : "เรื่องที่ท่านเล่าไว้")} photo={covers[s.id]} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="font-serif text-xl leading-snug text-earth-900">
+                    <Phrases>{`หนังสือของ${s.elderName}`}</Phrases>
+                  </h3>
+                  <p className="mt-0.5 text-earth-700">{ready.length ? `${ready.length} บท` : "ยังไม่มีบทที่ตรวจแล้ว"}</p>
+                  {ready.length > 0 && (
+                    <Link href={`/cover/${s.id}`} className="mt-1 inline-flex min-h-11 items-center gap-2 font-medium text-gold-600 underline underline-offset-4">
+                      <ImagePlus size={18} /> {covers[s.id] ? "จัดเล่ม" : "ใส่รูปปก"}
+                    </Link>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-        </>
+                </div>
+              </div>
+              {waiting.map((c) => (
+                <Link key={c.id} href={`/review/${c.id}`} className={BOOK_BUTTON}>
+                  <ClipboardCheck size={18} className="shrink-0" /> ตรวจบท{c.title}
+                </Link>
+              ))}
+              {ready.length > 0 && (
+                <Link href={`/book/${s.bookToken ?? ready[0].shareToken}`} className={BOOK_BUTTON}>
+                  <BookOpen size={18} /> เปิดหนังสือ
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
     </Panel>
   );

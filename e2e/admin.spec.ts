@@ -126,7 +126,7 @@ async function seedSession(request: APIRequestContext, opts: { research: boolean
     await request.post("/api/compose", { data: { sessionId: s.session.id, title: "วัยเด็ก", elderName: SECRET_NAME } })
   ).json();
   await request.patch("/api/chapter", { data: { chapterId: ch.chapter.id, approved: true } });
-  return { sessionId: s.session.id as string, clipId: clip.clip.id as string, chapter: ch.chapter as { shareToken: string } };
+  return { bookToken: s.session.bookToken as string, sessionId: s.session.id as string, clipId: clip.clip.id as string, chapter: ch.chapter as { shareToken: string } };
 }
 
 test.describe("ความเป็นส่วนตัว", () => {
@@ -166,6 +166,8 @@ test.describe("ความเป็นส่วนตัว", () => {
         "data:audio",
         a.chapter.shareToken,
         b.chapter.shareToken,
+        a.bookToken,
+        b.bookToken,
         a.sessionId,
         b.sessionId,
       ]) {
@@ -398,7 +400,7 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
     expect(await book(a.token)).toContain("ยายเอลบได้");
 
     // ยกเลิกลิงก์: บ้านอื่นและคนไม่ล็อกอินทำไม่ได้ · เจ้าของทำแล้วลิงก์เดิมตาย
-    const revoke = (email: string | null) => request.post("/api/chapter/revoke", { ...as(email), data: { chapterId: a.chapterId } });
+    const revoke = (email: string | null) => request.delete("/api/book", { ...as(email), data: { sessionId: a.id } });
     expect((await revoke(null)).status()).toBe(401);
     expect((await revoke(B)).status()).toBe(404);
     expect(await book(a.token)).toContain("ยายเอลบได้");
@@ -416,6 +418,64 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
     expect(await (await request.get(`/interview/${a.id}`, as(A))).text()).not.toContain("ยายเอลบได้");
     expect(await book(b.token)).toContain("ยายบีต้องอยู่");
     expect(await (await request.get("/library", as(B))).text()).toContain("ยายบีต้องอยู่");
+  });
+
+  test("รูปและเล่มรวม: บ้านอื่นแตะไม่ได้ ลิงก์ไม่เผยบทที่ยังไม่ยืนยันหรือเสียงที่ไม่ได้ลงเล่ม", async ({ request }) => {
+    const A = as("album-a@test.local");
+    const B = as("album-b@test.local");
+    const f = { elderName: "ยายอัลบั้ม", relation: "ยาย", topic: "childhood", ...signed() };
+    const s = (await (await request.post("/api/session", { ...A, multipart: f })).json()).session as { id: string; bookToken: string };
+    const talk = async (question: string, topic: string) => {
+      const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
+      return (await (await request.post("/api/analyze", { ...A, multipart: { audio, question, topic, sessionId: s.id, durationMs: "60000" } })).json()).clip as { id: string; claims: { id: string }[] };
+    };
+    const compose = async (title: string) =>
+      (await (await request.post("/api/compose", { ...A, data: { sessionId: s.id, title, elderName: "ยายอัลบั้ม" } })).json()).chapter as { id: string; shareToken: string };
+    const told = await talk("คำถามที่ลงเล่ม", "บทเปิดเผย");
+    const done = await compose("บทเปิดเผย");
+    await request.patch("/api/chapter", { ...A, data: { chapterId: done.id, approved: true } });
+    await talk("คำถามที่ยังเป็นความลับ", "บทลับ");
+    await compose("บทลับ");
+
+    // รูป: ต้องล็อกอิน ต้องเป็นเจ้าของ ต้องเป็นรูปจริง ไม่ใหญ่เกิน และผูกกับถ้อยคำที่มีจริง
+    const put = async (who: object, extra: object = {}, buffer: Buffer = PNG) =>
+      request.post("/api/photo", { ...who, multipart: { sessionId: s.id, w: "1", h: "1", photo: { name: "p.png", mimeType: "image/png", buffer }, ...extra } });
+    // คนไม่ล็อกอิน: เว็บจริงหยุดที่ 401 · โหมดทดสอบไม่มีระบบล็อกอินจริง จึงไปหยุดที่การตรวจเจ้าของ (404)
+    const refused = [401, 404];
+    expect(refused).toContain((await put(as(null))).status());
+    expect((await put(B)).status()).toBe(404);
+    expect((await put(A, {}, Buffer.from("<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>"))).status()).toBe(415);
+    expect((await put(A, {}, Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024)]))).status()).toBe(413);
+    expect((await put(A, { clipId: told.id, claimId: "ไม่มีจริง" })).status()).toBe(404);
+    expect((await put(A)).status()).toBe(200);
+    const pic = (await (await put(A, { clipId: told.id, claimId: told.claims[0].id, caption: "<b>ยายกับแม่</b>" })).json()).photo as { id: string };
+    for (const method of ["patch", "delete"] as const) {
+      expect((await request[method]("/api/photo", { ...B, data: { id: pic.id, caption: "x" } })).status()).toBe(404);
+      expect(refused).toContain((await request[method]("/api/photo", { ...as(null), data: { id: pic.id } })).status());
+    }
+
+    // ชื่อเล่มและคำจากครอบครัว
+    const note = { sessionId: s.id, title: "เล่มของบ้านเรา", note: "คำจากหลาน", by: "หลาน" };
+    expect((await request.patch("/api/book", { ...B, data: note })).status()).toBe(404);
+    expect(refused).toContain((await request.patch("/api/book", { ...as(null), data: note })).status());
+    expect((await request.patch("/api/book", { ...A, data: note })).status()).toBe(200);
+    expect(await (await request.get(`/cover/${s.id}`, B)).text()).not.toContain("ยายอัลบั้ม");
+    expect(await (await request.get(`/cover/${s.id}`, A)).text()).toContain("เล่มของบ้านเรา");
+
+    // คนนอกที่ถือลิงก์: เห็นเฉพาะบทที่ยืนยัน และไม่ได้เสียงหรือคำถามของเรื่องที่ไม่ได้ลงเล่ม
+    for (const path of [`/book/${s.bookToken}`, `/clip/${s.bookToken}`, `/book/${done.shareToken}`]) {
+      const html = await (await request.get(path)).text();
+      expect(html, path).toContain("ยายอัลบั้ม");
+      expect(html, path).toContain("คำถามที่ลงเล่ม");
+      expect(html, path).not.toContain("ความลับ");
+      expect(html, path).not.toContain("บทลับ");
+      expect(html, path).not.toContain("<b>ยายกับแม่</b>");
+    }
+    expect(await (await request.get(`/book/${s.bookToken}`)).text()).toContain("คำจากหลาน");
+
+    // ยกเลิกลิงก์ทีเดียว ตายทั้งลิงก์เล่มและลิงก์รายบทเก่า
+    expect((await request.delete("/api/book", { ...A, data: { sessionId: s.id } })).status()).toBe(200);
+    for (const t of [s.bookToken, done.shareToken]) expect(await (await request.get(`/book/${t}`)).text()).not.toContain("ยายอัลบั้ม");
   });
 
   test("ทำต่อเริ่มที่คำถามแรกที่ยังไม่ได้ตอบ", async ({ request }) => {

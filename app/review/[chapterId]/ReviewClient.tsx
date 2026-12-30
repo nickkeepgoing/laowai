@@ -9,12 +9,13 @@
  * 1. ขีดเส้นหยัก — คำที่ไม่มีอยู่ในเสียงต้นฉบับ
  * 2. ฟังเสียงท่าน → เล่นที่วินาทีที่ประโยคนั้นมา
  * 3. แก้คำที่ถอดผิด → เข้า dataset ภาษาถิ่น
- * 4. ลบเรื่อง → ลบคลิป claim ย่อหน้า และ correction พร้อมกัน
+ * 4. ใส่รูป → อยู่ใต้ย่อหน้านั้นทั้งบนจอ ในเล่มพิมพ์ และในหน้าที่สแกน QR
+ * 5. ลบเรื่อง → ลบคลิป claim ย่อหน้า และ correction พร้อมกัน
  */
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Check, ChevronDown, Loader2, Pause, Pencil, Send, Trash2, Volume2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, ChevronDown, ImagePlus, Loader2, Pause, Pencil, Send, Trash2, Volume2, X } from "lucide-react";
 import clsx from "clsx";
 import AudioPlayer from "@/components/AudioPlayer";
 import Highlight from "@/components/Highlight";
@@ -25,7 +26,10 @@ import { Page, Phrases } from "@/components/layout";
 import { useToast } from "@/components/toast";
 import { postJson } from "@/lib/api";
 import { indexClaims, paragraphAudioAnchor } from "@/lib/verify";
-import type { Chapter, Clip, Paragraph, Region } from "@/lib/types";
+import { chapterQuote, glue, photoHome, quoteChoices } from "@/lib/book";
+import { forPrint } from "@/lib/shrink";
+import type { Chapter, Clip, Paragraph, Photo, Region } from "@/lib/types";
+import PhotoSheet, { type Editing } from "./PhotoSheet";
 
 /** ดึงข้อความในเครื่องหมายคำพูดออกจาก flag เพื่อเอาไปไฮไลต์ในย่อหน้า */
 function flaggedFragments(flags: string[]): string[] {
@@ -57,11 +61,17 @@ export default function ReviewClient({
   clips: initialClips,
   elderName,
   region,
+  bookToken,
+  photos: initialPhotos,
 }: {
   chapter: Chapter;
   clips: Clip[];
   elderName: string;
   region?: Region;
+  /** ลิงก์ของทั้งเล่ม */
+  bookToken: string;
+  /** รูปในเรื่อง ไม่รวมรูปปก */
+  photos: Photo[];
 }) {
   const { success } = useToast();
   const [chapter, setChapter] = useState(initialChapter);
@@ -75,11 +85,17 @@ export default function ReviewClient({
   const [pendingDelete, setPendingDelete] = useState<Clip | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [photos, setPhotos] = useState(initialPhotos);
+  const [photo, setPhoto] = useState<Editing | null>(null);
+  const [quoting, setQuoting] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   /** วินาทีที่ต้องหยุดเอง — ฟังแค่ประโยคนั้น ไม่ต้องฟังทั้งคลิป */
   const stopAt = useRef(Infinity);
 
   const byId = useMemo(() => indexClaims(clips.flatMap((c) => c.claims)), [clips]);
+  const quote = useMemo(() => chapterQuote(chapter, clips), [chapter, clips]);
+  const choices = useMemo(() => quoteChoices(chapter, clips), [chapter, clips]);
   const flagged = chapter.paragraphs.filter((p) => p.flags.length > 0).length;
 
   function play(p: Paragraph) {
@@ -137,6 +153,21 @@ export default function ReviewClient({
     window.scrollTo({ top: 0 });
   }
 
+  async function pickPhoto(f: File) {
+    const p = chapter.paragraphs.find((x) => x.id === at);
+    const anchor = p && paragraphAudioAnchor(p, byId);
+    const clip = anchor && clips.find((c) => c.claims.some((x) => x.id === anchor.id));
+    if (!clip) return;
+    const pic = await run(() => forPrint(f).catch(() => Promise.reject(new Error("เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น"))), "เปิดรูปไม่ได้");
+    if (pic) setPhoto({ pic, url: URL.createObjectURL(pic.blob), clipId: clip.id, claimId: anchor.id });
+  }
+
+  async function chooseQuote(quoteId: string) {
+    setQuoting(false);
+    const res = await run(() => patch({ quoteId }), "เปลี่ยนไม่สำเร็จ");
+    if (res) setChapter(res.chapter);
+  }
+
   async function forget(clip: Clip) {
     setPendingDelete(null);
     const res = await run(
@@ -150,13 +181,14 @@ export default function ReviewClient({
     );
     if (!res) return;
     setClips((cs) => cs.filter((c) => c.id !== clip.id));
+    setPhotos((ps) => ps.filter((p) => p.clipId !== clip.id));
     if (res.chapter) setChapter(res.chapter);
     success("ลบเรื่องนี้แล้ว");
   }
 
   async function share() {
-    const url = `${location.origin}/book/${chapter.shareToken}`;
-    if (navigator.share) return void navigator.share({ title: `${elderName} — ${chapter.title}`, url }).catch(() => {});
+    const url = `${location.origin}/book/${bookToken}`;
+    if (navigator.share) return void navigator.share({ title: `หนังสือของ${elderName}`, url }).catch(() => {});
     await navigator.clipboard.writeText(url);
     success("คัดลอกลิงก์แล้ว");
   }
@@ -176,25 +208,37 @@ export default function ReviewClient({
             หนังสือพร้อมแล้ว
           </h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <Link href={`/book/${chapter.shareToken}`} className="btn-warm flex min-h-14 items-center justify-center gap-2 rounded-2xl text-lg font-medium">
+            <Link href={`/book/${bookToken}`} className="btn-warm flex min-h-14 items-center justify-center gap-2 rounded-2xl text-lg font-medium">
               <BookOpen size={20} /> เปิดหนังสือ
             </Link>
             <Button size="lg" variant="ghost" onClick={() => void share()}>
               <Send size={19} /> ส่งให้ครอบครัว
             </Button>
           </div>
-          <Link
-            href={`/interview/${chapter.sessionId}`}
-            className="mt-3 flex min-h-12 items-center justify-center text-lg text-earth-800 underline underline-offset-4"
-          >
-            เล่าเรื่องต่อไป
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-8 text-lg text-earth-800">
+            <Link href={`/cover/${chapter.sessionId}`} className="flex min-h-12 items-center underline underline-offset-4">
+              ใส่รูปปกและจัดเล่ม
+            </Link>
+            <Link href={`/interview/${chapter.sessionId}`} className="flex min-h-12 items-center underline underline-offset-4">
+              เล่าเรื่องต่อไป
+            </Link>
+          </div>
         </section>
       )}
 
       <article className="app-card px-5 py-7 sm:px-12 sm:py-12">
         <p className="text-lg text-earth-700">เรื่องของ{elderName}</p>
         <h1 className="mb-5 font-serif text-[2rem] leading-[1.3] text-earth-900 sm:text-[2.5rem]">{chapter.title}</h1>
+        {quote && (
+          <div className="mb-6 flex items-end gap-3 border-y border-gold-300 py-4">
+            <blockquote className="min-w-0 flex-1 font-book text-[1.3rem] leading-[1.75] text-earth-800">“{glue(quote.quote)}”</blockquote>
+            {choices.length > 1 && (
+              <button type="button" onClick={() => setQuoting(true)} className="min-h-11 shrink-0 font-medium text-gold-600 underline underline-offset-4">
+                เปลี่ยน
+              </button>
+            )}
+          </div>
+        )}
         {flagged > 0 && (
           <div className="mb-5">
             <Notice tone="warn">
@@ -211,6 +255,7 @@ export default function ReviewClient({
         <div className="-mx-3 space-y-1 sm:-mx-4">
           {chapter.paragraphs.map((p) => {
             const on = at === p.id;
+            const pics = photos.filter((x) => photoHome(chapter.paragraphs, clips, x) === p.id);
             if (on && editing)
               return (
                 <div key={p.id} className="space-y-3 rounded-2xl bg-gold-200/40 p-3 sm:p-4">
@@ -253,20 +298,33 @@ export default function ReviewClient({
                         {part.text}
                       </Highlight>
                     ) : (
-                      <span key={i}>{keepRepeat(part.text)}</span>
+                      <span key={i}>{glue(part.text)}</span>
                     ),
                   )}
                 </button>
+                {pics.length > 0 && (
+                  <div className="my-2 flex flex-wrap gap-3">
+                    {pics.map((x) => (
+                      <button key={x.id} type="button" onClick={() => setPhoto({ photo: x })} className="group w-40 text-left sm:w-48">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={x.url} alt={x.caption || "รูปใต้ย่อหน้านี้"} className="aspect-[4/3] w-full rounded-xl border border-paper-300 object-cover object-[50%_30%] group-hover:border-gold-400" />
+                        <span className="mt-1.5 flex items-start gap-1.5 text-earth-700">
+                          <Pencil size={15} className="mt-1 shrink-0" aria-hidden /> {x.caption || "เขียนใต้รูป"}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {on && (
-                  <div className="mt-1.5 mb-1 flex gap-2">
+                  <div className="mt-1.5 mb-1 flex flex-wrap gap-1 sm:gap-2">
                     {paragraphAudioAnchor(p, byId) && (
-                      <Button variant="ghost" className="!px-4" onClick={() => play(p)}>
-                        {playing === p.id ? <Pause size={18} /> : <Volume2 size={18} />} {playing === p.id ? "หยุด" : "ฟังเสียงท่าน"}
+                      <Button variant="ghost" className="!px-3.5 sm:!px-5" onClick={() => play(p)}>
+                        {playing === p.id ? <Pause size={18} /> : <Volume2 size={18} />} {playing === p.id ? "หยุด" : "ฟัง"}
                       </Button>
                     )}
                     <Button
                       variant="quiet"
-                      className="!px-4 !text-earth-800"
+                      className="!px-3 !text-earth-800 sm:!px-4"
                       onClick={() => {
                         setDraft(p.text);
                         setEditing(true);
@@ -274,6 +332,11 @@ export default function ReviewClient({
                     >
                       <Pencil size={17} /> แก้
                     </Button>
+                    {paragraphAudioAnchor(p, byId) && (
+                      <Button variant="quiet" className="!px-3 !text-earth-800 sm:!px-4" onClick={() => file.current?.click()} disabled={busy}>
+                        <ImagePlus size={18} /> ใส่รูป
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -281,6 +344,52 @@ export default function ReviewClient({
           })}
         </div>
       </article>
+
+      <input
+        ref={file}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-label="เลือกรูป"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void pickPhoto(f);
+        }}
+      />
+      {photo && (
+        <PhotoSheet
+          key={"photo" in photo ? photo.photo.id : photo.url}
+          sessionId={chapter.sessionId}
+          editing={photo}
+          onClose={() => setPhoto(null)}
+          onDone={(change) => {
+            setPhoto(null);
+            const id = "saved" in change ? change.saved.id : change.removed;
+            setPhotos((ps) => ("removed" in change ? ps.filter((p) => p.id !== id) : ps.some((p) => p.id === id) ? ps.map((p) => (p.id === id ? change.saved : p)) : [...ps, change.saved]));
+            success("saved" in change ? "บันทึกรูปแล้ว" : "เอารูปออกแล้ว");
+          }}
+        />
+      )}
+      <Sheet open={quoting} onClose={() => setQuoting(false)} title="ประโยคเปิดบท">
+        <ul className="-mx-2 max-h-[55dvh] space-y-2 overflow-y-auto px-2">
+          {choices.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                aria-pressed={c.id === quote?.id}
+                onClick={() => void chooseQuote(c.id)}
+                className={clsx(
+                  "w-full rounded-2xl border-2 px-4 py-3 text-left font-book text-xl leading-relaxed text-earth-900 transition",
+                  c.id === quote?.id ? "border-gold-500 bg-gold-200/50" : "border-paper-300 hover:border-gold-400",
+                )}
+              >
+                {glue(c.quote)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
 
       <audio
         ref={audio}
@@ -355,9 +464,6 @@ export default function ReviewClient({
     </Page>
   );
 }
-
-/** "ๆ" ต้องอยู่ติดคำที่มันซ้ำ ห้ามขึ้นต้นบรรทัด */
-const keepRepeat = (t: string) => t.replaceAll(" ๆ", "\u00a0ๆ");
 
 /** เสียงหนึ่งเรื่อง · ข้อความเต็มและฟอร์มแก้คำอยู่หลัง "ดูข้อความ" */
 function ClipCard({ clip, region, busy, onForget }: { clip: Clip; region?: Region; busy: boolean; onForget: () => void }) {
