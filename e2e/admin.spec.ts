@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { safeNext } from "../lib/chrome";
+import { CONSENT_VERSION } from "../lib/consent";
 
 const ADMIN = "admin@test.local";
 const USER = "family@test.local";
@@ -89,6 +90,14 @@ test.describe("แอดมิน", () => {
 const SECRET_NAME = "ยายทดสอบลับมาก";
 const SECRET_RELATION = "ยายของน้องเทสต์ลับ";
 
+/** PNG 1×1 ใช้แทนลายเซ็น · ทุกที่ที่เพิ่มผู้เล่าใช้ชุดเดียวกัน */
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+const signed = () => ({
+  consentAgreed: "1",
+  consentVersion: CONSENT_VERSION,
+  signature: { name: "s.png", mimeType: "image/png", buffer: PNG },
+});
+
 async function seedSession(request: APIRequestContext, opts: { research: boolean; audio: boolean; region: string }) {
   const multipart: Record<string, string | { name: string; mimeType: string; buffer: Buffer }> = {
     elderName: SECRET_NAME,
@@ -96,7 +105,7 @@ async function seedSession(request: APIRequestContext, opts: { research: boolean
     topic: "childhood",
     region: opts.region,
     visitFrequency: "monthly",
-    consentAudio: { name: "c.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) },
+    ...signed(),
   };
   if (opts.research) multipart.researchConsent = "1";
   if (opts.audio) multipart.audioTrainingConsent = "1";
@@ -331,9 +340,7 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
           elderName: "ยายลับเฉพาะ",
           relation: "ยาย",
           topic: "childhood",
-          consentMethod: "written",
-          consentAgreed: "1",
-          consentText: "ยินยอม",
+          ...signed(),
         },
       })
     ).json();
@@ -369,7 +376,7 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
 
   test("เจ้าของยกเลิกลิงก์และลบข้อมูลทั้งหมดได้ บ้านอื่นทำกับของเราไม่ได้", async ({ request }) => {
     const make = async (email: string, elderName: string) => {
-      const f = { elderName, relation: "ยาย", topic: "childhood", consentMethod: "written", consentAgreed: "1", consentText: "ยินยอม" };
+      const f = { elderName, relation: "ยาย", topic: "childhood", ...signed() };
       const id = (await (await request.post("/api/session", { ...as(email), multipart: f })).json()).session.id as string;
       const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
       await request.post("/api/analyze", { ...as(email), multipart: { audio, question: "q", sessionId: id, durationMs: "60000" } });
@@ -413,17 +420,62 @@ test.describe("แยกข้อมูลแต่ละครอบครั�
 
   test("ทำต่อเริ่มที่คำถามแรกที่ยังไม่ได้ตอบ", async ({ request }) => {
     const O = as("resume@test.local");
-    const f = { elderName: "ยายทำต่อ", relation: "ยาย", topic: "childhood", consentMethod: "written", consentAgreed: "1", consentText: "ยินยอม" };
+    const f = { elderName: "ยายทำต่อ", relation: "ยาย", topic: "childhood", ...signed() };
     const id = (await (await request.post("/api/session", { ...O, multipart: f })).json()).session.id;
-    const html = async () => (await (await request.get(`/interview/${id}`, O)).text()).replace(/<!-- -->/g, "");
-    const before = await html();
-    expect(before).toContain("คำถามที่ 1 จาก");
-    const q1 = JSON.parse(readFileSync("data/questions.json", "utf8")).find((t: { id: string }) => t.id === "childhood").questions[0].text as string;
+    /** คำถามใหญ่กลางจอ (Phrases ห่อเป็นคำ ๆ จึงต้องแกะแท็กออกก่อน) */
+    const asking = async () =>
+      ((await (await request.get(`/interview/${id}`, O)).text()).match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "").replace(/<[^>]+>/g, "");
+    const [{ text: q1 }, { text: q2 }] = JSON.parse(readFileSync("data/questions.json", "utf8")).find((t: { id: string }) => t.id === "childhood").questions;
+    expect(await asking()).toBe(q1);
     const audio = { name: "a.webm", mimeType: "audio/webm", buffer: Buffer.alloc(300) };
     await request.post("/api/analyze", { ...O, multipart: { audio, question: q1, sessionId: id, durationMs: "60000" } });
-    const after = await html();
-    expect(after).toContain("คำถามที่ 2 จาก");
-    expect(after).toContain("เรียบเรียงเป็นบทหนังสือ");
+    expect(await asking()).toBe(q2);
+  });
+
+  test("เพิ่มผู้เล่าต้องมีเอกสารที่เซ็นแล้ว และบ้านอื่นเปิดหรือถอนแทนไม่ได้", async ({ request }) => {
+    const [A, B] = [as("sign-a@test.local"), as("sign-b@test.local")];
+    const base = { elderName: "ยายเซ็นแล้ว", relation: "ยาย", topic: "childhood" };
+    const add = async (over: Record<string, unknown>) => {
+      const multipart = Object.fromEntries(Object.entries({ ...base, ...signed(), ...over }).filter(([, v]) => v !== undefined)) as ReturnType<typeof signed>;
+      return request.post("/api/session", { ...A, multipart });
+    };
+    expect((await add({ signature: undefined })).status(), "ไม่มีลายเซ็นหรือรูป").toBe(400);
+    expect((await add({ consentAgreed: undefined })).status(), "ไม่ได้ติ๊ก").toBe(400);
+    expect((await add({ consentVersion: "เก่า" })).status(), "อ่านคนละฉบับ").toBe(409);
+    const svg = { name: "s.png", mimeType: "image/png", buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>") };
+    expect((await add({ signature: svg })).status(), "ไฟล์ที่ไม่ใช่รูป").toBe(415);
+
+    const id = (await (await add({ researchConsent: "1" })).json()).session.id as string;
+    const doc = async (who: object) => (await request.get(`/consent/${id}`, { ...who, maxRedirects: 0 })).status();
+    expect(await doc(A)).toBe(200);
+    expect(await doc(B)).toBe(404);
+    expect(await doc({})).toBe(307);
+
+    const data = { sessionId: id, withdraw: "researchConsent" };
+    expect((await request.patch("/api/session", { ...B, data })).status()).toBe(404);
+    expect((await request.patch("/api/session", { ...A, data })).status()).toBe(200);
+    // ยกเลิกแล้ว ทีมงานเปิดเนื้อหาไม่ได้ทันที
+    expect((await request.get(`/admin/research/${id}`, as(ADMIN))).status()).not.toBe(200);
+
+    const bye = { sessionId: id, confirm: "ถอนความยินยอม" };
+    expect((await request.delete("/api/session", { data: bye })).status()).toBe(401);
+    expect((await request.delete("/api/session", { ...B, data: bye })).status()).toBe(404);
+    expect((await request.delete("/api/session", { ...A, data: { sessionId: id } })).status()).toBe(400);
+    expect((await request.delete("/api/session", { ...A, data: bye })).status()).toBe(200);
+    expect(await doc(A)).toBe(404);
+  });
+
+  test("คิดคำถามให้เฉพาะผู้เล่าของตัวเอง และชื่อเรื่องที่ตั้งเองไม่กลายเป็นโค้ด", async ({ request }) => {
+    const [A, B] = [as("ask-a@test.local"), as("ask-b@test.local")];
+    const f = { elderName: "ยายถามเก่ง", relation: "ยาย", topic: "", ...signed() };
+    const id = (await (await request.post("/api/session", { ...A, multipart: f })).json()).session.id as string;
+    const data = { sessionId: id, topic: "ตอนบวช", hint: "เคยขายก๋วยเตี๋ยว" };
+    expect((await request.post("/api/questions", { ...B, data })).status()).toBe(404);
+    const r = await (await request.post("/api/questions", { ...A, data })).json();
+    expect(r.questions.length).toBeGreaterThan(0);
+    const html = await (await request.get(`/interview/${id}?title=${encodeURIComponent("<script>x</script>บวช")}`, A)).text();
+    expect(html).not.toContain("<script>x");
+    expect(html).toContain("บวช");
   });
 });
 

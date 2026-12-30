@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, Check, ChevronRight, ClipboardCheck, MessageCircleQuestion, Mic, UserPlus } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ChevronRight, ClipboardCheck, FileSignature, Mic, Plus, UserPlus } from "lucide-react";
 import { Suspense } from "react";
 import clsx from "clsx";
 import { HOME_GRID, Page, Panel, Phrases } from "@/components/layout";
@@ -11,9 +11,9 @@ import { listChaptersOfUser, listClipsOfSessions, listSessionsOfUser, listTopics
 import { DEMO_BOOK } from "@/lib/chrome";
 import type { Chapter, Clip, Session, Topic } from "@/lib/types";
 import { nextStep, type NextStep } from "@/lib/journey";
-import JourneySteps from "@/components/JourneySteps";
 import RevokeLink from "./RevokeLink";
 import TopicIcon from "@/components/TopicIcon";
+import { inputClass } from "@/components/ui";
 
 export const metadata = { title: "หน้าหลัก — เล่าไว้" };
 
@@ -71,12 +71,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               step={{
                 at: 0,
                 title: "เริ่มเก็บเรื่องแรกของท่าน",
-                body: "เลือกว่าท่านเป็นใคร แล้วเริ่มอัดได้ในไม่ถึงนาที",
+                body: "",
                 cta: "เริ่มอัดเสียง",
                 href: "/interview/new",
               }}
             />
-            <TopicsPanel title="หรือเลือกเรื่องที่อยากฟังก่อน" topics={topics} base="/interview/new" />
+            <TopicsPanel title="เลือกเรื่องที่อยากฟัง" topics={topics} base="/interview/new" />
           </div>
           <BooksPanel chapters={[]} sessions={[]} topics={topics} />
         </div>
@@ -163,6 +163,12 @@ async function LibraryBody({
             </Link>
           </li>
         </ul>
+        <Link
+          href={`/consent/${elder.id}`}
+          className="mt-4 -mb-2 inline-flex min-h-11 items-center gap-2 text-earth-700 underline-offset-4 hover:text-earth-900 hover:underline"
+        >
+          <FileSignature size={18} className="text-gold-600" /> เอกสารยินยอมของ{elder.elderName}
+        </Link>
       </Panel>
 
       <div className={HOME_GRID}>
@@ -196,17 +202,17 @@ function photoOf(elder?: Session): [src: string, alt: string, at: string] {
   return ["photo-album", "มือของผู้สูงอายุถืออัลบั้มภาพเก่า", "50% 50%"];
 }
 
-/** งานถัดไปหนึ่งอย่าง กับแถบบอกว่าเหลืออีกกี่ขั้นถึงได้หนังสือ */
+/** งานถัดไปหนึ่งอย่าง ปุ่มทองปุ่มเดียวของหน้า */
 function NextPanel({ step, elder }: { step: NextStep; elder?: Session }) {
   const [src, alt, at] = photoOf(elder);
   return (
     <Panel title="ทำต่อตอนนี้" flush>
       <div className="grid md:grid-cols-[1fr_17rem] lg:grid-cols-[1fr_12rem] xl:grid-cols-[1fr_17rem]">
         <div className="p-5 sm:p-7">
-          <h3 className="font-serif text-[1.6rem] leading-snug text-earth-900 sm:text-[1.9rem]">{step.title}</h3>
-          <p className="mt-1.5 text-lg text-earth-700">
-            <Phrases>{step.body}</Phrases>
-          </p>
+          <h3 className="font-serif text-[1.6rem] leading-snug text-earth-900 sm:text-[1.9rem]">
+            <Phrases>{step.title}</Phrases>
+          </h3>
+          {step.body && <p className="mt-1.5 text-lg text-earth-700">{step.body}</p>}
           <div className="mt-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
             <Link
               href={step.href}
@@ -223,7 +229,6 @@ function NextPanel({ step, elder }: { step: NextStep; elder?: Session }) {
               </Link>
             )}
           </div>
-          <JourneySteps at={step.at} className="mt-7 border-t border-paper-300 pt-6" />
         </div>
         {/* มือถือ: ภาพอยู่ล่าง ปุ่มจึงอยู่ในจอแรกเสมอ */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -256,15 +261,25 @@ function TopicsPanel({
   chapters?: Chapter[];
 }) {
   const items = topics.map((t) => {
-    const told = clips.filter((c) => t.questions.some((q) => q.text === c.question)).length;
+    const told = clips.filter((c) => (c.topic ? c.topic === t.title : t.questions.some((q) => q.text === c.question))).length;
     return {
       id: t.id,
       title: t.title,
       href: `${base}?topic=${t.id}`,
       done: chapters.some((c) => c.title === t.title),
-      note: told ? `เล่าแล้ว ${told} ข้อ` : `${t.questions.length} คำถาม`,
+      note: told ? `เล่าแล้ว ${told} เรื่อง` : "",
     };
   });
+  // เรื่องที่ครอบครัวตั้งชื่อเองและเริ่มเล่าไปแล้ว
+  const own = [...new Set(clips.map((c) => c.topic))].filter((x): x is string => Boolean(x) && !topics.some((t) => t.title === x));
+  for (const title of own)
+    items.push({
+      id: title,
+      title,
+      href: `${base}?title=${encodeURIComponent(title)}`,
+      done: chapters.some((c) => c.title === title),
+      note: `เล่าแล้ว ${clips.filter((c) => c.topic === title).length} เรื่อง`,
+    });
   return (
     <Panel title={title}>
       <ul className="max-sm:-my-3 max-sm:divide-y max-sm:divide-paper-300 sm:grid sm:auto-rows-fr sm:grid-cols-2 sm:gap-3 xl:grid-cols-3">
@@ -275,12 +290,14 @@ function TopicsPanel({
             </TopicLink>
           </li>
         ))}
-        <li>
-          <TopicLink href={base} title="เรื่องอะไรก็ได้" note="เลือกให้เลย">
-            <MessageCircleQuestion size={26} strokeWidth={1.75} />
-          </TopicLink>
-        </li>
       </ul>
+      {/* ฟอร์มธรรมดาของเบราว์เซอร์ ไปที่ ?title= — ใช้ได้แม้ JS ยังโหลดไม่เสร็จ */}
+      <form action={base} className="mt-4 flex gap-2.5 border-t border-paper-300 pt-5">
+        <input name="title" required maxLength={60} className={inputClass} aria-label="ตั้งชื่อเรื่องเอง" placeholder="ตั้งเรื่องเอง เช่น ตอนบวช" />
+        <button className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-gold-400 px-5 text-lg font-medium text-earth-900 transition hover:bg-gold-200">
+          <Plus size={18} /> เริ่ม
+        </button>
+      </form>
     </Panel>
   );
 }
@@ -306,10 +323,12 @@ function TopicLink({
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gold-200/70 text-gold-600">{children}</span>
       <span className="min-w-0 max-sm:flex max-sm:flex-1 max-sm:items-center max-sm:justify-between max-sm:gap-3">
         <span className="block leading-snug font-semibold text-earth-900">{title}</span>
-        <span className={clsx("flex shrink-0 items-center gap-1 sm:mt-0.5", done ? "text-verified-600" : "text-earth-700")}>
-          {done && <Check size={16} strokeWidth={2.5} aria-hidden />}
-          {note}
-        </span>
+        {note && (
+          <span className={clsx("flex shrink-0 items-center gap-1 sm:mt-0.5", done ? "text-verified-600" : "text-earth-700")}>
+            {done && <Check size={16} strokeWidth={2.5} aria-hidden />}
+            {note}
+          </span>
+        )}
       </span>
       <ChevronRight size={18} className="shrink-0 text-earth-500 sm:hidden" aria-hidden />
     </Link>
@@ -334,10 +353,6 @@ function BooksPanel({ chapters, sessions, topics }: { chapters: Chapter[]; sessi
               className="h-auto w-full scale-[1.09]"
             />
           </span>
-          <h3 className="mt-5 font-serif text-xl text-earth-900">ยังไม่มีหนังสือ</h3>
-          <p className="mt-1 text-lg text-earth-700">
-            <Phrases>{"เล่าครบ\u00a03\u00a0ข้อ ก็ทำเป็นบทแรกได้"}</Phrases>
-          </p>
           <Link href={DEMO_BOOK} className={BOOK_BUTTON}>
             <BookOpen size={18} /> ดูหนังสือตัวอย่าง
           </Link>
@@ -377,9 +392,6 @@ function BooksPanel({ chapters, sessions, topics }: { chapters: Chapter[]; sessi
               );
             })}
           </ul>
-          <p className="mt-6 border-t border-paper-300 pt-4 text-earth-700">
-            <Phrases>คนอื่นเปิดอ่านได้ เฉพาะเล่มที่คุณส่งลิงก์ให้</Phrases>
-          </p>
         </>
       )}
     </Panel>

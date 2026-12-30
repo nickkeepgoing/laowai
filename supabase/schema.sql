@@ -811,3 +811,42 @@ alter table corrections enable row level security;
 --   ห้ามอัปโหลดตรงจาก anon — อัปผ่านเซิร์ฟเวอร์เท่านั้น
 drop policy if exists clips_public_read on storage.objects;
 drop policy if exists clips_anon_upload on storage.objects;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v10: เอกสารยินยอมพร้อมลายเซ็น/รูปถ่าย + เรื่องที่ครอบครัวตั้งเอง
+--
+-- consent_records: หนึ่งแถวต่อการเซ็นหนึ่งครั้ง เก็บข้อความฉบับเต็มที่ผู้เล่าเห็น ลายเซ็น รูป และเวลา
+--   แยกตารางจาก sessions เพราะวันหน้าเอกสารมีฉบับใหม่ ผู้เล่าคนเดิมเซ็นซ้ำได้โดยฉบับเก่าไม่หาย
+-- clips.topic: ชื่อเรื่องที่คุยตอนอัด เดิมต้องเดาจากข้อความคำถาม จึงตั้งเรื่องเองไม่ได้
+-- ⚠️ ต้องรันก่อนขึ้นโค้ดชุดนี้ ไม่งั้นเริ่มผู้เล่าคนใหม่และส่งเสียงไม่ได้
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists consent_records (
+  id             uuid primary key default gen_random_uuid(),
+  session_id     uuid not null references sessions(id) on delete cascade,
+  signer_name    text not null,
+  version        text not null,
+  document       text not null,
+  signature_path text,
+  photo_path     text,
+  created_at     timestamptz not null default now(),
+  -- ต้องมีหลักฐานอย่างน้อยหนึ่งอย่าง ติ๊กเฉย ๆ ไม่พอ
+  constraint consent_records_evidence_chk check (signature_path is not null or photo_path is not null)
+);
+create index if not exists consent_records_session_idx on consent_records(session_id, created_at desc);
+alter table consent_records enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
+revoke all on consent_records from anon, authenticated;
+
+-- ลายเซ็นและรูปผู้สูงอายุ: ถังปิด ไม่มีลิงก์สาธารณะ เปิดได้ด้วยลิงก์อายุสั้นที่เซิร์ฟเวอร์ออกให้เจ้าของเท่านั้น
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('consent', 'consent', false, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = false, file_size_limit = 2097152, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+alter table clips add column if not exists topic text;
+
+-- หน้าหลักเรียงตามเวลาของแต่ละบัญชี/ผู้เล่า: ดัชนีคู่นี้ทำให้ไม่ต้องอ่านทั้งตารางเมื่อข้อมูลโตขึ้น
+create index if not exists sessions_user_time_idx on sessions(user_id, created_at desc);
+create index if not exists clips_session_time_idx on clips(session_id, created_at);

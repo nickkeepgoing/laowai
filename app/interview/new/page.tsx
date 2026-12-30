@@ -2,11 +2,10 @@ import { redirect } from "next/navigation";
 import { listSessionsOfUser, listTopics, myProfile } from "@/lib/store";
 import { hasSupabase } from "@/lib/env";
 import { currentUser } from "@/lib/supabase/server";
-import { isSpeaker } from "@/lib/speaker";
+import { cleanTitle } from "@/lib/journey";
 import NewInterviewClient from "./NewInterviewClient";
 import WhoFirst from "./WhoFirst";
 
-// อ่านชุดคำถามทุกครั้ง ไม่งั้น build จะอบหน้านี้เป็นไฟล์นิ่ง แล้วคำถามที่ทีมแก้จะไม่ขึ้นจนกว่าจะ deploy ใหม่
 export const dynamic = "force-dynamic";
 
 /**
@@ -16,26 +15,19 @@ export const dynamic = "force-dynamic";
 export default async function NewInterviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ topic?: string; new?: string }>;
+  searchParams: Promise<{ topic?: string; title?: string; new?: string }>;
 }) {
   const sp = await searchParams;
-  const topicId = typeof sp.topic === "string" ? sp.topic : undefined;
+  const title = cleanTitle(sp.title);
+  const topic = title ? undefined : (await listTopics()).find((t) => t.id === sp.topic);
+  const start = { topic: topic?.id, title };
+  const q = new URLSearchParams(Object.entries(start).filter(([, v]) => v) as [string, string][]).toString();
+
   const user = await currentUser();
-  if (!user && hasSupabase()) {
-    const here = topicId ? `/interview/new?topic=${encodeURIComponent(topicId)}` : "/interview/new";
-    redirect(`/login?next=${encodeURIComponent(here)}`);
-  }
+  if (!user && hasSupabase()) redirect(`/login?next=${encodeURIComponent(`/interview/new${q && `?${q}`}`)}`);
 
-  const topics = await listTopics();
   const elders = user && !sp.new ? await listSessionsOfUser(user.id) : [];
-  if (elders.length > 0) return <WhoFirst elders={elders} topic={topics.find((t) => t.id === topicId)} />;
+  if (elders.length > 0) return <WhoFirst elders={elders} about={topic?.title ?? title} topicId={topic?.id} query={q} />;
 
-  const speaker = (await myProfile())?.speaker;
-  return (
-    <NewInterviewClient
-      topics={topics}
-      homeHref={user ? "/library" : "/"}
-      defaultSpeaker={isSpeaker(speaker) ? speaker : null}
-    />
-  );
+  return <NewInterviewClient homeHref={user ? "/library" : "/"} recorder={(await myProfile())?.name ?? ""} start={start} />;
 }

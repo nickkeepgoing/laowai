@@ -8,7 +8,7 @@
  *
  * คำตอบในตัวสถาปัตยกรรม:
  *   1. ไม่มีการเปิดไมค์ทิ้งไว้เป็นชั่วโมง — อัดทีละคำถาม 1-3 นาทีแล้วหยุด
- *   2. opus 32 kbps → 3 นาที ≈ 0.7 MB (โชว์ตัวเลขสดบนจอให้ผู้ใช้เห็นเอง)
+ *   2. opus 32 kbps → 3 นาที ≈ 0.7 MB
  *   3. ไม่สตรีมขึ้นเน็ตตอนอัด — อัดเก็บในเครื่องก่อน แล้วค่อยอัปโหลด
  *   4. อัปโหลดไม่สำเร็จ → เข้าคิวใน IndexedDB ไม่เสียเรื่องที่ท่านเล่า
  *      (บ้านที่มีผู้สูงอายุมักเน็ตไม่ดี ข้อนี้คือความเป็นไปได้จริง ไม่ใช่ลูกเล่น)
@@ -33,50 +33,61 @@ export function pickMimeType(): string {
 export const fmtDuration = (ms: number) =>
   `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
 
-export const fmtBytes = (b: number) =>
-  b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`;
-
-/** ประมาณขนาดไฟล์จาก bitrate — ใช้โชว์สดระหว่างอัด ก่อนที่ Blob จะปิด */
-export const estimateBytes = (ms: number) => Math.round((ms / 1000) * (AUDIO_BITRATE / 8));
-
 /* ──────────────────────────── React hook ──────────────────────────── */
 
-export type RecorderState = "idle" | "recording" | "done" | "error";
+export type RecorderState = "idle" | "starting" | "recording" | "paused";
+
+/** เสียงหนึ่งครั้งที่อัด — คำถามเดียวอัดได้หลายครั้งแล้วเลือกอันที่ดีที่สุด อันเก่าไม่หายจนกว่าจะลบเอง */
+export type Take = { id: string; blob: Blob; ms: number; url: string };
+
+/** เก็บระดับเสียงหนึ่งค่าทุกกี่ ms = ความเร็วที่คลื่นวิ่ง */
+const LEVEL_EVERY = 70;
 
 export function useRecorder() {
   const [state, setState] = useState<RecorderState>("idle");
   const [ms, setMs] = useState(0);
-  const [blob, setBlob] = useState<Blob | null>(null);
+  const [takes, setTakes] = useState<Take[]>([]);
   const [error, setError] = useState<string | null>(null);
-  /** ระดับเสียงสด 0-1 สำหรับวาด waveform */
-  const [level, setLevel] = useState(0);
+  /** เงียบหรือเบามาตลอด 4 วินาทีหลัง — เตือนก่อนที่จะเล่าจบแล้วพบว่าไม่ติด */
+  const [quiet, setQuiet] = useState(false);
+  /** ระดับเสียง 0–1 ตั้งแต่เริ่มอัด · เป็น ref เพราะเปลี่ยนวินาทีละสิบกว่าครั้ง ไม่ควร render ใหม่ทั้งหน้า */
+  const levels = useRef<number[]>([]);
 
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
-  const raf = useRef<number | null>(null);
+  const wake = useRef<{ release: () => Promise<void> } | null>(null);
+  const raf = useRef(0);
+  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  /** เวลาที่อัดไปแล้วก่อนพักครั้งล่าสุด กับเวลาที่เริ่มช่วงนี้ */
+  const banked = useRef(0);
   const t0 = useRef(0);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const drop = useRef(false);
+
+  const elapsed = () => banked.current + (rec.current?.state === "recording" ? Date.now() - t0.current : 0);
 
   const cleanup = useCallback(() => {
-    if (timer.current) clearInterval(timer.current);
-    if (raf.current) cancelAnimationFrame(raf.current);
+    clearInterval(timer.current);
+    cancelAnimationFrame(raf.current);
     stream.current?.getTracks().forEach((t) => t.stop()); // ปล่อยไมค์ ไฟแสดงสถานะดับ = ไม่กินแบตต่อ
     void audioCtx.current?.close();
-    timer.current = null;
-    raf.current = null;
-    stream.current = null;
-    audioCtx.current = null;
+    void wake.current?.release().catch(() => {});
+    stream.current = audioCtx.current = wake.current = null;
   }, []);
 
   useEffect(() => cleanup, [cleanup]);
 
   const start = useCallback(async () => {
+    if (rec.current && rec.current.state !== "inactive") return;
+    setState("starting");
     setError(null);
-    setBlob(null);
+    setQuiet(false);
     setMs(0);
     chunks.current = [];
+    levels.current = [];
+    banked.current = 0;
+    drop.current = false;
 
     try {
       const s = await navigator.mediaDevices.getUserMedia({
@@ -88,79 +99,127 @@ export function useRecorder() {
         },
       });
       stream.current = s;
+      // จอดับ = มือถือส่วนใหญ่หยุดอัด ท่านเล่าไปเรื่อย ๆ โดยไม่มีใครแตะจอ จึงต้องกันจอดับไว้
+      void navigator.wakeLock
+        ?.request("screen")
+        .then((w) => {
+          if (stream.current === s) wake.current = w;
+          else void w.release();
+        })
+        .catch(() => {});
 
       const mimeType = pickMimeType();
-      const r = new MediaRecorder(s, {
-        ...(mimeType ? { mimeType } : {}),
-        audioBitsPerSecond: AUDIO_BITRATE,
-      });
+      const r = new MediaRecorder(s, { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: AUDIO_BITRATE });
       rec.current = r;
-
       r.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.current.push(e.data);
       };
+      // รวมกรณีมีสายเข้าหรือหูฟังหลุดกลางคัน: เบราว์เซอร์สั่งหยุดเอง เสียงก่อนหน้านั้นยังอยู่ครบ
       r.onstop = () => {
-        setBlob(new Blob(chunks.current, { type: mimeType || "audio/webm" }));
-        setState("done");
+        const blob = new Blob(chunks.current, { type: mimeType || "audio/webm" });
+        const length = banked.current;
         cleanup();
+        setState("idle");
+        if (drop.current || blob.size === 0) {
+          levels.current = [];
+          setMs(0);
+          return;
+        }
+        setTakes((t) => [...t, { id: crypto.randomUUID(), blob, ms: length, url: URL.createObjectURL(blob) }]);
       };
+      r.onpause = () => setState("paused");
+      r.onresume = () => setState("recording");
 
-      // วัดระดับเสียงสดไว้วาด waveform ให้เห็นว่าไมค์ได้ยินจริง
       const ctx = new AudioContext();
       audioCtx.current = ctx;
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 512;
+      analyser.fftSize = 1024;
       ctx.createMediaStreamSource(s).connect(analyser);
-      const buf = new Uint8Array(analyser.frequencyBinCount);
-      const tick = () => {
-        analyser.getByteTimeDomainData(buf);
-        let peak = 0;
-        for (const v of buf) peak = Math.max(peak, Math.abs(v - 128) / 128);
-        setLevel(peak);
+      const buf = new Uint8Array(analyser.fftSize);
+      let peak = 0;
+      let lastPush = 0;
+      const tick = (now: number) => {
         raf.current = requestAnimationFrame(tick);
+        if (r.state !== "recording") return;
+        analyser.getByteTimeDomainData(buf);
+        for (const v of buf) peak = Math.max(peak, Math.abs(v - 128) / 128);
+        if (now - lastPush < LEVEL_EVERY) return;
+        lastPush = now;
+        levels.current.push(peak);
+        peak = 0;
       };
-      tick();
+      raf.current = requestAnimationFrame(tick);
 
       r.start(1000);
       t0.current = Date.now();
       setState("recording");
 
       timer.current = setInterval(() => {
-        const d = Date.now() - t0.current;
+        const d = elapsed();
         setMs(d);
-        if (d >= MAX_CLIP_MS) r.stop(); // หยุดเองกันลืม
+        const recent = levels.current.slice(-Math.round(4000 / LEVEL_EVERY));
+        setQuiet(d > 4000 && Math.max(...recent) < 0.05);
+        if (d >= MAX_CLIP_MS) stop(); // หยุดเองกันลืม
       }, 200);
     } catch (e) {
-      setState("error");
+      cleanup();
+      setState("idle");
       setError(
         e instanceof Error && e.name === "NotAllowedError"
-          ? "เบราว์เซอร์ไม่ได้รับอนุญาตให้ใช้ไมโครโฟน — กดอนุญาตที่แถบที่อยู่ หรือใช้ปุ่มอัปโหลดไฟล์แทน"
-          : "เปิดไมโครโฟนไม่ได้ ใช้ปุ่มอัปโหลดไฟล์แทนได้เลย"
+          ? "เบราว์เซอร์ยังไม่ได้รับอนุญาตให้ใช้ไมโครโฟน กดอนุญาตที่แถบที่อยู่ แล้วลองอีกครั้ง"
+          : "เปิดไมโครโฟนไม่ได้ เลือกไฟล์เสียงที่อัดจากแอปอื่นแทนได้",
       );
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cleanup]);
 
-  const stop = useCallback(() => {
-    if (rec.current?.state === "recording") rec.current.stop();
-  }, []);
-
-  const reset = useCallback(() => {
-    setState("idle");
-    setMs(0);
-    setBlob(null);
+  function bank() {
+    banked.current = elapsed();
+    t0.current = Date.now();
+    setMs(banked.current);
+  }
+  function stop() {
+    if (!rec.current || rec.current.state === "inactive") return;
+    bank();
+    rec.current.stop();
+  }
+  function pause() {
+    if (rec.current?.state !== "recording") return;
+    bank();
+    rec.current.pause();
+  }
+  function resume() {
+    if (rec.current?.state !== "paused") return;
+    t0.current = Date.now();
+    rec.current.resume();
+  }
+  /** ทิ้งเสียงที่กำลังอัดอยู่ ไม่เก็บเป็นครั้งใหม่ */
+  function cancel() {
+    drop.current = true;
+    stop();
+  }
+  /** ใช้ไฟล์จากแอปอัดเสียงอื่น — วัดความยาวจากไฟล์ เพราะเซิร์ฟเวอร์จำกัดความยาวต่อคลิป */
+  async function addFile(f: File) {
+    const url = URL.createObjectURL(f);
+    const length = await new Promise<number>((ok) => {
+      const a = new Audio(url);
+      a.onloadedmetadata = () => ok(Number.isFinite(a.duration) ? a.duration * 1000 : 0);
+      a.onerror = () => ok(0);
+    });
     setError(null);
-    setLevel(0);
-  }, []);
-
-  /** ใช้ไฟล์ที่ผู้ใช้เลือกเองแทนการอัดสด — ทางหนีตายตอน demo */
-  const useFile = useCallback((f: File) => {
-    setBlob(f);
+    setTakes((t) => [...t, { id: crypto.randomUUID(), blob: f, ms: length, url }]);
+  }
+  function removeTake(id: string) {
+    setTakes((t) => t.filter((x) => (x.id === id ? (URL.revokeObjectURL(x.url), false) : true)));
+  }
+  function clear() {
+    takes.forEach((t) => URL.revokeObjectURL(t.url));
+    setTakes([]);
     setMs(0);
-    setState("done");
-    setError(null);
-  }, []);
+    levels.current = [];
+  }
 
-  return { state, ms, blob, error, level, start, stop, reset, useFile };
+  return { state, ms, takes, error, quiet, levels, start, pause, resume, stop, cancel, addFile, removeTake, clear };
 }
 
 /* ─────────────────── คิวอัปโหลดใน IndexedDB ───────────────────
@@ -180,6 +239,7 @@ export type PendingClip = {
   /** ที่มาของคำถาม เก็บไว้ตอนอัด เพราะตอนส่งคิวอาจอยู่ในหน้าของผู้เล่าคนอื่นหรือหัวข้ออื่นแล้ว */
   source?: string;
   questionId?: string;
+  topic?: string;
 };
 
 function openDb(): Promise<IDBDatabase> {

@@ -44,6 +44,8 @@ export type Clip = {
   /** คำถามต่อ 3 ข้อที่ AI เสนอให้หลานถาม */
   nextQuestions: string[];
   createdAt: string;
+  /** ชื่อเรื่องที่คุยอยู่ตอนอัด (optional — คลิปก่อน v10 ไม่มี ต้องเดาจากคำถาม) */
+  topic?: string;
 };
 
 /** Paragraph = 1 ย่อหน้าในหนังสือ ต้องอ้าง claim อย่างน้อย 1 อันเสมอ */
@@ -118,6 +120,18 @@ export type Session = {
   consentText?: string;
   /** จังหวัดบ้านเกิดของท่าน ไม่บังคับ — ช่วยแยกสำเนียงได้ละเอียดกว่าภาค ไม่ส่งออกในไฟล์วิจัย */
   province?: string;
+};
+
+/** เอกสารยินยอมหนึ่งฉบับที่ผู้เล่าเซ็นแล้ว — ข้อความเต็มที่ท่านเห็นจริง พร้อมลายเซ็นหรือรูปถ่าย */
+export type ConsentRecord = {
+  sessionId: string;
+  signerName: string;
+  version: string;
+  document: string;
+  /** ลิงก์อายุสั้น ไม่ใช่ลิงก์สาธารณะ */
+  signatureUrl: string | null;
+  photoUrl: string | null;
+  createdAt: string;
 };
 
 /**

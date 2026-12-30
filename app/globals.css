@@ -624,6 +624,10 @@ body:has(.admin-shell) {
 body:has(.admin-shell) > header {
   display: none;
 }
+/* หน้าอัดเสียงเต็มจอ มีหัวของตัวเอง (NavBar ไม่วาดในหน้านี้) */
+body:has(.full-screen) {
+  padding-top: 0;
+}
 
 /* ───────────────── หน้าแรก ─────────────────
  * จอแรกมีลูกเล่นชิ้นเดียว คือคลื่นเสียงที่บานเป็นภาพ (LandingHero) ช้าและหยุดเองได้

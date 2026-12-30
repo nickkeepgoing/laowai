@@ -1,23 +1,33 @@
 import Link from "next/link";
 import { ArrowRight, UserPlus } from "lucide-react";
 import { Page } from "@/components/layout";
-import type { Session, Topic } from "@/lib/types";
+import type { Session } from "@/lib/types";
 import TopicIcon from "@/components/TopicIcon";
 
 /**
  * มีผู้เล่าอยู่แล้ว กด "เริ่มเล่า" ต้องถามก่อนว่าคุยกับใคร
  * ของเดิมพาไปกรอกชื่อและขอความยินยอมใหม่ทุกครั้ง ยายคนเดียวจึงกลายเป็นหลายคนในคลัง
  */
-export default function WhoFirst({ elders, topic }: { elders: Session[]; topic?: Topic }) {
-  const q = topic ? `topic=${topic.id}` : "";
+export default function WhoFirst({
+  elders,
+  about,
+  topicId,
+  query: q,
+}: {
+  elders: Session[];
+  /** เรื่องที่เลือกมาจากหน้าก่อน */
+  about?: string;
+  topicId?: string;
+  query: string;
+}) {
   const row =
     "group flex min-h-20 items-center gap-4 rounded-3xl p-4 transition";
   return (
     <Page width="form">
       <h1 className="font-serif text-3xl text-earth-900">วันนี้คุยกับใคร</h1>
-      {topic && (
+      {about && (
         <p className="mt-2 flex items-center gap-2 text-lg text-earth-700">
-          <TopicIcon id={topic.id} size={28} /> เรื่อง{topic.title}
+          <TopicIcon id={topicId} size={28} /> {about}
         </p>
       )}
       <ul className="mt-6 space-y-3">

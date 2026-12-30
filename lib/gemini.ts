@@ -17,7 +17,7 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
-import type { Claim, Paragraph } from "./types";
+import type { Claim, Clip, Paragraph } from "./types";
 import { GEMINI_API_KEY, GEMINI_MODEL, hasGemini, hasSupabase } from "./env";
 import { demoClips } from "./demo";
 import { verifyClaims } from "./verify";
@@ -26,6 +26,8 @@ import {
   ANALYZE_SCHEMA,
   COMPOSE_PROMPT,
   COMPOSE_SCHEMA,
+  QUESTIONS_PROMPT,
+  QUESTIONS_SCHEMA,
 } from "./prompts";
 
 let _ai: GoogleGenAI | null = null;
@@ -177,7 +179,9 @@ function needRealAi() {
 export async function analyzeAudio(
   audio: Blob,
   question: string,
-  durationMs: number
+  durationMs: number,
+  /** สิ่งที่ท่านเคยเล่าและคำถามที่ถามไปแล้ว — คำถามถัดไปจะได้ต่อเนื่องและไม่ซ้ำ */
+  known: Known = { told: [], asked: [] }
 ): Promise<AnalyzeResult> {
   needRealAi();
   if (!hasGemini()) return mockAnalyze();
@@ -191,7 +195,7 @@ export async function analyzeAudio(
         role: "user",
         parts: [
           { inlineData: { mimeType: audio.type || "audio/webm", data: base64 } },
-          { text: ANALYZE_PROMPT(question) },
+          { text: ANALYZE_PROMPT(question, known.told, known.asked) },
         ],
       },
     ],
@@ -228,6 +232,33 @@ export async function analyzeAudio(
     nextQuestions: (raw.nextQuestions ?? []).slice(0, 3).map(String),
     meta: usage(res, model),
   };
+}
+
+/* ─────────────────────── คำถามที่เหมาะกับท่านคนนี้ ─────────────────────── */
+
+export type Known = { told: string[]; asked: string[] };
+
+/** ย่อจากคลิปที่มี — เอาเฉพาะใจความล่าสุด พอให้ถามต่อได้โดยไม่ต้องส่งบทถอดเสียงทั้งหมด */
+export const knownFrom = (clips: Clip[]): Known => ({
+  told: clips.flatMap((c) => c.claims.map((x) => x.summary)).slice(-30),
+  asked: clips.map((c) => c.question).slice(-40),
+});
+
+export async function suggestQuestions(p: Parameters<typeof QUESTIONS_PROMPT>[0]): Promise<string[]> {
+  needRealAi();
+  if (!hasGemini()) {
+    const about = p.hint || p.topic;
+    return [`เล่าเรื่อง${about}ให้ฟังหน่อยได้ไหมคะ`, `ใครเป็นคนสอนหรือพาไปรู้จัก${about}คะ`, `จำอะไรเกี่ยวกับ${about}ได้ชัดที่สุดคะ`];
+  }
+  const { value: res } = await callModel((c) =>
+    ai().models.generateContent({
+      model: c.model,
+      contents: QUESTIONS_PROMPT(p),
+      config: { temperature: 0.8, responseMimeType: "application/json", responseSchema: QUESTIONS_SCHEMA },
+    })
+  );
+  const raw = JSON.parse(res.text ?? "{}");
+  return (raw.questions ?? []).map((q: unknown) => String(q).trim().slice(0, 200)).filter(Boolean).slice(0, 5);
 }
 
 /* ─────────────────────── 2. Claim → ย่อหน้าหนังสือ ─────────────────────── */

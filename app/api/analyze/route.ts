@@ -10,14 +10,16 @@
  *   durationMs  string   ความยาวคลิป (วัดจากฝั่ง browser)
  *   questionSource  bank|ai_suggested|custom  (ใช้ทำสถิติเท่านั้น)
  *   questionId      id จาก question_bank เมื่อมาจากชุดคำถาม
+ *   topic           ชื่อเรื่องที่คุยอยู่ ตั้งเองได้
  *
  * คืน: { clip, droppedClaims, mode }
  *   droppedClaims = จำนวน claim ที่ AI สร้างมาแต่ตรวจไม่ผ่าน → เอาไปโชว์บน UI ได้เลย
  */
 
 import { NextResponse } from "next/server";
-import { analyzeAudio } from "@/lib/gemini";
-import { getSession, putAudio, saveClip, track } from "@/lib/store";
+import { analyzeAudio, knownFrom } from "@/lib/gemini";
+import { getSession, listClips, putAudio, saveClip, track } from "@/lib/store";
+import { cleanTitle } from "@/lib/journey";
 import { errorCode } from "@/lib/analytics";
 import { audioProblem, guard } from "@/lib/guard";
 import { keepVerified } from "@/lib/verify";
@@ -73,7 +75,7 @@ export async function POST(req: Request) {
     const audioUrl = await putAudio(audio, `clip-${Date.now()}.webm`);
     // ตัดจบเองที่ 45 วินาที ก่อนที่ Vercel จะตัดแล้วตอบเป็น HTML แทน JSON
     const result = await withTimeout(
-      analyzeAudio(audio, question, durationMs),
+      analyzeAudio(audio, question, durationMs, knownFrom(await listClips(sessionId))),
       45_000,
       "การถอดเสียง"
     );
@@ -102,6 +104,7 @@ export async function POST(req: Request) {
       transcript: result.transcript,
       claims: kept,
       nextQuestions: result.nextQuestions,
+      topic: cleanTitle(form.get("topic")),
     });
 
     track("analyze_ok", {

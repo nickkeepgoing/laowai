@@ -1,7 +1,8 @@
 import { Check, Mic, Play, TriangleAlert } from "lucide-react";
 import clsx from "clsx";
 import { mo, Phrases } from "@/components/layout";
-import { STEPS } from "@/lib/journey";
+
+const STEPS = ["รู้จักท่าน", "ฟังท่านเล่า", "ตรวจเรื่อง", "ได้หนังสือ"];
 
 /**
  * สี่ขั้นตอน — หนึ่งแถวต่อหนึ่งขั้น: ชื่อขั้น | ภาพถ่าย | หน้าจอแอปขนาดอ่านออก

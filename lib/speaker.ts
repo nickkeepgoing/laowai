@@ -8,3 +8,10 @@ export const SPEAKER = {
 } as const;
 export type Speaker = keyof typeof SPEAKER;
 export const isSpeaker = (v: unknown): v is Speaker => typeof v === "string" && Object.hasOwn(SPEAKER, v);
+
+/** คำถามในคลังลงท้ายด้วย "คะ" — อ่านออกเสียงจริงต้องเป็นคำของคนถาม · ใช้ตอนแสดงเท่านั้น ข้อความที่บันทึกยังเป็นต้นฉบับ */
+export const sayAs = (q: string, by: Speaker) =>
+  by === "nu" ? q : q.replace(/(นะ)?(คะ|ค่ะ)(?=$|[\s?])/g, (_, na = "") => na + (by === "phom" ? "ครับ" : "")).trim();
+/** ยังไม่ได้ตั้งในโปรไฟล์: ถามพ่อแม่แบบลูก ถามปู่ย่าตายายแบบหลาน */
+export const speakerFor = (saved: unknown, relation: string): Speaker =>
+  isSpeaker(saved) ? saved : relation === "แม่" || relation === "พ่อ" ? "luk" : "nu";

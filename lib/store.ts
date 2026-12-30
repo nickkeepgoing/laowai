@@ -20,6 +20,7 @@ import type {
   BankQuestion,
   Chapter,
   Clip,
+  ConsentRecord,
   Correction,
   CorrectionStatus,
   DeletionLog,
@@ -39,6 +40,7 @@ import {
 import { currentUser, supabaseServer } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import type { Admin } from "./admin";
+import type { ImageBytes } from "./image";
 import questionsJson from "@/data/questions.json";
 
 /**
@@ -72,6 +74,7 @@ async function canUse(ownerId: string | null | undefined): Promise<boolean> {
 /* ── in-memory fallback (ใช้ globalThis เพื่อให้รอด hot reload ของ dev server) ── */
 type Mem = {
   sessions: (Session & { userId?: string | null })[];
+  consents: ConsentRecord[];
   clips: Clip[];
   chapters: Chapter[];
   corrections: Correction[];
@@ -92,6 +95,7 @@ const g = globalThis as unknown as { __laowai?: Mem };
 const mem: Mem = (g.__laowai ??= {} as Mem);
 // เติมทีละช่องแทนการสร้างใหม่ เพราะ dev server ที่รันอยู่อาจมี object รุ่นเก่าที่ยังไม่มีช่องใหม่
 mem.sessions ??= [];
+mem.consents ??= [];
 mem.clips ??= [];
 mem.chapters ??= [];
 mem.corrections ??= [];
@@ -151,8 +155,9 @@ export async function createSession(
     audioTrainingConsent?: boolean;
     consentVersion?: string;
     consentMethod?: Session["consentMethod"];
-    consentText?: string;
     province?: string;
+    /** เอกสารที่ผู้เล่าเซ็น — ต้องมีลายเซ็นหรือรูปอย่างน้อยหนึ่งอย่าง (ตรวจแล้วใน /api/session) */
+    consent: { document: string; signature?: ImageBytes; photo?: ImageBytes };
   },
 ): Promise<Session> {
   const row: Session = {
@@ -168,12 +173,25 @@ export async function createSession(
     audioTrainingConsent: input.audioTrainingConsent === true,
     consentVersion: input.consentVersion,
     consentMethod: input.consentMethod,
-    consentText: input.consentText,
+    consentText: input.consent.document,
     province: input.province,
   };
   const client = await fam();
+  const [signature, photo] = await Promise.all([
+    putEvidence(input.consent.signature),
+    putEvidence(input.consent.photo),
+  ]);
   if (!client) {
     mem.sessions.push({ ...row, userId: await currentUserId() });
+    mem.consents.push({
+      sessionId: row.id,
+      signerName: row.elderName,
+      version: row.consentVersion ?? "",
+      document: input.consent.document,
+      signatureUrl: signature,
+      photoUrl: photo,
+      createdAt: row.createdAt,
+    });
     return row;
   }
   const { data, error } = await client
@@ -196,8 +214,94 @@ export async function createSession(
     })
     .select()
     .single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    await removeEvidence([signature, photo]);
+    throw new Error(error.message);
+  }
+  const rec = await client.from("consent_records").insert({
+    session_id: data.id,
+    signer_name: row.elderName,
+    version: row.consentVersion ?? "",
+    document: input.consent.document,
+    signature_path: signature,
+    photo_path: photo,
+  });
+  if (rec.error) {
+    // เก็บหลักฐานไม่สำเร็จ = ยังไม่ได้รับความยินยอม ห้ามปล่อยให้เริ่มอัด
+    await removeEvidence([signature, photo]);
+    await client.from("sessions").delete().eq("id", data.id);
+    throw new Error(`เก็บเอกสารยินยอมไม่สำเร็จ: ${rec.error.message} (รัน SQL ส่วน v10 แล้วหรือยัง)`);
+  }
   return { ...row, id: data.id, createdAt: data.created_at };
+}
+
+/* ── เอกสารยินยอม ── */
+
+const CONSENT_BUCKET = "consent";
+
+/** เก็บลายเซ็น/รูปในถังปิด คืน path (โหมด memory คืน data URL) */
+async function putEvidence(img?: ImageBytes): Promise<string | null> {
+  if (!img) return null;
+  if (!hasSupabase()) return `data:${img.type};base64,${Buffer.from(img.bytes).toString("base64")}`;
+  const svc = supabaseAdmin();
+  if (!svc) throw new Error("เซิร์ฟเวอร์ยังไม่ได้ตั้ง SUPABASE_SERVICE_ROLE_KEY จึงเก็บเอกสารยินยอมไม่ได้");
+  const path = `${crypto.randomUUID()}.${img.type.split("/")[1]}`;
+  const { error } = await svc.storage
+    .from(CONSENT_BUCKET)
+    .upload(path, img.bytes, { contentType: img.type, upsert: false });
+  if (error) throw new Error(`เก็บลายเซ็นหรือรูปไม่สำเร็จ: ${error.message} (รัน SQL ส่วน v10 แล้วหรือยัง)`);
+  return path;
+}
+
+async function removeEvidence(paths: (string | null)[]): Promise<string | null> {
+  const list = paths.filter((p): p is string => Boolean(p));
+  const svc = supabaseAdmin();
+  if (!svc || list.length === 0) return null;
+  const { error } = await svc.storage.from(CONSENT_BUCKET).remove(list);
+  return error?.message ?? null;
+}
+
+/** เอกสารฉบับล่าสุดของผู้เล่าคนนี้ — เฉพาะเจ้าของ · null = ผู้เล่าที่เพิ่มก่อนมีระบบเซ็น */
+export async function getConsent(sessionId: string): Promise<ConsentRecord | null> {
+  if (!(await getSession(sessionId))) return null;
+  const client = await fam();
+  if (!client) return mem.consents.findLast((c) => c.sessionId === sessionId) ?? null;
+  const { data } = await client
+    .from("consent_records")
+    .select()
+    .eq("session_id", sessionId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  const link = async (path: string | null) =>
+    path ? ((await client.storage.from(CONSENT_BUCKET).createSignedUrl(path, 600)).data?.signedUrl ?? null) : null;
+  return {
+    sessionId,
+    signerName: data.signer_name,
+    version: data.version,
+    document: data.document,
+    signatureUrl: await link(data.signature_path),
+    photoUrl: await link(data.photo_path),
+    createdAt: data.created_at,
+  };
+}
+
+/** ยกเลิกความยินยอมเพิ่มเติม (วิจัย / ฝึก AI) — ปิดได้อย่างเดียว จะเปิดต้องเซ็นใหม่ */
+export async function withdrawExtraConsent(
+  sessionId: string,
+  key: "researchConsent" | "audioTrainingConsent",
+): Promise<boolean> {
+  if (!(await getSession(sessionId))) return false;
+  const client = await fam();
+  if (!client) {
+    mem.sessions.find((s) => s.id === sessionId)![key] = false;
+    return true;
+  }
+  const column = key === "researchConsent" ? "research_consent" : "audio_training_consent";
+  const { error } = await client.from("sessions").update({ [column]: false }).eq("id", sessionId);
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 /** รายการ session ทั้งหมดของผู้ใช้ที่ล็อกอินอยู่ — ใช้ในหน้า /library */
@@ -387,6 +491,7 @@ export async function saveClip(
       transcript: clip.transcript,
       claims: clip.claims,
       next_questions: clip.nextQuestions,
+      topic: clip.topic ?? null,
     })
     .select()
     .single();
@@ -404,6 +509,7 @@ const toClip = (d: Record<string, unknown>): Clip => ({
   claims: (d.claims as Clip["claims"]) ?? [],
   nextQuestions: (d.next_questions as string[]) ?? [],
   createdAt: d.created_at as string,
+  topic: (d.topic as string | null) ?? undefined,
 });
 
 export async function listClips(sessionId: string): Promise<Clip[]> {
@@ -664,14 +770,15 @@ export async function revokeMyShareLink(chapterId: string): Promise<boolean> {
  *
  * ที่ยังอยู่: บัญชี (ชื่อ รูป อีเมล) ตัวเลขสถิติที่ไม่มีเนื้อหา และคู่คำถิ่นที่ไม่ได้ผูกกับเสียง (ไม่รู้ว่าเป็นของใคร)
  * คืน id ของผู้เล่าที่ลบ ให้หน้าเว็บล้างคลิปที่ค้างในเครื่องด้วย
+ * only = ลบเฉพาะผู้เล่าคนนี้ (ถอนความยินยอม) ไม่ใส่ = ทุกคนในบัญชี
  */
-export async function deleteMyFamilyData(): Promise<string[]> {
+export async function deleteMyFamilyData(only?: string): Promise<string[]> {
   const uid = await currentUserId();
   if (!uid) throw new Error("ต้องเข้าสู่ระบบก่อน");
   const done: string[] = [];
 
   if (!hasSupabase()) {
-    for (const s of mem.sessions.filter((s) => s.userId === uid)) {
+    for (const s of mem.sessions.filter((s) => s.userId === uid && (!only || s.id === only))) {
       const clips = mem.clips.filter((c) => c.sessionId === s.id);
       const chapters = mem.chapters.filter((c) => c.sessionId === s.id);
       const clipIds = new Set(clips.map((c) => c.id));
@@ -683,6 +790,7 @@ export async function deleteMyFamilyData(): Promise<string[]> {
       mem.clips = mem.clips.filter((c) => c.sessionId !== s.id);
       mem.chapters = mem.chapters.filter((c) => c.sessionId !== s.id);
       mem.sessions = mem.sessions.filter((x) => x.id !== s.id);
+      mem.consents = mem.consents.filter((x) => x.sessionId !== s.id);
       logWholeDeletion(s.id, uid, clips, chapters, fixes.length);
       done.push(s.id);
     }
@@ -695,9 +803,9 @@ export async function deleteMyFamilyData(): Promise<string[]> {
     if (r.error) throw new Error(r.error.message);
     return r.data;
   };
-  const sessions = must(
-    await c.from("sessions").select("id, consent_audio_url").eq("user_id", uid),
-  );
+  if (only && !UUID.test(only)) return [];
+  const mine = c.from("sessions").select("id, consent_audio_url").eq("user_id", uid);
+  const sessions = must(await (only ? mine.eq("id", only) : mine));
   for (const s of sessions ?? []) {
     const id = s.id as string;
     // ponytail: Supabase คืนไม่เกิน 1,000 แถว — ผู้เล่าคนเดียวมีเกิน 1,000 คลิปเมื่อไรต้องวนอ่าน (readAll)
@@ -708,19 +816,24 @@ export async function deleteMyFamilyData(): Promise<string[]> {
       ...clips.map((x) => x.audio_url as string),
     ]);
     if (err) throw new Error(`ลบไฟล์เสียงไม่สำเร็จ: ${err}`);
+    const signed = must(await c.from("consent_records").select("signature_path, photo_path").eq("session_id", id)) ?? [];
+    const errImg = await removeEvidence(
+      signed.flatMap((x) => [x.signature_path as string | null, x.photo_path as string | null]),
+    );
+    if (errImg) throw new Error(`ลบลายเซ็นไม่สำเร็จ: ${errImg}`);
     const fixes = clips.length
       ? must(await c.from("corrections").delete().in("clip_id", clips.map((x) => x.id)).select("id"))
       : [];
     if (chapters.length)
       must(await c.from("paragraph_edits").delete().in("chapter_id", chapters.map((x) => x.id)));
     must(await c.from("feedback").delete().eq("session_id", id));
-    // clips และ chapters หายตามด้วย on delete cascade
+    // clips chapters และ consent_records หายตามด้วย on delete cascade
     must(await c.from("sessions").delete().eq("id", id).eq("user_id", uid));
     logWholeDeletion(id, uid, clips.map(toClip), chapters.map(toChapter), fixes?.length ?? 0);
     done.push(id);
   }
   // บทของคนนี้ที่อยู่ใต้ session ทดลองซึ่งสร้างก่อนล็อกอิน
-  must(await c.from("chapters").delete().eq("user_id", uid));
+  if (!only) must(await c.from("chapters").delete().eq("user_id", uid));
   return done;
 }
 
@@ -2162,10 +2275,7 @@ export async function myProfile(): Promise<Profile | null> {
  */
 export async function updateMyProfile(input: {
   name?: string;
-  photo?: {
-    bytes: Uint8Array;
-    type: "image/png" | "image/jpeg" | "image/webp";
-  };
+  photo?: ImageBytes;
   removePhoto?: boolean;
   speaker?: string;
 }): Promise<Profile> {
