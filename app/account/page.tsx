@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BookOpen, ChevronRight, LayoutDashboard, LayoutGrid, LogOut, MessageCircle, Settings, Shield, UserPlus } from "lucide-react";
+import { BookOpen, ChevronRight, KeyRound, LayoutDashboard, LayoutGrid, LogOut, MessageCircle, Settings, Shield, UserPlus } from "lucide-react";
 import { getContactUrl, myProfile } from "@/lib/store";
 import { currentAdmin } from "@/lib/admin";
-import { DEMO_BOOK } from "@/lib/chrome";
+import { DEMO_BOOK, NEW_PASSWORD } from "@/lib/chrome";
 import { Page, PageHeader } from "@/components/layout";
 import { isSpeaker } from "@/lib/speaker";
 import ProfileForm from "./ProfileForm";
@@ -50,7 +50,8 @@ export default async function AccountPage() {
         {contactUrl && <Row href={contactUrl} icon={<MessageCircle size={18} />} label="ติดต่อทีมงาน" />}
       </Group>
 
-      <Group title="ความเป็นส่วนตัว">
+      <Group title="ความปลอดภัยและความเป็นส่วนตัว">
+        <Row href={NEW_PASSWORD} icon={<KeyRound size={18} />} label="ตั้งหรือเปลี่ยนรหัสผ่าน" />
         <Row href="/privacy" icon={<Shield size={18} />} label="ข้อมูลของคุณและสิทธิ์ตาม PDPA" />
         <DeleteData />
       </Group>

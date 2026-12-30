@@ -34,7 +34,7 @@ export default async function PrivacyPage() {
       />
 
       <StatGrid>
-        <Stat label="ได้รับความยินยอมแล้ว" value={`${fmtNum(consented)} / ${fmtNum(n)}`} use={`ต้องครบทุกครอบครัวเสมอ ถ้าไม่ครบแปลว่ามีช่องโหว่ · ${fmtNum(n - written)} อัดเสียง · ${fmtNum(written)} ยืนยันเป็นลายลักษณ์อักษร`} tone={consented === n ? "good" : "warn"} />
+        <Stat label="ได้รับความยินยอมแล้ว" value={`${fmtNum(consented)} / ${fmtNum(n)}`} use={`ต้องครบทุกครอบครัวเสมอ ถ้าไม่ครบแปลว่ามีช่องโหว่ · ${fmtNum(written)} เป็นลายลักษณ์อักษร · ${fmtNum(n - written)} อัดเสียงไว้ (แบบเก่า)`} tone={consented === n ? "good" : "warn"} />
         <Stat label="ยอมให้ทีมอ่านเพื่อวิจัย" value={fmtPct(ratio(research, n))} use={`${fmtNum(research)} ครอบครัว · ขนาดกลุ่มตัวอย่างที่อ่านเนื้อหาได้`} />
         <Stat label="ยอมให้ใช้เสียงฝึก AI" value={fmtPct(ratio(audio, n))} use={`${fmtNum(audio)} ครอบครัว · คู่คำถิ่นจากครอบครัวเหล่านี้เท่านั้นที่ผูกกับเสียงได้`} />
         <Stat label="คำขอลบที่ทำไปแล้ว" value={fmtNum(deletions.length)} use="หลักฐานว่าปุ่มลืมทำงานจริง (แสดงล่าสุด 100 รายการ)" />

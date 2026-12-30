@@ -21,6 +21,7 @@
  * ("AI กำลังฟัง…", "บันทึกแล้ว") เป็นภาพล้วน screen reader ไม่รับรู้เลย
  */
 
+import { Phrases } from "@/components/layout";
 import {
   createContext,
   useCallback,
@@ -140,7 +141,7 @@ function ToastCard({ item, onClose }: { item: Item; onClose: () => void }) {
         )}
       />
       {/* ไม่ย่อเป็น text-sm เพราะผู้ใช้กลุ่มนี้อ่านตัวเล็กไม่ไหว */}
-      <p className="flex-1 leading-relaxed text-earth-800">{item.text}</p>
+      <p className="flex-1 leading-relaxed text-earth-800"><Phrases>{item.text}</Phrases></p>
       <button
         type="button"
         onClick={onClose}

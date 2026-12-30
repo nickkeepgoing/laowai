@@ -7,7 +7,7 @@
     "build": "next build --turbopack",
     "start": "next start",
     "lint": "eslint",
-    "check": "node --no-warnings scripts/check-demo.ts && node --no-warnings scripts/check-journey.ts",
+    "check": "node --no-warnings scripts/check-demo.ts && node --no-warnings scripts/check-journey.ts && node --no-warnings scripts/check-help.ts && node --no-warnings scripts/check-book.ts && node --no-warnings scripts/check-auth.ts && node --no-warnings scripts/check-design.ts",
     "gen:audio": "node scripts/gen-placeholder-audio.mjs",
     "test:gemini": "node --no-warnings --env-file=.env.local scripts/test-gemini.ts",
     "test:e2e": "playwright test",

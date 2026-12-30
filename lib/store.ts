@@ -10,6 +10,8 @@
 
 import { after } from "next/server";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isCover } from "./book";
+import type { Design } from "./design";
 import type {
   TeamMember,
   AdminRole,
@@ -20,12 +22,14 @@ import type {
   BankQuestion,
   Chapter,
   Clip,
+  ConsentRecord,
   Correction,
   CorrectionStatus,
   DeletionLog,
   EventType,
   Feedback,
   ParagraphEdit,
+  Photo,
   Region,
   Session,
   Topic,
@@ -39,6 +43,7 @@ import {
 import { currentUser, supabaseServer } from "./supabase/server";
 import { supabaseAdmin } from "./supabase/admin";
 import type { Admin } from "./admin";
+import type { ImageBytes } from "./image";
 import questionsJson from "@/data/questions.json";
 
 /**
@@ -72,8 +77,12 @@ async function canUse(ownerId: string | null | undefined): Promise<boolean> {
 /* ── in-memory fallback (ใช้ globalThis เพื่อให้รอด hot reload ของ dev server) ── */
 type Mem = {
   sessions: (Session & { userId?: string | null })[];
+  consents: ConsentRecord[];
   clips: Clip[];
   chapters: Chapter[];
+  photos: Photo[];
+  /** เล่มที่จัดเอง — key = รหัสผู้เล่า */
+  designs: Record<string, { design: Design | null; rev: number }>;
   corrections: Correction[];
   events: AppEvent[];
   paragraphEdits: ParagraphEdit[];
@@ -92,8 +101,11 @@ const g = globalThis as unknown as { __laowai?: Mem };
 const mem: Mem = (g.__laowai ??= {} as Mem);
 // เติมทีละช่องแทนการสร้างใหม่ เพราะ dev server ที่รันอยู่อาจมี object รุ่นเก่าที่ยังไม่มีช่องใหม่
 mem.sessions ??= [];
+mem.consents ??= [];
 mem.clips ??= [];
 mem.chapters ??= [];
+mem.photos ??= [];
+mem.designs ??= {};
 mem.corrections ??= [];
 mem.events ??= [];
 mem.paragraphEdits ??= [];
@@ -151,8 +163,9 @@ export async function createSession(
     audioTrainingConsent?: boolean;
     consentVersion?: string;
     consentMethod?: Session["consentMethod"];
-    consentText?: string;
     province?: string;
+    /** เอกสารที่ผู้เล่าเซ็น — ต้องมีลายเซ็นหรือรูปอย่างน้อยหนึ่งอย่าง (ตรวจแล้วใน /api/session) */
+    consent: { document: string; signature?: ImageBytes; photo?: ImageBytes };
   },
 ): Promise<Session> {
   const row: Session = {
@@ -168,12 +181,26 @@ export async function createSession(
     audioTrainingConsent: input.audioTrainingConsent === true,
     consentVersion: input.consentVersion,
     consentMethod: input.consentMethod,
-    consentText: input.consentText,
+    consentText: input.consent.document,
     province: input.province,
+    bookToken: newToken(),
   };
   const client = await fam();
+  const [signature, photo] = await Promise.all([
+    putImage(CONSENT_BUCKET, input.consent.signature),
+    putImage(CONSENT_BUCKET, input.consent.photo),
+  ]);
   if (!client) {
     mem.sessions.push({ ...row, userId: await currentUserId() });
+    mem.consents.push({
+      sessionId: row.id,
+      signerName: row.elderName,
+      version: row.consentVersion ?? "",
+      document: input.consent.document,
+      signatureUrl: signature,
+      photoUrl: photo,
+      createdAt: row.createdAt,
+    });
     return row;
   }
   const { data, error } = await client
@@ -196,8 +223,92 @@ export async function createSession(
     })
     .select()
     .single();
+  if (error) {
+    await removeImages(CONSENT_BUCKET, [signature, photo]);
+    throw new Error(error.message);
+  }
+  const rec = await client.from("consent_records").insert({
+    session_id: data.id,
+    signer_name: row.elderName,
+    version: row.consentVersion ?? "",
+    document: input.consent.document,
+    signature_path: signature,
+    photo_path: photo,
+  });
+  if (rec.error) {
+    // เก็บหลักฐานไม่สำเร็จ = ยังไม่ได้รับความยินยอม ห้ามปล่อยให้เริ่มอัด
+    await removeImages(CONSENT_BUCKET, [signature, photo]);
+    await client.from("sessions").delete().eq("id", data.id);
+    throw new Error(`เก็บเอกสารยินยอมไม่สำเร็จ: ${rec.error.message} (รัน SQL ส่วน v10 แล้วหรือยัง)`);
+  }
+  return { ...row, id: data.id, createdAt: data.created_at, bookToken: data.book_token };
+}
+
+/* ── เอกสารยินยอม ── */
+
+const CONSENT_BUCKET = "consent";
+
+/** เก็บรูปในถังปิด คืน path (โหมด memory คืน data URL) */
+async function putImage(bucket: string, img?: ImageBytes): Promise<string | null> {
+  if (!img) return null;
+  if (!hasSupabase()) return `data:${img.type};base64,${Buffer.from(img.bytes).toString("base64")}`;
+  const svc = supabaseAdmin();
+  if (!svc) throw new Error("เซิร์ฟเวอร์ยังไม่ได้ตั้ง SUPABASE_SERVICE_ROLE_KEY จึงเก็บรูปไม่ได้");
+  const path = `${crypto.randomUUID()}.${img.type.split("/")[1]}`;
+  const { error } = await svc.storage.from(bucket).upload(path, img.bytes, { contentType: img.type, upsert: false });
+  if (error) throw new Error(`เก็บรูปไม่สำเร็จ: ${error.message} (รัน supabase/schema.sql ล่าสุดแล้วหรือยัง)`);
+  return path;
+}
+
+async function removeImages(bucket: string, paths: (string | null)[]): Promise<string | null> {
+  const list = paths.filter((p): p is string => Boolean(p));
+  const svc = supabaseAdmin();
+  if (!svc || list.length === 0) return null;
+  const { error } = await svc.storage.from(bucket).remove(list);
+  return error?.message ?? null;
+}
+
+/** เอกสารฉบับล่าสุดของผู้เล่าคนนี้ — เฉพาะเจ้าของ · null = ผู้เล่าที่เพิ่มก่อนมีระบบเซ็น */
+export async function getConsent(sessionId: string): Promise<ConsentRecord | null> {
+  if (!(await getSession(sessionId))) return null;
+  const client = await fam();
+  if (!client) return mem.consents.findLast((c) => c.sessionId === sessionId) ?? null;
+  const { data } = await client
+    .from("consent_records")
+    .select()
+    .eq("session_id", sessionId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return null;
+  const link = async (path: string | null) =>
+    path ? ((await client.storage.from(CONSENT_BUCKET).createSignedUrl(path, 600)).data?.signedUrl ?? null) : null;
+  return {
+    sessionId,
+    signerName: data.signer_name,
+    version: data.version,
+    document: data.document,
+    signatureUrl: await link(data.signature_path),
+    photoUrl: await link(data.photo_path),
+    createdAt: data.created_at,
+  };
+}
+
+/** ยกเลิกความยินยอมเพิ่มเติม (วิจัย / ฝึก AI) — ปิดได้อย่างเดียว จะเปิดต้องเซ็นใหม่ */
+export async function withdrawExtraConsent(
+  sessionId: string,
+  key: "researchConsent" | "audioTrainingConsent",
+): Promise<boolean> {
+  if (!(await getSession(sessionId))) return false;
+  const client = await fam();
+  if (!client) {
+    mem.sessions.find((s) => s.id === sessionId)![key] = false;
+    return true;
+  }
+  const column = key === "researchConsent" ? "research_consent" : "audio_training_consent";
+  const { error } = await client.from("sessions").update({ [column]: false }).eq("id", sessionId);
   if (error) throw new Error(error.message);
-  return { ...row, id: data.id, createdAt: data.created_at };
+  return true;
 }
 
 /** รายการ session ทั้งหมดของผู้ใช้ที่ล็อกอินอยู่ — ใช้ในหน้า /library */
@@ -235,6 +346,10 @@ const toSession = (d: Record<string, unknown>): Session => ({
     (d.consent_method as Session["consentMethod"] | null) ?? undefined,
   consentText: (d.consent_text as string | null) ?? undefined,
   province: (d.province as string | null) ?? undefined,
+  bookToken: (d.book_token as string | null) ?? undefined,
+  bookTitle: (d.book_title as string | null) ?? undefined,
+  bookNote: (d.book_note as string | null) ?? undefined,
+  bookBy: (d.book_by as string | null) ?? undefined,
 });
 
 /** บททั้งหมดของผู้ใช้ พร้อม token สำหรับเปิดหนังสือ */
@@ -387,6 +502,7 @@ export async function saveClip(
       transcript: clip.transcript,
       claims: clip.claims,
       next_questions: clip.nextQuestions,
+      topic: clip.topic ?? null,
     })
     .select()
     .single();
@@ -404,6 +520,7 @@ const toClip = (d: Record<string, unknown>): Clip => ({
   claims: (d.claims as Clip["claims"]) ?? [],
   nextQuestions: (d.next_questions as string[]) ?? [],
   createdAt: d.created_at as string,
+  topic: (d.topic as string | null) ?? undefined,
 });
 
 export async function listClips(sessionId: string): Promise<Clip[]> {
@@ -451,12 +568,17 @@ export async function deleteClip(clipId: string): Promise<void> {
   if (!client) {
     const i = mem.clips.findIndex((c) => c.id === clipId);
     if (i >= 0) mem.clips.splice(i, 1);
+    mem.photos = mem.photos.filter((p) => p.clipId !== clipId);
     return;
   }
+  // อ่านชื่อไฟล์รูปก่อน แถวหายไปพร้อมคลิป (on delete cascade)
+  const { data: pics } = await client.from("photos").select("path").eq("clip_id", clipId);
   const { data } = await client.from("clips").delete().eq("id", clipId).select("audio_url").maybeSingle();
   // ลบไฟล์เสียงด้วย ไม่งั้นลิงก์สาธารณะของไฟล์ยังเปิดฟังได้ แม้แถวในฐานข้อมูลหายไปแล้ว
   const err = await removeAudio(supabaseAdmin() ?? client, [data?.audio_url as string | null]);
   if (err) console.error("ลบไฟล์เสียงไม่สำเร็จ", err);
+  const errPic = await removeImages(PHOTO_BUCKET, (pics ?? []).map((p) => p.path as string));
+  if (errPic) console.error("ลบรูปไม่สำเร็จ", errPic);
 }
 
 /** ลบไฟล์ในถังเสียงจาก URL สาธารณะ — คืนข้อความ error ถ้าลบไม่ได้ (ไฟล์ที่ไม่มีอยู่แล้วไม่นับเป็น error) */
@@ -496,6 +618,7 @@ export async function saveChapter(
       title: ch.title,
       paragraphs: ch.paragraphs,
       approved: ch.approved,
+      quote_id: ch.quoteId ?? null,
       user_id: await currentUserId(),
     })
     .select()
@@ -511,70 +634,268 @@ const toChapter = (d: Record<string, unknown>): Chapter => ({
   paragraphs: (d.paragraphs as Chapter["paragraphs"]) ?? [],
   approved: Boolean(d.approved),
   shareToken: d.share_token as string,
+  quoteId: (d.quote_id as string | null) ?? undefined,
 });
+
+export type SharedBook = {
+  /** whole = ลิงก์ของทั้งเล่ม · false = ลิงก์รายบทที่เคยส่งไปก่อนมีเล่มรวม เห็นแค่บทนั้น */
+  whole: boolean;
+  session: Pick<Session, "id" | "elderName" | "relation" | "bookTitle" | "bookNote" | "bookBy"> | null;
+  /** เฉพาะบทที่ครอบครัวยืนยันแล้ว */
+  chapters: Chapter[];
+  /** บทของลิงก์นี้ที่ยังไม่ยืนยัน */
+  draft?: Chapter;
+  clips: Clip[];
+  photos: Photo[];
+  /** เล่มที่ครอบครัวจัดเอง ลิงก์รายบทก็ต้องรู้ว่าอะไรถูกเอาออกไปแล้ว */
+  design?: Design | null;
+};
 
 /**
  * หนังสือที่แชร์ด้วยลิงก์/QR — คนเปิดไม่ต้องล็อกอิน token เดาไม่ได้และเพิกถอนได้ คือกุญแจ
- * คืนเฉพาะสิ่งที่หน้าหนังสือ/คลิปต้องใช้ ไม่คืนข้อมูลความยินยอม จังหวัด หรือความถี่ที่ไปเยี่ยม
+ * คืนเฉพาะสิ่งที่อยู่ในบทที่ยืนยันแล้ว: คลิปที่บทไม่ได้อ้างไม่ส่งออกไป
+ * (ของเดิมส่งทุกคลิปของท่าน คนที่ได้ลิงก์บทเดียวจึงกดฟังเรื่องที่ยังไม่ได้ตรวจได้ด้วย)
  */
-export async function getSharedBook(token: string): Promise<{
-  chapter: Chapter;
-  session: Pick<Session, "id" | "elderName" | "relation" | "region"> | null;
-  clips: Clip[];
-} | null> {
+export async function getSharedBook(token: string): Promise<SharedBook | null> {
   if (!/^[A-Za-z0-9_-]{8,128}$/.test(token)) return null;
   const client = await fam();
+  let session: Session | null;
+  let chapters: Chapter[];
+  let clips: Clip[];
+  let whole = false;
+
   if (!client) {
-    const chapter = mem.chapters.find((c) => c.shareToken === token);
-    if (!chapter) return null;
-    const s = mem.sessions.find((s) => s.id === chapter.sessionId);
-    return {
-      chapter,
-      session: s
-        ? {
-            id: s.id,
-            elderName: s.elderName,
-            relation: s.relation,
-            region: s.region,
-          }
-        : null,
-      clips: chapter.approved
-        ? mem.clips.filter((c) => c.sessionId === chapter.sessionId)
-        : [],
-    };
-  }
-  const { data } = await client
-    .from("chapters")
-    .select()
-    .eq("share_token", token)
-    .maybeSingle();
-  if (!data) return null;
-  const chapter = toChapter(data);
-  const [{ data: s }, { data: clips }] = await Promise.all([
-    client
+    const one = mem.chapters.find((c) => c.shareToken === token);
+    session = mem.sessions.find((s) => (one ? s.id === one.sessionId : s.bookToken === token)) ?? null;
+    if (!session) return null;
+    whole = !one;
+    chapters = one ? [one] : mem.chapters.filter((c) => c.sessionId === session!.id);
+    clips = mem.clips.filter((c) => c.sessionId === session!.id);
+  } else {
+    const { data: one } = await client.from("chapters").select().eq("share_token", token).maybeSingle();
+    const { data: s } = await client
       .from("sessions")
-      .select("id, elder_name, relation, region")
-      .eq("id", chapter.sessionId)
-      .maybeSingle(),
-    client
-      .from("clips")
       .select()
-      .eq("session_id", chapter.sessionId)
-      .order("created_at"),
-  ]);
+      .eq(one ? "id" : "book_token", one ? one.session_id : token)
+      .maybeSingle();
+    if (!s) return null;
+    whole = !one;
+    session = toSession(s);
+    const [ch, cl] = await Promise.all([
+      one ? { data: [one] } : client.from("chapters").select().eq("session_id", session.id).eq("approved", true),
+      client.from("clips").select().eq("session_id", session.id).order("created_at"),
+    ]);
+    chapters = (ch.data ?? []).map(toChapter);
+    clips = (cl.data ?? []).map(toClip);
+  }
+
+  const done = chapters.filter((c) => c.approved);
+  const used = new Set(done.flatMap((c) => c.paragraphs.flatMap((p) => p.claimIds)));
+  clips = clips.filter((c) => c.claims.some((x) => used.has(x.id)));
+  const inBook = new Set(clips.map((c) => c.id));
+  const [pics, { design }] = done.length ? await Promise.all([photosOf(client, session.id), designOf(client, session.id)]) : [[], { design: null }];
+  const photos = pics.filter((p) => (p.clipId ? inBook.has(p.clipId) : true));
   return {
-    chapter,
-    session: s
-      ? {
-          id: s.id,
-          elderName: s.elder_name,
-          relation: s.relation,
-          region: (s.region as Region | null) ?? undefined,
-        }
-      : null,
-    // บทที่ยังไม่ยืนยัน หน้าแชร์ไม่แสดงเนื้อหา จึงไม่ส่งคลิปออกไปเลย
-    clips: chapter.approved ? (clips ?? []).map(toClip) : [],
+    whole,
+    session: {
+      id: session.id,
+      elderName: session.elderName,
+      relation: session.relation,
+      // ชื่อเล่มกับคำจากครอบครัวเขียนไว้ให้ทั้งเล่ม ไม่โผล่ในลิงก์รายบทเก่า
+      ...(whole ? { bookTitle: session.bookTitle, bookNote: session.bookNote, bookBy: session.bookBy } : {}),
+    },
+    chapters: done,
+    draft: whole ? undefined : chapters.find((c) => !c.approved),
+    clips,
+    photos,
+    design,
   };
+}
+
+/* ── รูปครอบครัว ── */
+
+const PHOTO_BUCKET = "photos";
+/** 6 ชั่วโมง: เปิดหนังสือค้างไว้อ่านทั้งบ่ายรูปต้องไม่หาย */
+const PHOTO_TTL = 6 * 3600;
+/** ponytail: เพดานกันอัปจนเต็มพื้นที่ฟรี เพิ่มได้เมื่อมีบ้านที่ใช้ถึง */
+export const MAX_PHOTOS = 80;
+
+/** ⚠️ ไม่ตรวจสิทธิ์ ผู้เรียกต้องตรวจมาก่อน (getSharedBook ด้วย token · listPhotos ด้วยเจ้าของ) */
+async function photosOf(client: SupabaseClient | null, sessionId: string): Promise<Photo[]> {
+  if (!client) return mem.photos.filter((p) => p.sessionId === sessionId);
+  const { data } = await client.from("photos").select().eq("session_id", sessionId).order("created_at");
+  if (!data?.length) return [];
+  const { data: links } = await client.storage.from(PHOTO_BUCKET).createSignedUrls(data.map((d) => d.path as string), PHOTO_TTL);
+  return data.flatMap((d, i) => {
+    const url = links?.[i]?.signedUrl;
+    return url ? [toPhoto(d, url)] : [];
+  });
+}
+
+const toPhoto = (d: Record<string, unknown>, url: string): Photo => ({
+  id: d.id as string,
+  sessionId: d.session_id as string,
+  clipId: (d.clip_id as string | null) ?? null,
+  claimId: (d.claim_id as string | null) ?? null,
+  url,
+  caption: (d.caption as string) ?? "",
+  w: d.w as number,
+  h: d.h as number,
+  createdAt: d.created_at as string,
+});
+
+export async function listPhotos(sessionId: string): Promise<Photo[]> {
+  return (await getSession(sessionId)) ? photosOf(await fam(), sessionId) : [];
+}
+
+/** รูปปกของแต่ละเล่ม ใช้ในหน้าหลัก · ⚠️ ids ต้องมาจาก listSessionsOfUser เท่านั้น */
+export async function listCovers(ids: string[]): Promise<Record<string, string>> {
+  const client = await fam();
+  if (!client) return Object.fromEntries(mem.photos.filter((p) => isCover(p) && ids.includes(p.sessionId)).map((p) => [p.sessionId, p.url]));
+  if (!ids.length) return {};
+  const { data } = await client.from("photos").select("session_id, path").in("session_id", ids).is("clip_id", null).is("claim_id", null);
+  if (!data?.length) return {};
+  const { data: links } = await client.storage.from(PHOTO_BUCKET).createSignedUrls(data.map((d) => d.path as string), PHOTO_TTL);
+  return Object.fromEntries(data.flatMap((d, i) => (links?.[i]?.signedUrl ? [[d.session_id as string, links[i].signedUrl]] : [])));
+}
+
+/** เพิ่มรูป · clipId/claimId = null คือรูปหน้าปก ซึ่งมีได้รูปเดียว รูปเก่าจึงถูกแทน · claimId "free" = รูปจากหน้าจัดเล่ม · คืนข้อความถ้าใส่ไม่ได้ */
+export async function addPhoto(input: {
+  sessionId: string;
+  clipId: string | null;
+  claimId: string | null;
+  caption: string;
+  w: number;
+  h: number;
+  image: ImageBytes;
+}): Promise<Photo | string> {
+  const { sessionId, clipId, claimId, caption, w, h, image } = input;
+  if (!(await getSession(sessionId))) return "ไม่พบผู้เล่าคนนี้";
+  // ถ้อยคำต้องอยู่ในคลิปของท่านคนนี้จริง ไม่งั้นรูปของบ้านหนึ่งไปโผล่ในเรื่องของอีกบ้านได้
+  if (clipId && !(await listClips(sessionId)).some((c) => c.id === clipId && c.claims.some((x) => x.id === claimId)))
+    return "ไม่พบเรื่องที่จะใส่รูป";
+  const client = await fam();
+  const have = await photosOf(client, sessionId);
+  if (have.length >= MAX_PHOTOS) return `ใส่ได้ไม่เกิน ${MAX_PHOTOS} รูปต่อหนึ่งท่าน`;
+  const path = (await putImage(PHOTO_BUCKET, image))!;
+  const row = { sessionId, clipId, claimId, caption, w, h };
+  let made: Photo;
+  if (!client) {
+    made = { ...row, id: rid(), url: path, createdAt: new Date().toISOString() };
+    mem.photos.push(made);
+  } else {
+    const { data, error } = await client
+      .from("photos")
+      .insert({ session_id: sessionId, clip_id: clipId, claim_id: claimId, path, caption, w, h })
+      .select()
+      .single();
+    if (error) {
+      await removeImages(PHOTO_BUCKET, [path]);
+      throw new Error(error.message);
+    }
+    const { data: link } = await client.storage.from(PHOTO_BUCKET).createSignedUrl(path, PHOTO_TTL);
+    made = toPhoto(data, link?.signedUrl ?? "");
+  }
+  if (isCover(row)) for (const old of have.filter(isCover)) await deletePhoto(old.id);
+  return made;
+}
+
+/** รูปนี้เป็นของผู้เล่าที่คนนี้มีสิทธิ์ไหม — คืน path ไว้ลบไฟล์ */
+async function photoAllowed(id: string): Promise<{ path: string } | null> {
+  const client = await fam();
+  if (!client) {
+    const p = mem.photos.find((p) => p.id === id);
+    return p && (await getSession(p.sessionId)) ? { path: "" } : null;
+  }
+  if (!UUID.test(id)) return null;
+  const { data } = await client.from("photos").select("session_id, path").eq("id", id).maybeSingle();
+  return data && (await getSession(data.session_id as string)) ? { path: data.path as string } : null;
+}
+
+export async function captionPhoto(id: string, caption: string): Promise<boolean> {
+  if (!(await photoAllowed(id))) return false;
+  const client = await fam();
+  if (!client) {
+    mem.photos.find((p) => p.id === id)!.caption = caption;
+    return true;
+  }
+  const { error } = await client.from("photos").update({ caption }).eq("id", id);
+  if (error) throw new Error(error.message);
+  return true;
+}
+
+export async function deletePhoto(id: string): Promise<boolean> {
+  const own = await photoAllowed(id);
+  if (!own) return false;
+  const client = await fam();
+  if (!client) {
+    mem.photos = mem.photos.filter((p) => p.id !== id);
+    return true;
+  }
+  // ไฟล์ก่อนแถว: ลบแถวก่อนแล้วไฟล์ลบไม่ได้ จะไม่เหลืออะไรบอกว่าไฟล์ไหนค้าง
+  const err = await removeImages(PHOTO_BUCKET, [own.path]);
+  if (err) throw new Error(`ลบรูปไม่สำเร็จ: ${err}`);
+  const { error } = await client.from("photos").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  return true;
+}
+
+/* ── เล่มที่ครอบครัวจัดเอง ── */
+
+/** ⚠️ ไม่ตรวจสิทธิ์ ผู้เรียกต้องตรวจมาก่อน */
+async function designOf(client: SupabaseClient | null, sessionId: string): Promise<{ design: Design | null; rev: number }> {
+  if (!client) return mem.designs[sessionId] ?? { design: null, rev: 0 };
+  // ยังไม่ได้รัน schema v12 → เล่มจัดให้อัตโนมัติเหมือนเดิม ไม่ใช่เปิดหนังสือไม่ได้
+  const { data } = await client.from("book_designs").select("design, rev").eq("session_id", sessionId).maybeSingle();
+  return { design: (data?.design as Design | null) ?? null, rev: (data?.rev as number) ?? 0 };
+}
+
+export async function getDesign(sessionId: string): Promise<{ design: Design | null; rev: number }> {
+  return (await getSession(sessionId)) ? designOf(await fam(), sessionId) : { design: null, rev: 0 };
+}
+
+/**
+ * บันทึกเล่มที่จัด · rev = รุ่นที่หน้าจอนี้ถืออยู่ ไม่ตรงกับในคลังแปลว่ามีอีกเครื่องแก้ไปแล้ว ห้ามเขียนทับ
+ * คืนรุ่นใหม่ · "conflict" · null = ไม่ใช่ผู้เล่าของคนนี้
+ */
+export async function saveDesign(sessionId: string, design: Design | null, rev: number): Promise<number | "conflict" | null> {
+  if (!(await getSession(sessionId))) return null;
+  const client = await fam();
+  if (!client) {
+    if ((mem.designs[sessionId]?.rev ?? 0) !== rev) return "conflict";
+    mem.designs[sessionId] = { design, rev: rev + 1 };
+    return rev + 1;
+  }
+  const row = { design, rev: rev + 1, updated_at: new Date().toISOString() };
+  if (rev === 0) {
+    const { error } = await client.from("book_designs").insert({ session_id: sessionId, ...row });
+    if (error?.code === "23505") return "conflict";
+    if (error) throw new Error(error.message);
+    return 1;
+  }
+  const { data, error } = await client.from("book_designs").update(row).eq("session_id", sessionId).eq("rev", rev).select("rev");
+  if (error) throw new Error(error.message);
+  return data?.length ? rev + 1 : "conflict";
+}
+
+/* ── ชื่อเล่มและคำจากครอบครัว ── */
+
+export async function updateBook(
+  sessionId: string,
+  b: { title: string; note: string; by: string },
+): Promise<boolean> {
+  if (!(await getSession(sessionId))) return false;
+  const client = await fam();
+  if (!client) {
+    Object.assign(mem.sessions.find((s) => s.id === sessionId)!, { bookTitle: b.title, bookNote: b.note, bookBy: b.by });
+    return true;
+  }
+  const { error } = await client
+    .from("sessions")
+    .update({ book_title: b.title || null, book_note: b.note || null, book_by: b.by || null })
+    .eq("id", sessionId);
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 /** บททั้งหมดของผู้เล่าคนนี้ — ผู้เล่าของคนอื่นคืนว่าง */
@@ -605,7 +926,7 @@ export async function getChapter(id: string): Promise<Chapter | null> {
 
 export async function updateChapter(
   id: string,
-  patch: Partial<Pick<Chapter, "paragraphs" | "approved" | "title">>,
+  patch: Partial<Pick<Chapter, "paragraphs" | "approved" | "title" | "quoteId">>,
 ): Promise<Chapter | null> {
   if (!(await getChapter(id))) return null;
   const client = await fam();
@@ -621,6 +942,7 @@ export async function updateChapter(
       ...(patch.paragraphs ? { paragraphs: patch.paragraphs } : {}),
       ...(patch.approved !== undefined ? { approved: patch.approved } : {}),
       ...(patch.title ? { title: patch.title } : {}),
+      ...(patch.quoteId ? { quote_id: patch.quoteId } : {}),
     })
     .eq("id", id)
     .select()
@@ -632,27 +954,43 @@ export async function updateChapter(
  * เฉพาะเจ้าของที่ล็อกอินอยู่ ไม่ใช้ canUse() เพราะมันยอม session ทดลองที่ไม่มีเจ้าของด้วย
  */
 
-/** เปลี่ยนรหัสลิงก์ของหนังสือ ลิงก์และ QR เดิมใช้ไม่ได้ทันที — false = ไม่ใช่หนังสือของคนนี้ */
-export async function revokeMyShareLink(chapterId: string): Promise<boolean> {
+/**
+ * เปลี่ยนรหัสลิงก์ของเล่มนี้ทุกลิงก์ ทั้งเล่มรวมและรายบทที่เคยส่ง · QR ที่พิมพ์ไปแล้วใช้ไม่ได้ทันที
+ * false = ไม่ใช่ผู้เล่าของคนนี้
+ */
+export async function revokeMyBook(sessionId: string): Promise<boolean> {
   const uid = await currentUserId();
   if (!uid) return false;
   const client = await fam();
   if (!client) {
-    const ch = mem.chapters.find((c) => c.id === chapterId);
-    const owner = mem.sessions.find((s) => s.id === ch?.sessionId)?.userId;
-    if (!ch || owner !== uid) return false;
-    ch.shareToken = newToken();
+    const s = mem.sessions.find((s) => s.id === sessionId && s.userId === uid);
+    if (!s) return false;
+    s.bookToken = newToken();
+    for (const c of mem.chapters) if (c.sessionId === sessionId) c.shareToken = newToken();
     return true;
   }
-  if (!UUID.test(chapterId)) return false;
+  if (!UUID.test(sessionId)) return false;
   const { data, error } = await client
-    .from("chapters")
-    .update({ share_token: newToken() })
-    .eq("id", chapterId)
+    .from("sessions")
+    .update({ book_token: newToken() })
+    .eq("id", sessionId)
     .eq("user_id", uid)
     .select("id");
   if (error) throw new Error(error.message);
-  return (data?.length ?? 0) > 0;
+  if (!data?.length) return false;
+  await rotateChapterLinks(client, sessionId);
+  return true;
+}
+
+/** share_token ห้ามซ้ำกัน จึงต้องเปลี่ยนทีละบท */
+async function rotateChapterLinks(client: SupabaseClient, sessionId: string) {
+  const { data, error } = await client.from("chapters").select("id").eq("session_id", sessionId);
+  if (error) throw new Error(error.message);
+  const res = await Promise.all(
+    (data ?? []).map((c) => client.from("chapters").update({ share_token: newToken() }).eq("id", c.id)),
+  );
+  const bad = res.find((r) => r.error);
+  if (bad?.error) throw new Error(bad.error.message);
 }
 
 /**
@@ -664,14 +1002,15 @@ export async function revokeMyShareLink(chapterId: string): Promise<boolean> {
  *
  * ที่ยังอยู่: บัญชี (ชื่อ รูป อีเมล) ตัวเลขสถิติที่ไม่มีเนื้อหา และคู่คำถิ่นที่ไม่ได้ผูกกับเสียง (ไม่รู้ว่าเป็นของใคร)
  * คืน id ของผู้เล่าที่ลบ ให้หน้าเว็บล้างคลิปที่ค้างในเครื่องด้วย
+ * only = ลบเฉพาะผู้เล่าคนนี้ (ถอนความยินยอม) ไม่ใส่ = ทุกคนในบัญชี
  */
-export async function deleteMyFamilyData(): Promise<string[]> {
+export async function deleteMyFamilyData(only?: string): Promise<string[]> {
   const uid = await currentUserId();
   if (!uid) throw new Error("ต้องเข้าสู่ระบบก่อน");
   const done: string[] = [];
 
   if (!hasSupabase()) {
-    for (const s of mem.sessions.filter((s) => s.userId === uid)) {
+    for (const s of mem.sessions.filter((s) => s.userId === uid && (!only || s.id === only))) {
       const clips = mem.clips.filter((c) => c.sessionId === s.id);
       const chapters = mem.chapters.filter((c) => c.sessionId === s.id);
       const clipIds = new Set(clips.map((c) => c.id));
@@ -683,6 +1022,9 @@ export async function deleteMyFamilyData(): Promise<string[]> {
       mem.clips = mem.clips.filter((c) => c.sessionId !== s.id);
       mem.chapters = mem.chapters.filter((c) => c.sessionId !== s.id);
       mem.sessions = mem.sessions.filter((x) => x.id !== s.id);
+      mem.consents = mem.consents.filter((x) => x.sessionId !== s.id);
+      mem.photos = mem.photos.filter((x) => x.sessionId !== s.id);
+      delete mem.designs[s.id];
       logWholeDeletion(s.id, uid, clips, chapters, fixes.length);
       done.push(s.id);
     }
@@ -695,9 +1037,9 @@ export async function deleteMyFamilyData(): Promise<string[]> {
     if (r.error) throw new Error(r.error.message);
     return r.data;
   };
-  const sessions = must(
-    await c.from("sessions").select("id, consent_audio_url").eq("user_id", uid),
-  );
+  if (only && !UUID.test(only)) return [];
+  const mine = c.from("sessions").select("id, consent_audio_url").eq("user_id", uid);
+  const sessions = must(await (only ? mine.eq("id", only) : mine));
   for (const s of sessions ?? []) {
     const id = s.id as string;
     // ponytail: Supabase คืนไม่เกิน 1,000 แถว — ผู้เล่าคนเดียวมีเกิน 1,000 คลิปเมื่อไรต้องวนอ่าน (readAll)
@@ -708,19 +1050,28 @@ export async function deleteMyFamilyData(): Promise<string[]> {
       ...clips.map((x) => x.audio_url as string),
     ]);
     if (err) throw new Error(`ลบไฟล์เสียงไม่สำเร็จ: ${err}`);
+    const signed = must(await c.from("consent_records").select("signature_path, photo_path").eq("session_id", id)) ?? [];
+    const errImg = await removeImages(
+      CONSENT_BUCKET,
+      signed.flatMap((x) => [x.signature_path as string | null, x.photo_path as string | null]),
+    );
+    if (errImg) throw new Error(`ลบลายเซ็นไม่สำเร็จ: ${errImg}`);
+    const pics = must(await c.from("photos").select("path").eq("session_id", id)) ?? [];
+    const errPic = await removeImages(PHOTO_BUCKET, pics.map((x) => x.path as string));
+    if (errPic) throw new Error(`ลบรูปไม่สำเร็จ: ${errPic}`);
     const fixes = clips.length
       ? must(await c.from("corrections").delete().in("clip_id", clips.map((x) => x.id)).select("id"))
       : [];
     if (chapters.length)
       must(await c.from("paragraph_edits").delete().in("chapter_id", chapters.map((x) => x.id)));
     must(await c.from("feedback").delete().eq("session_id", id));
-    // clips และ chapters หายตามด้วย on delete cascade
+    // clips chapters photos book_designs และ consent_records หายตามด้วย on delete cascade
     must(await c.from("sessions").delete().eq("id", id).eq("user_id", uid));
     logWholeDeletion(id, uid, clips.map(toClip), chapters.map(toChapter), fixes?.length ?? 0);
     done.push(id);
   }
   // บทของคนนี้ที่อยู่ใต้ session ทดลองซึ่งสร้างก่อนล็อกอิน
-  must(await c.from("chapters").delete().eq("user_id", uid));
+  if (!only) must(await c.from("chapters").delete().eq("user_id", uid));
   return done;
 }
 
@@ -1661,17 +2012,18 @@ export async function adminRevokeShareToken(
   const c = adminDb(admin);
   if (!c) {
     const ch = mem.chapters.find((x) => x.shareToken === token);
-    if (!ch) return false;
-    ch.shareToken = newToken();
-    return true;
+    const s = mem.sessions.find((x) => x.bookToken === token);
+    if (ch) ch.shareToken = newToken();
+    if (s) s.bookToken = newToken();
+    return Boolean(ch || s);
   }
-  const { data, error } = await c
-    .from("chapters")
-    .update({ share_token: newToken() })
-    .eq("share_token", token)
-    .select("id");
-  if (error) throw new Error(error.message);
-  return (data?.length ?? 0) > 0;
+  // ลิงก์เป็นได้ทั้งเล่มรวมและรายบท
+  for (const [table, column] of [["chapters", "share_token"], ["sessions", "book_token"]] as const) {
+    const { data, error } = await c.from(table).update({ [column]: newToken() }).eq(column, token).select("id");
+    if (error) throw new Error(error.message);
+    if (data?.length) return true;
+  }
+  return false;
 }
 
 /* ── ความเห็นผู้ใช้ ── */
@@ -2162,10 +2514,7 @@ export async function myProfile(): Promise<Profile | null> {
  */
 export async function updateMyProfile(input: {
   name?: string;
-  photo?: {
-    bytes: Uint8Array;
-    type: "image/png" | "image/jpeg" | "image/webp";
-  };
+  photo?: ImageBytes;
   removePhoto?: boolean;
   speaker?: string;
 }): Promise<Profile> {

@@ -9,7 +9,9 @@
  *   - เงานุ่มแทนเส้นขอบแข็ง ให้ความรู้สึกเหมือนกระดาษซ้อนกัน
  */
 
+import { useEffect, useRef } from "react";
 import clsx from "clsx";
+import { Phrases } from "./layout";
 
 export function Button({
   variant = "primary",
@@ -62,37 +64,49 @@ export const inputClass =
   "w-full rounded-2xl border border-paper-400 bg-paper-50 px-4 py-3 text-earth-900 placeholder:text-earth-400 focus:border-gold-400 focus:outline-none focus:ring-4 focus:ring-gold-200/50";
 
 /**
- * waveform ที่วิ่งตามเสียงจริงขณะอัด
+ * คลื่นเสียงที่วิ่งตามเสียงจริงขณะอัด — เสียงใหม่เข้าทางขวา เสียงเก่าไหลไปทางซ้าย แบบแอปอัดเสียงในมือถือ
  *
- * ไม่ใช่ของประดับ — มันคือหลักฐานให้ผู้สูงอายุและหลานเห็นว่า "ไมค์ได้ยินอยู่"
- * ตอนทดสอบกับคนจริง คนมักกังวลว่าอัดติดไหมถ้าไม่มีอะไรขยับบนจอ
+ * ไม่ใช่ของประดับ มันคือหลักฐานให้ทั้งท่านและหลานเห็นว่า "ไมค์ได้ยินอยู่"
+ * วาดบน canvas เพราะเปลี่ยนตลอดเวลา ถ้าเป็น div หลายสิบอันมือถือรุ่นเก่าจะกระตุก
  */
-const WAVE_BARS = 40;
-/** ความไม่เท่ากันแบบคงที่ คำนวณครั้งเดียว ไม่ใช่ทุก render */
-const WAVE_JITTER = Array.from({ length: WAVE_BARS }, (_, i) =>
-  ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1
-);
-
-export function LiveWaveform({ level, active }: { level: number; active: boolean }) {
-  const bars = WAVE_BARS;
-  return (
-    <div className="flex h-20 items-center justify-center gap-[3px]" aria-hidden>
-      {Array.from({ length: bars }).map((_, i) => {
-        const shape = Math.sin((i / (bars - 1)) * Math.PI) * 0.6 + 0.4;
-        const h = active ? Math.max(8, level * shape * 100 + WAVE_JITTER[i] * 8) : 8;
-        return (
-          <span
-            key={i}
-            className={clsx(
-              "w-2 rounded-full transition-[height] duration-75",
-              active ? "bg-gold-500" : "bg-paper-400"
-            )}
-            style={{ height: `${Math.min(100, h)}%` }}
-          />
-        );
-      })}
-    </div>
-  );
+export function LiveWave({ levels, live, className }: { levels: React.RefObject<number[]>; live: boolean; className?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current!;
+    const g = c.getContext("2d")!;
+    const css = getComputedStyle(c);
+    const on = css.getPropertyValue("--color-gold-500");
+    const off = css.getPropertyValue("--color-paper-400");
+    let raf = 0;
+    let seen = "";
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const k = window.devicePixelRatio || 1;
+      const w = c.offsetWidth;
+      const h = c.offsetHeight;
+      const key = `${levels.current.length},${w},${h}`;
+      if (key === seen) return; // ไม่มีเสียงใหม่ ไม่ต้องวาดซ้ำ
+      seen = key;
+      c.width = w * k;
+      c.height = h * k;
+      g.scale(k, k);
+      const step = 7;
+      const n = Math.floor(w / step);
+      const tail = levels.current.slice(-n);
+      for (let i = 0; i < n; i++) {
+        const v = tail[i - (n - tail.length)];
+        // ยกเสียงเบาให้เห็น: คนแก่พูดเบา ถ้าวาดตรง ๆ จะเหมือนไม่ได้ยิน
+        const bar = v === undefined ? 4 : Math.max(4, Math.min(1, v ** 0.6 * 1.15) * h);
+        g.fillStyle = v !== undefined && live ? on : off;
+        g.beginPath();
+        g.roundRect(i * step + 1, (h - bar) / 2, 4, bar, 2);
+        g.fill();
+      }
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+  }, [levels, live]);
+  return <canvas ref={ref} aria-hidden className={clsx("block h-28 w-full", className)} />;
 }
 
 export function Notice({
@@ -111,7 +125,7 @@ export function Notice({
         tone === "error" && "border-red-300 bg-red-50 text-red-700"
       )}
     >
-      {children}
+      {typeof children === "string" ? <Phrases>{children}</Phrases> : children}
     </p>
   );
 }

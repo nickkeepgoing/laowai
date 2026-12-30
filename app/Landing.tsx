@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Check, EyeOff, MessageCircleHeart, Mic, MicOff, Plus, Trash2, X } from "lucide-react";
+import { ArrowRight, Check, EyeOff, MessageCircleQuestion, Mic, MicOff, Play, Plus, Signature, Trash2, X } from "lucide-react";
 import SiteFooter from "@/components/SiteFooter";
 import { DEMO_BOOK } from "@/lib/chrome";
 import type { Topic } from "@/lib/types";
 import LandingHero from "./LandingHero";
-import { QuestionPicker } from "./LandingParts";
-import LandingSteps, { BookPage } from "./LandingSteps";
+import { NextQuestions, QuestionPicker } from "./LandingParts";
+import LandingSteps from "./LandingSteps";
 import LandingMotion from "./LandingMotion";
 import { mo, Phrases, WaveBars } from "@/components/layout";
 
@@ -30,23 +30,23 @@ const WRAP = "mx-auto max-w-6xl px-4 sm:px-6";
 const PAD = "scroll-mt-16 py-14 sm:py-20";
 
 const CARDS = [
-  ["work", "floating-market", "คุณยายสวมงอบพายเรือขายผักในตลาดน้ำ", "50% 28%", "ท่านผ่านอะไรมาบ้างกว่าจะถึงวันนี้"],
-  ["recipe", "cooking", "คุณยายนั่งเด็ดผักหน้าบ้าน", "50% 28%", "สูตรประจำบ้านที่ไม่เคยจดไว้"],
-  ["parenting", "grandpa-boy", "คุณตาอุ้มหลานชาย", "60% 22%", "ให้ลูกได้ยินจากปากปู่ย่าตายาย"],
-  ["festival", "krathong", "หญิงสาวกำลังลอยกระทงริมน้ำ", "50% 50%", "งานบุญและเทศกาลสมัยท่านยังเด็ก"],
-  ["olddays", "old-town", "ตึกแถวเก่าริมถนนในเมืองไทย", "50% 40%", "บ้านเมืองที่เปลี่ยนไปในความทรงจำ"],
-  ["friends", "grandpa-baby", "คุณปู่อุ้มหลานหัวเราะอยู่ในสวน", "50% 25%", "เรื่องสนุกที่ท่านเล่าทีไรก็ยิ้ม"],
+  ["work", "floating-market", "คุณยายสวมงอบพายเรือขายผักในตลาดน้ำ", "50% 28%"],
+  ["recipe", "cooking", "คุณยายนั่งเด็ดผักหน้าบ้าน", "50% 28%"],
+  ["festival", "krathong", "หญิงสาวกำลังลอยกระทงริมน้ำ", "50% 50%"],
+  ["friends", "grandpa-baby", "คุณปู่อุ้มหลานหัวเราะอยู่ในสวน", "50% 25%"],
 ] as const;
 
 const COMPARE = [
   {
     title: "อัดเสียงเก็บไว้เอง",
     good: false,
+    files: [["เสียงบันทึก 031", "48:12"], ["เสียงบันทึก 030", "1:12:40"], ["เสียงบันทึก 029", "0:07"], ["เสียงบันทึก 028", "36:55"]],
     points: ["ต้องไล่ฟังทั้งไฟล์กว่าจะเจอ", "ไม่รู้ว่าเรื่องไหนอยู่ไฟล์ไหน", "มักอยู่ในมือถือเครื่องเดียว"],
   },
   {
     title: "เก็บกับเล่าไว้",
     good: true,
+    files: [["วัยเด็กริมคลอง", "2:10"], ["ขนมกล้วยของแม่", "1:48"], ["วันแรกที่เข้ากรุงเทพ", "2:36"], ["เพลงที่ร้องตอนเกี่ยวข้าว", "0:52"]],
     points: ["อ่านถึงไหน กดฟังตรงนั้น", "แยกเป็นเรื่องให้ตามหัวข้อ", "ส่งลิงก์ให้ทั้งบ้านเปิดอ่านได้"],
   },
 ];
@@ -64,7 +64,7 @@ const HERO: [string, string, [number, number], string][] = [
  * หน้าแรก — คนอ่านคือคนที่ "มีท่านให้ถาม": ลูกวัยทำงาน พ่อแม่ที่มีลูกเล็ก และหลานวัยเรียน
  *
  * ตอบคำถามในใจทีละข้อ ตามลำดับที่คนคิดจริง:
- *   ได้อะไร → ทำยังไง → ต่างจากอัดเสียงไว้เองตรงไหน → เหมาะกับบ้านเราไหม → ไว้ใจได้ไหม → เสียเงินไหม
+ *   ได้อะไร → ทำอะไรได้บ้าง → จะถามอะไรดี → ต่างจากอัดเสียงไว้เองตรงไหน → ไว้ใจได้ไหม → เสียเงินไหม
  *
  * ไม่มีรีวิวหรือจำนวนผู้ใช้ เพราะยังไม่มีของจริง อย่าใส่ตัวเลขแต่ง
  */
@@ -110,39 +110,80 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
         </dl>
       </section>
 
-      {/* ── ทำยังไง ── */}
+      {/* ── ทำอะไรได้บ้าง ── */}
       <section id="how" className={`${WRAP} ${PAD}`}>
-        <Head lead="ทำทีละขั้น พักเมื่อไรก็ได้ ระบบจำไว้ให้">วิธีใช้งาน 4 ขั้นตอน</Head>
+        <Head>
+          <Phrases>จากเสียงของท่าน ถึงหนังสือ</Phrases>
+        </Head>
         <LandingSteps />
       </section>
 
+      {/* ── จะถามอะไรดี ── */}
+      <section id="ask" className={`bg-paper-200 ${PAD}`}>
+        <div className={WRAP}>
+          <Head lead="ระบบคิดคำถามต่อจากเรื่องที่ท่านเพิ่งเล่า">ไม่ต้องคิดคำถามเอง</Head>
+          <div data-mo="" className="mt-10 sm:mt-14">
+            <div className="mo-up" style={mo(0, 0.4)}>
+              <NextQuestions />
+            </div>
+          </div>
+          <h3 data-mo="" className="mt-14 text-center font-serif text-[1.6rem] leading-snug text-earth-900 sm:text-[2rem]">
+            <span className="mo-up block">
+              <Phrases>{`หรือเริ่มจาก ${topics.length}\u00a0หัวข้อ และตั้งเรื่องเองได้`}</Phrases>
+            </span>
+          </h3>
+          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">
+            {CARDS.map(([id, img, alt, pos], i) => {
+              const t = topics.find((x) => x.id === id);
+              return (
+                <li key={id} data-mo="" style={mo(i)}>
+                  <Link href={t ? `/interview/new?topic=${t.id}` : "/interview/new"} className="group block">
+                    <span className="block overflow-hidden rounded-2xl sm:rounded-3xl">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={`/img/${img}.webp`}
+                        alt={alt}
+                        width={900}
+                        height={675}
+                        loading="lazy"
+                        className="mo-zoom aspect-square w-full object-cover transition duration-1000 group-hover:scale-[1.03] lg:aspect-[4/5]"
+                        style={{ objectPosition: pos }}
+                      />
+                    </span>
+                    <span className="mo-up mt-3.5 block text-center font-serif text-xl leading-snug text-earth-900 underline-offset-6 group-hover:underline sm:text-2xl">
+                      <Phrases>{t?.title ?? "เริ่มเก็บเรื่อง"}</Phrases>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </section>
+
       {/* ── ต่างตรงไหน ── */}
-      <section id="proof" className={`bg-paper-200 ${PAD}`}>
+      <section id="proof" className={PAD}>
         <div className={WRAP}>
           <Head lead="ไฟล์เสียงมักไม่มีใครเปิดฟังซ้ำ แต่หนังสือหยิบมาอ่านกันได้ทั้งบ้าน">ต่างจากอัดเสียงไว้เองอย่างไร</Head>
           <div className="mt-10 grid gap-5 sm:mt-14 lg:grid-cols-2 lg:gap-6">
-            {COMPARE.map(({ title, good, points }) => (
+            {COMPARE.map(({ title, good, files, points }) => (
               <div key={title} data-mo="" className="grid">
                 <div
                   style={mo(good ? 1 : 0)}
                   className={`mo-up flex flex-col rounded-3xl p-6 sm:p-9 ${good ? "elev-3 border-2 border-gold-500 bg-paper-50" : "border border-paper-400 bg-[#ece7df]"}`}
                 >
-                  <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[1.9rem]">{title}</h3>
+                  <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[1.9rem]"><Phrases>{title}</Phrases></h3>
                   <div aria-hidden className="mt-5 flex flex-1 flex-col justify-center text-earth-900">
-                    {good ? (
-                      <BookPage />
-                    ) : (
-                      [
-                        ["เสียงบันทึก 031", "48:12"],
-                        ["เสียงบันทึก 030", "1:12:40"],
-                        ["เสียงบันทึก 029", "0:07"],
-                        ["เสียงบันทึก 028", "36:55"],
-                      ].map(([name, len], i) => (
-                        <p key={name} style={mo(i, 0.5)} className="mo-fade flex justify-between border-b border-paper-400 py-3.5 text-lg text-earth-700">
-                          {name} <span className="tabular-nums">{len}</span>
-                        </p>
-                      ))
-                    )}
+                    {files.map(([name, len], i) => (
+                      <p key={name} style={mo(i, 0.5)} className={`mo-fade flex min-h-14 items-center gap-3 border-b py-2 text-lg ${good ? "border-paper-300 font-book text-[1.25rem] text-earth-900" : "border-paper-400 text-earth-700"}`}>
+                        {good && (
+                          <span className="btn-warm grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                            <Play size={14} fill="currentColor" className="ml-0.5" />
+                          </span>
+                        )}
+                        <span className="flex-1">{name}</span> <span className="font-sans text-lg tabular-nums">{len}</span>
+                      </p>
+                    ))}
                   </div>
                   <ul className="mt-6 space-y-2.5 text-lg text-earth-900">
                     {points.map((p, i) => (
@@ -152,7 +193,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
                         ) : (
                           <X size={22} className="mo-draw shrink-0 text-earth-600" />
                         )}
-                        {p}
+                        <span><Phrases>{p}</Phrases></span>
                       </li>
                     ))}
                   </ul>
@@ -169,38 +210,6 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             </Link>
           </p>
         </div>
-      </section>
-
-      {/* ── เหมาะกับบ้านเราไหม ── ชื่อเรื่องอยู่ใต้ภาพ ไม่ทับบนภาพ อ่านง่ายกว่า */}
-      <section className={`${WRAP} ${PAD}`}>
-        <Head lead="แตะเรื่องที่สนใจ มีคำถามเตรียมไว้ให้แล้ว">อยากฟังเรื่องไหนก่อน</Head>
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-8 sm:mt-14 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3">
-          {CARDS.map(([id, img, alt, pos, why], i) => {
-            const t = topics.find((x) => x.id === id);
-            return (
-              <li key={id} data-mo="" style={mo(i % 3)}>
-                <Link href={t ? `/interview/new?topic=${t.id}` : "/interview/new"} className="group block">
-                  <span className="block overflow-hidden rounded-2xl sm:rounded-3xl">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/img/${img}.webp`}
-                      alt={alt}
-                      width={900}
-                      height={675}
-                      loading="lazy"
-                      className="mo-zoom aspect-square w-full object-cover transition duration-1000 group-hover:scale-[1.03] sm:aspect-[4/3]"
-                      style={{ objectPosition: pos }}
-                    />
-                  </span>
-                  <h3 className="mo-up mt-3.5 font-serif text-xl leading-snug text-earth-900 underline-offset-6 group-hover:underline sm:text-2xl">
-                    {t?.title ?? "เริ่มเก็บเรื่อง"}
-                  </h3>
-                  <p className="mo-up mt-1 text-earth-700 sm:text-lg">{why}</p>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
       </section>
 
       {/* ── ไว้ใจได้ไหม ── */}
@@ -221,7 +230,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             </span>
             <ul data-mo="" className="grid gap-x-10 gap-y-8 p-6 sm:grid-cols-2 sm:p-10 lg:p-14">
               {[
-                { I: MessageCircleHeart, t: "ท่านต้องอนุญาตก่อน", d: "ท่านไม่ยินยอม ระบบไม่ให้เริ่มอัด" },
+                { I: Signature, t: "ท่านเซ็นก่อนทุกครั้ง", d: "ยังไม่เซ็นยินยอม ระบบไม่ให้อัด" },
                 { I: EyeOff, t: "เห็นเฉพาะคนที่คุณให้", d: "คนอื่นเปิดได้ เมื่อมีลิงก์จากคุณ" },
                 { I: Trash2, t: "ลบแล้วหายจริง", d: "ทั้งเสียง ข้อความ และในหนังสือ" },
                 { I: MicOff, t: "ไม่ปลอมเสียงท่าน", d: "ไม่โคลนเสียง ไม่ให้ AI พูดแทน" },
@@ -251,7 +260,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             </Link>
           </div>
           <ul className="space-y-3 text-lg text-earth-900 md:border-l md:border-paper-300 md:pl-10">
-            {["อัดเสียงและถอดเป็นข้อความ", "เรียบเรียงเป็นหนังสือ", "อ่านและกดฟังเสียงท่าน", "ส่งลิงก์ให้คนในบ้าน", "สั่งพิมพ์เองจากคอมพิวเตอร์"].map((t, i) => (
+            {["อัดเสียงและถอดเป็นข้อความ", "AI ช่วยคิดคำถามถัดไป", "เรียบเรียงเป็นหนังสือ", "อ่านและกดฟังเสียงท่าน", "ส่งลิงก์ให้คนในบ้าน", "สั่งพิมพ์เองจากคอมพิวเตอร์"].map((t, i) => (
               <li key={t} style={{ ...mo(i, 0.5), "--gap": "0.25s" } as React.CSSProperties} className="mo-fade flex items-center gap-3">
                 <Check size={22} className="mo-draw shrink-0 text-verified-600" /> {t}
               </li>
@@ -278,6 +287,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
           <div data-mo="" className="mt-10 divide-y divide-paper-300 rounded-3xl bg-paper-50 px-5 sm:px-8">
             {[
               ["แม่ใช้มือถือไม่ค่อยเป็น จะใช้ได้ไหม", "ได้ค่ะ คุณเป็นคนถือและกดปุ่ม ท่านแค่เล่าเหมือนคุยกันปกติ"],
+              ["ท่านเซ็นไม่ถนัดทำยังไง", "ให้ท่านฟังเอกสารจนจบ แล้วถ่ายรูปท่านแทนการเซ็นได้"],
               [
                 "ท่านพูดภาษาถิ่น จะถอดเสียงถูกไหม",
                 "ถูกเป็นส่วนใหญ่ แต่ยังมีคำที่ฟังพลาด คุณกดฟังเทียบแล้วแก้ได้ทุกคำก่อนเป็นหนังสือ",
@@ -297,13 +307,18 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             ].map(([q, a], i) => (
               <details key={q} className="mo-fade group" style={mo(i, 0.2)}>
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium text-earth-900 [&::-webkit-details-marker]:hidden">
-                  {q}
+                  <span><Phrases>{q}</Phrases></span>
                   <Plus size={20} className="shrink-0 text-gold-600 transition group-open:rotate-45" />
                 </summary>
-                <p className="pb-5 text-earth-700">{a}</p>
+                <p className="pb-5 text-earth-700"><Phrases>{a}</Phrases></p>
               </details>
             ))}
           </div>
+          <p className="mt-6 text-center">
+            <button type="button" popoverTarget="help" className="inline-flex min-h-14 items-center gap-2.5 rounded-2xl border border-paper-400 bg-paper-50 px-7 text-lg text-earth-900 transition hover:border-gold-500">
+              <MessageCircleQuestion size={21} /> ถามเรื่องอื่น
+            </button>
+          </p>
         </div>
       </section>
 
@@ -334,12 +349,15 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
 
       {/* มือถือ: ปุ่มเริ่มอยู่กับนิ้วโป้งเสมอ (แถบบนซ่อนตอนเลื่อนลง) */}
       <div
-        className="no-print sticky bottom-0 z-40 border-t border-paper-300 bg-paper-50/95 px-4 pt-3 backdrop-blur-xl md:hidden"
+        className="no-print sticky bottom-0 z-40 border-t border-paper-300 bg-paper-50/95 px-4 pt-3 backdrop-blur-xl max-md:flex max-md:gap-2.5 md:hidden"
         style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
       >
-        <Link href="/interview/new" className="btn-warm flex min-h-12 items-center justify-center gap-2 rounded-2xl font-medium">
+        <Link href="/interview/new" className="btn-warm flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl font-medium">
           <Mic size={18} /> เริ่มเก็บเรื่อง
         </Link>
+        <button type="button" popoverTarget="help" aria-label="ถามวิธีใช้" className="grid h-12 w-12 place-items-center rounded-2xl border border-paper-400 text-earth-900">
+          <MessageCircleQuestion size={23} strokeWidth={1.9} />
+        </button>
       </div>
       </div>
     </main>

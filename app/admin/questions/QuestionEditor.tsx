@@ -11,6 +11,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Plus } from "lucide-react";
 import clsx from "clsx";
 import { Button, inputClass } from "@/components/ui";
 import type { BankQuestion } from "@/lib/types";
+import { glue } from "@/lib/thai";
 import TopicIcon from "@/components/TopicIcon";
 
 async function post(body: object) {
@@ -68,8 +69,8 @@ export default function QuestionEditor({
             {/* พับไว้ทีละหัวข้อ — กางหมด 71 ข้อยาว 22 จอมือถือ */}
             <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-2xl border border-paper-300 bg-paper-100 px-4 group-open:mb-2">
               <TopicIcon id={t.id} />
-              <span className="flex-1 font-serif text-xl text-earth-900">{t.title}</span>
-              <span className="text-sm text-earth-700">
+              <span className="flex-1 font-serif text-xl text-earth-900">{glue(t.title)}</span>
+              <span className="text-sm whitespace-nowrap text-earth-700">
                 {qs.length} ข้อ{qs.some((q) => q.hidden) && ` · ซ่อน ${qs.filter((q) => q.hidden).length}`}
               </span>
               <ChevronDown size={18} className="text-earth-500 transition group-open:rotate-180" aria-hidden />

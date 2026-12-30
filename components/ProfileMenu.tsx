@@ -3,16 +3,14 @@
 /**
  * รูปโปรไฟล์มุมขวาบน + เมนู — แบบเดียวกับ Facebook/LINE ที่ผู้ใช้ Gen X/Y คุ้นมือ
  *
- * ทุกอย่างเกี่ยวกับบัญชีอยู่ที่เดียว: แก้ไขโปรไฟล์ · หนังสือ · (ทีมงาน) เชิญทีม/ดูแลระบบ · ออกจากระบบ
+ * ทุกอย่างเกี่ยวกับบัญชีอยู่ที่เดียว: แก้ไขโปรไฟล์ · หนังสือ · (แอดมิน) เพิ่มเพื่อนเป็นแอดมิน · ออกจากระบบ
  * ของเดิมกระจายอยู่สามที่ (แถบซ้าย แท็บล่าง แผ่นบัญชี) และไม่มีหน้าตั้งค่าเลย ผู้ทดสอบหาไม่เจอ
- *
- * ⚠️ ลิงก์ดูแลระบบในนี้เป็นความสะดวกเท่านั้น ด่านจริงคือ requireAdmin() ในทุกหน้า /admin
  */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, ChevronRight, LayoutDashboard, LogOut, Settings, UserPlus } from "lucide-react";
+import { BookOpen, ChevronRight, LogOut, UserPlus } from "lucide-react";
 import Avatar from "./Avatar";
 
 export default function ProfileMenu({
@@ -86,18 +84,9 @@ export default function ProfileMenu({
           </Link>
 
           {admin && (
-            <>
-              <p className="mt-2 px-3 pb-1 text-xs font-medium text-earth-500">ทีมดูแลระบบ</p>
-              <Link href="/admin/team" role="menuitem" className={item}>
-                <Icon><UserPlus size={18} /></Icon> เชิญทีมงาน
-              </Link>
-              <Link href="/admin" role="menuitem" className={item}>
-                <Icon><LayoutDashboard size={18} /></Icon> หน้าดูแลระบบ
-              </Link>
-              <Link href="/admin/settings" role="menuitem" className={item}>
-                <Icon><Settings size={18} /></Icon> ตั้งค่าเว็บ
-              </Link>
-            </>
+            <Link href="/admin/team" role="menuitem" className={item}>
+              <Icon><UserPlus size={18} /></Icon> เพิ่มเพื่อนเป็นแอดมิน
+            </Link>
           )}
 
           <div className="my-1 h-px bg-paper-300" />

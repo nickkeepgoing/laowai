@@ -10,13 +10,7 @@ import { Button, Notice } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { postJson } from "@/lib/api";
 
-export default function RevokeLink({
-  chapterId,
-  title,
-}: {
-  chapterId: string;
-  title: string;
-}) {
+export default function RevokeLink({ sessionId, elderName }: { sessionId: string; elderName: string }) {
   const router = useRouter();
   const { success } = useToast();
   const [open, setOpen] = useState(false);
@@ -27,10 +21,10 @@ export default function RevokeLink({
     setBusy(true);
     setErr(null);
     try {
-      await postJson("/api/chapter/revoke", {
-        method: "POST",
+      await postJson("/api/book", {
+        method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chapterId }),
+        body: JSON.stringify({ sessionId }),
       });
       setOpen(false);
       success("ยกเลิกลิงก์เดิมแล้ว เปิดหนังสือแล้วกดแชร์เพื่อส่งลิงก์ใหม่");
@@ -46,8 +40,7 @@ export default function RevokeLink({
     <>
       <Button
         variant="quiet"
-        size="sm"
-        className="mt-2"
+        className="!px-3 !text-earth-700"
         onClick={() => setOpen(true)}
       >
         <Link2Off size={16} /> ยกเลิกลิงก์ที่แชร์ไป
@@ -56,7 +49,7 @@ export default function RevokeLink({
         open={open}
         onClose={() => setOpen(false)}
         title="ยกเลิกลิงก์เดิม?"
-        description={`คนที่มีลิงก์ของ "${title}" อยู่จะเปิดไม่ได้อีก`}
+        description={`ทุกคนที่มีลิงก์หนังสือของ${elderName}จะเปิดไม่ได้อีก`}
         footer={
           <>
             <Button variant="danger" size="lg" onClick={revoke} disabled={busy}>

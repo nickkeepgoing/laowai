@@ -168,22 +168,27 @@ body {
  */
 :where(h1, h2, h3) {
   letter-spacing: -0.01em;
-  /* ตัดบรรทัดให้สมดุล ไม่ให้เหลือคำเดียวโดด ๆ บรรทัดล่าง */
-  /* -style เท่านั้น: text-wrap เฉย ๆ จะเปิดการขึ้นบรรทัดกลับมา ทำให้ truncate ใช้ไม่ได้ทั้งเว็บ */
+}
+
+/**
+ * ห้ามเหลือคำเดียวค้างบรรทัดสุดท้าย — ใช้ทั้งเว็บ (ค่านี้ส่งต่อถึงลูกทุกตัว)
+ *
+ * balance = เฉลี่ยให้ทุกบรรทัดยาวใกล้กัน · ของเดิมใช้ pretty ซึ่งไม่ช่วยกับภาษาไทย วัดทั้งเว็บเจอคำค้าง 152 จุด
+ * ใช้ -style เท่านั้น: text-wrap เฉย ๆ จะเปิดการขึ้นบรรทัดกลับมา ทำให้ truncate ใช้ไม่ได้ทั้งเว็บ
+ * ยกเว้นช่องพิมพ์ข้อความ (บรรทัดจะขยับไปมาระหว่างพิมพ์) และเนื้อเรื่องในหนังสือ (ต้องเต็มบรรทัดเหมือนเล่มจริง ดู .bk-p)
+ */
+body {
   text-wrap-style: balance;
 }
-
-/* ย่อหน้าสั้น ๆ: ไม่ให้คำสุดท้ายตกไปอยู่บรรทัดใหม่คำเดียว */
-/* จอแคบ: pretty ยังทิ้งคำไทยสั้น ๆ ค้างบรรทัดท้าย balance เฉลี่ยความยาวบรรทัดแทน
- * เฉพาะในแอปกับหน้าแรก · หน้าหนังสือต้องเรียงเต็มบรรทัดเหมือนเล่มจริง */
-@media (max-width: 40rem) {
-  :is(.app-shell, .landing) :where(p, li, dd) {
-    text-wrap-style: balance;
-  }
+textarea,
+[contenteditable] {
+  text-wrap-style: auto;
 }
-
-:where(p, li, dd, label, summary, button, a) {
-  text-wrap-style: pretty;
+/* Chrome ก่อนรุ่น 130 รู้จักแค่ชื่อย่อ */
+@supports not (text-wrap-style: balance) {
+  :where(h1, h2, h3, p, li, dd, summary) {
+    text-wrap: balance;
+  }
 }
 
 .font-serif {
@@ -561,17 +566,22 @@ body:has(dialog[open]) {
   color: transparent;
 }
 
-/* ───────────────────────── หน้าหนังสือสำหรับพิมพ์ ─────────────────────────
- * ทำด้วย HTML + @media print ไม่ใช่ react-pdf
- * react-pdf ไม่รองรับ complex text shaping ของไทย
- * สระกับวรรณยุกต์จะซ้อนผิดตำแหน่ง (สื่อ ปู่ ก๊อง) และตัดบรรทัดกลางคำ
- */
+/* แผ่นกระดาษในภาพจำลองของสไลด์ (AppMockups) */
 .paper {
   background: #fdfbf6;
   color: #231c14;
   color-scheme: light;
 }
 
+/* คนที่สแกน QR มาฟังเสียงท่าน ไม่ได้มาใช้เว็บ จึงไม่มีแถบเมนู */
+body:has(.clip-page) {
+  padding-top: 0;
+}
+body:has(.clip-page) > header {
+  display: none;
+}
+
+/* ค่าเริ่มต้นตอนพิมพ์ (เอกสารยินยอม) · หนังสือตั้งขอบกระดาษเองใน BookReader */
 @page {
   size: A5;
   margin: 18mm 16mm;
@@ -586,14 +596,6 @@ body:has(dialog[open]) {
   }
   .no-print {
     display: none !important;
-  }
-  .page-break {
-    break-after: page;
-  }
-  .book-body p {
-    break-inside: avoid;
-    orphans: 3;
-    widows: 3;
   }
   a[href]::after {
     content: "";
@@ -623,6 +625,10 @@ body:has(.admin-shell) {
 }
 body:has(.admin-shell) > header {
   display: none;
+}
+/* หน้าอัดเสียงเต็มจอ มีหัวของตัวเอง (NavBar ไม่วาดในหน้านี้) */
+body:has(.full-screen) {
+  padding-top: 0;
 }
 
 /* ───────────────── หน้าแรก ─────────────────

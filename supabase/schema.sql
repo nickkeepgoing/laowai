@@ -811,3 +811,100 @@ alter table corrections enable row level security;
 --   ห้ามอัปโหลดตรงจาก anon — อัปผ่านเซิร์ฟเวอร์เท่านั้น
 drop policy if exists clips_public_read on storage.objects;
 drop policy if exists clips_anon_upload on storage.objects;
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v10: เอกสารยินยอมพร้อมลายเซ็น/รูปถ่าย + เรื่องที่ครอบครัวตั้งเอง
+--
+-- consent_records: หนึ่งแถวต่อการเซ็นหนึ่งครั้ง เก็บข้อความฉบับเต็มที่ผู้เล่าเห็น ลายเซ็น รูป และเวลา
+--   แยกตารางจาก sessions เพราะวันหน้าเอกสารมีฉบับใหม่ ผู้เล่าคนเดิมเซ็นซ้ำได้โดยฉบับเก่าไม่หาย
+-- clips.topic: ชื่อเรื่องที่คุยตอนอัด เดิมต้องเดาจากข้อความคำถาม จึงตั้งเรื่องเองไม่ได้
+-- ⚠️ ต้องรันก่อนขึ้นโค้ดชุดนี้ ไม่งั้นเริ่มผู้เล่าคนใหม่และส่งเสียงไม่ได้
+-- รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists consent_records (
+  id             uuid primary key default gen_random_uuid(),
+  session_id     uuid not null references sessions(id) on delete cascade,
+  signer_name    text not null,
+  version        text not null,
+  document       text not null,
+  signature_path text,
+  photo_path     text,
+  created_at     timestamptz not null default now(),
+  -- ต้องมีหลักฐานอย่างน้อยหนึ่งอย่าง ติ๊กเฉย ๆ ไม่พอ
+  constraint consent_records_evidence_chk check (signature_path is not null or photo_path is not null)
+);
+create index if not exists consent_records_session_idx on consent_records(session_id, created_at desc);
+alter table consent_records enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
+revoke all on consent_records from anon, authenticated;
+
+-- ลายเซ็นและรูปผู้สูงอายุ: ถังปิด ไม่มีลิงก์สาธารณะ เปิดได้ด้วยลิงก์อายุสั้นที่เซิร์ฟเวอร์ออกให้เจ้าของเท่านั้น
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('consent', 'consent', false, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = false, file_size_limit = 2097152, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+alter table clips add column if not exists topic text;
+
+-- หน้าหลักเรียงตามเวลาของแต่ละบัญชี/ผู้เล่า: ดัชนีคู่นี้ทำให้ไม่ต้องอ่านทั้งตารางเมื่อข้อมูลโตขึ้น
+create index if not exists sessions_user_time_idx on sessions(user_id, created_at desc);
+create index if not exists clips_session_time_idx on clips(session_id, created_at);
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v11: หนังสือทั้งเล่มของแต่ละท่าน + รูปครอบครัว
+--
+-- sessions.book_*: เล่มรวมทุกบทที่ยืนยันแล้วของผู้เล่าหนึ่งท่าน มีลิงก์ของตัวเอง
+--   ลิงก์รายบทที่เคยส่งไปแล้วยังใช้ได้ และเห็นแค่บทนั้นเหมือนเดิม
+--   ค่าเริ่มต้นเป็นฟังก์ชันสุ่ม Postgres จึงสุ่มให้ผู้เล่าเดิมทุกคนคนละค่าตอนเพิ่มคอลัมน์
+-- photos: รูปอยู่กับถ้อยคำ (claim) ของคลิป ลบคลิปหรือลบท่านแล้วแถวหายตาม (ไฟล์ในถังลบในโค้ด)
+-- ⚠️ ต้องรันก่อนขึ้นโค้ดชุดนี้ · รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+alter table sessions add column if not exists book_token text not null default encode(gen_random_bytes(12), 'hex');
+create unique index if not exists sessions_book_token_idx on sessions(book_token);
+alter table sessions add column if not exists book_title text;
+alter table sessions add column if not exists book_note  text;
+alter table sessions add column if not exists book_by    text;
+alter table chapters add column if not exists quote_id   text;
+
+create table if not exists photos (
+  id         uuid primary key default gen_random_uuid(),
+  session_id uuid not null references sessions(id) on delete cascade,
+  clip_id    uuid references clips(id) on delete cascade,
+  claim_id   text,
+  path       text not null,
+  caption    text not null default '',
+  w          int  not null,
+  h          int  not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists photos_session_idx on photos(session_id, created_at);
+create index if not exists photos_clip_idx on photos(clip_id);
+alter table photos enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
+revoke all on photos from anon, authenticated;
+
+-- รูปคนในครอบครัว: ถังปิด หน้าหนังสือออกลิงก์อายุสั้นให้ทุกครั้งที่เปิด ยกเลิกลิงก์หนังสือแล้วจึงเปิดรูปไม่ได้ด้วย
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 4194304, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do update
+  set public = false, file_size_limit = 4194304, allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+
+-- ═══════════════════════════════════════════════════════════════
+-- v12: เล่มที่ครอบครัวจัดเอง (ย้าย ย่อ ซ้อน เอาออก) เก็บเป็นโครงหน้า ไม่เก็บคำของท่านซ้ำ
+--
+-- แยกตารางจาก sessions เพราะหนึ่งเล่มอาจใหญ่หลายแสนตัวอักษร หน้าหลักที่ดึงรายชื่อท่านต้องไม่โหลดไปด้วย
+-- rev กันสองเครื่องเปิดแก้พร้อมกันแล้วเขียนทับกัน
+-- ⚠️ ต้องรันก่อนขึ้นโค้ดชุดนี้ · รันซ้ำได้ ไม่ลบข้อมูลเดิม
+-- ═══════════════════════════════════════════════════════════════
+create table if not exists book_designs (
+  session_id uuid primary key references sessions(id) on delete cascade,
+  design     jsonb,
+  rev        int not null default 1,
+  updated_at timestamptz not null default now()
+);
+alter table book_designs enable row level security;
+-- ไม่มี policy → อ่าน/เขียนได้เฉพาะเซิร์ฟเวอร์ (service role) ซึ่งตรวจความเป็นเจ้าของก่อน
+revoke all on book_designs from anon, authenticated;

@@ -3,33 +3,20 @@
  *
  * ความปลอดภัย:
  * - แก้ได้เฉพาะบัญชีที่ล็อกอินอยู่ (updateMyProfile ไม่รับ id ผู้ใช้จากภายนอก)
- * - ตรวจชนิดรูปจาก byte แรกของไฟล์ ไม่เชื่อ Content-Type หรือนามสกุลที่ browser ส่งมา
- * - ไม่รับ SVG เพราะ SVG มี <script> ได้ ถ้าเปิดไฟล์ตรง ๆ จะกลายเป็น XSS บนโดเมน storage
+ * - ตรวจชนิดรูปจาก byte จริงของไฟล์ (ดู lib/image.ts)
  * - จำกัด 2 MB และจำกัดความถี่ต่อคน
  */
 
 import { NextResponse } from "next/server";
 import { AVATAR_MAX_BYTES, deleteMyFamilyData, myProfile, updateMyProfile } from "@/lib/store";
 import { hit } from "@/lib/rate-limit";
+import { readImage } from "@/lib/image";
 import { isSpeaker } from "@/lib/speaker";
 
 export async function GET() {
   const me = await myProfile();
   if (!me) return NextResponse.json({ error: "ต้องเข้าสู่ระบบก่อน" }, { status: 401 });
   return NextResponse.json(me);
-}
-
-/** ดูจาก magic bytes ว่าเป็นรูปจริงชนิดไหน — คืน null ถ้าไม่ใช่ PNG/JPEG/WebP */
-function sniffImage(b: Uint8Array): "image/png" | "image/jpeg" | "image/webp" | null {
-  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
-  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
-  if (
-    b.length > 12 &&
-    String.fromCharCode(...b.slice(0, 4)) === "RIFF" &&
-    String.fromCharCode(...b.slice(8, 12)) === "WEBP"
-  )
-    return "image/webp";
-  return null;
 }
 
 /** ตัดอักขระควบคุม/ช่องว่างซ้อน — ชื่อนี้ไปโผล่ในเมนูและหน้าทีมงาน */
@@ -72,15 +59,11 @@ export async function POST(req: Request) {
 
   const photo = form.get("photo");
   if (photo instanceof File && photo.size > 0) {
-    if (photo.size > AVATAR_MAX_BYTES) {
-      return NextResponse.json({ error: "รูปใหญ่เกิน 2 MB" }, { status: 413 });
+    const img = await readImage(photo, AVATAR_MAX_BYTES);
+    if (typeof img === "string") {
+      return NextResponse.json({ error: img }, { status: photo.size > AVATAR_MAX_BYTES ? 413 : 415 });
     }
-    const bytes = new Uint8Array(await photo.arrayBuffer());
-    const type = sniffImage(bytes);
-    if (!type) {
-      return NextResponse.json({ error: "รองรับเฉพาะรูป JPG, PNG หรือ WebP" }, { status: 415 });
-    }
-    input.photo = { bytes, type };
+    input.photo = img;
   }
 
   try {

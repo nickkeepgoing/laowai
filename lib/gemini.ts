@@ -17,7 +17,8 @@
  */
 
 import { GoogleGenAI } from "@google/genai";
-import type { Claim, Paragraph } from "./types";
+import { HELP } from "./help";
+import type { Claim, Clip, Paragraph } from "./types";
 import { GEMINI_API_KEY, GEMINI_MODEL, hasGemini, hasSupabase } from "./env";
 import { demoClips } from "./demo";
 import { verifyClaims } from "./verify";
@@ -26,6 +27,10 @@ import {
   ANALYZE_SCHEMA,
   COMPOSE_PROMPT,
   COMPOSE_SCHEMA,
+  HELP_PROMPT,
+  HELP_SCHEMA,
+  QUESTIONS_PROMPT,
+  QUESTIONS_SCHEMA,
 } from "./prompts";
 
 let _ai: GoogleGenAI | null = null;
@@ -177,7 +182,9 @@ function needRealAi() {
 export async function analyzeAudio(
   audio: Blob,
   question: string,
-  durationMs: number
+  durationMs: number,
+  /** สิ่งที่ท่านเคยเล่าและคำถามที่ถามไปแล้ว — คำถามถัดไปจะได้ต่อเนื่องและไม่ซ้ำ */
+  known: Known = { told: [], asked: [] }
 ): Promise<AnalyzeResult> {
   needRealAi();
   if (!hasGemini()) return mockAnalyze();
@@ -191,7 +198,7 @@ export async function analyzeAudio(
         role: "user",
         parts: [
           { inlineData: { mimeType: audio.type || "audio/webm", data: base64 } },
-          { text: ANALYZE_PROMPT(question) },
+          { text: ANALYZE_PROMPT(question, known.told, known.asked) },
         ],
       },
     ],
@@ -230,25 +237,67 @@ export async function analyzeAudio(
   };
 }
 
+/* ─────────────────────── คำถามที่เหมาะกับท่านคนนี้ ─────────────────────── */
+
+export type Known = { told: string[]; asked: string[] };
+
+/** ย่อจากคลิปที่มี — เอาเฉพาะใจความล่าสุด พอให้ถามต่อได้โดยไม่ต้องส่งบทถอดเสียงทั้งหมด */
+export const knownFrom = (clips: Clip[]): Known => ({
+  told: clips.flatMap((c) => c.claims.map((x) => x.summary)).slice(-30),
+  asked: clips.map((c) => c.question).slice(-40),
+});
+
+export async function suggestQuestions(p: Parameters<typeof QUESTIONS_PROMPT>[0]): Promise<string[]> {
+  needRealAi();
+  if (!hasGemini()) {
+    const about = p.hint || p.topic;
+    return [`เล่าเรื่อง${about}ให้ฟังหน่อยได้ไหมคะ`, `ใครเป็นคนสอนหรือพาไปรู้จัก${about}คะ`, `จำอะไรเกี่ยวกับ${about}ได้ชัดที่สุดคะ`];
+  }
+  const { value: res } = await callModel((c) =>
+    ai().models.generateContent({
+      model: c.model,
+      contents: QUESTIONS_PROMPT(p),
+      config: { temperature: 0.8, ...(c.thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: "application/json", responseSchema: QUESTIONS_SCHEMA },
+    })
+  );
+  const raw = JSON.parse(res.text ?? "{}");
+  return (raw.questions ?? []).map((q: unknown) => String(q).trim().slice(0, 200)).filter(Boolean).slice(0, 5);
+}
+
+/** ผู้ช่วยตอบวิธีใช้ ตอบจากคู่มือใน lib/help.ts เท่านั้น */
+export async function answerHelp(q: string): Promise<{ answer: string; id: string }> {
+  const { value: res } = await callModel((c) =>
+    ai().models.generateContent({
+      model: c.model,
+      contents: HELP_PROMPT(q, HELP),
+      config: { temperature: 0.2, maxOutputTokens: 600, ...(c.thinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: "application/json", responseSchema: HELP_SCHEMA },
+    })
+  );
+  const raw = JSON.parse(res.text ?? "{}");
+  return { answer: String(raw.answer ?? "").trim().slice(0, 600), id: String(raw.id ?? "") };
+}
+
 /* ─────────────────────── 2. Claim → ย่อหน้าหนังสือ ─────────────────────── */
 
 export async function composeChapter(
   title: string,
   elderName: string,
-  claims: Claim[],
-  /** รับข้อมูลการเรียกโมเดลไปบันทึก (optional) — ไม่เปลี่ยน return type เดิม */
+  /** ถ้อยคำที่ตรวจแล้ว แยกตามคำถาม — หนึ่งคำถามเป็นหนึ่งเรื่องในเล่ม */
+  talks: { question: string; claims: Claim[] }[],
+  /** รับข้อมูลการเรียกโมเดลไปบันทึก (optional) */
   onMeta?: (m: AiMeta) => void
-): Promise<Paragraph[]> {
+): Promise<{ paragraphs: Paragraph[]; quoteId?: string }> {
   needRealAi();
+  const claims = talks.flatMap((t) => t.claims);
   if (!hasGemini()) {
     onMeta?.({ model: "mock", promptTokens: null, outputTokens: null });
-    return mockCompose(claims);
+    return { paragraphs: mockCompose(claims) };
   }
 
   const { value: res, model } = await callModel((c) =>
     ai().models.generateContent({
     model: c.model,
-    contents: COMPOSE_PROMPT(title, elderName, claims),
+    contents: COMPOSE_PROMPT(title, elderName, talks),
     config: {
       temperature: 0.4,
       responseMimeType: "application/json",
@@ -261,7 +310,7 @@ export async function composeChapter(
   const raw = JSON.parse(res.text ?? "{}");
   const valid = new Set(claims.map((c) => c.id));
 
-  return (raw.paragraphs ?? [])
+  const paragraphs = (raw.paragraphs ?? [])
     .map(
       (p: Record<string, unknown>, i: number): Paragraph => ({
         id: `p${i + 1}`,
@@ -273,6 +322,7 @@ export async function composeChapter(
     )
     // ย่อหน้าที่ไม่มีหลักฐานเลย = ไม่มีสิทธิ์อยู่ในหนังสือ
     .filter((p: Paragraph) => p.text.length > 0 && p.claimIds.length > 0);
+  return { paragraphs, quoteId: valid.has(raw.quoteId) ? String(raw.quoteId) : undefined };
 }
 
 /* ────────────────────────────── mock ────────────────────────────── */
