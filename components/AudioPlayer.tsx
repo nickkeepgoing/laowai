@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import clsx from "clsx";
+import { bars, envelope } from "@/lib/envelope";
 
 export type AudioPlayerHandle = {
   /** เลื่อนไปที่ตำแหน่ง ms แล้วเล่นต่อ */
@@ -32,6 +33,10 @@ export type AudioPlayerProps = {
   label?: string;
   /** เล่นจบ — หน้า /clip ใช้ต่อคลิปถัดไปตอน "ฟังทั้งหมดต่อเนื่อง" */
   onEnded?: () => void;
+  /** เวลาที่กำลังเล่น (ms) — หน้า /clip ใช้ทำข้อความสว่างตามเสียง */
+  onTime?: (ms: number) => void;
+  /** ปุ่มและคลื่นใหญ่ ใช้เมื่อเสียงคือสิ่งเดียวที่คนเปิดหน้านี้มาหา */
+  large?: boolean;
   ref?: React.Ref<AudioPlayerHandle>;
 };
 
@@ -48,6 +53,8 @@ export default function AudioPlayer({
   compact = false,
   label,
   onEnded,
+  onTime,
+  large = false,
   ref,
 }: AudioPlayerProps) {
   const el = useRef<HTMLAudioElement>(null);
@@ -56,38 +63,19 @@ export default function AudioPlayer({
   const [dur, setDur] = useState(0);
   const [peaks, setPeaks] = useState<number[] | null>(null);
 
-  /**
-   * ถอดคลื่นเสียงออกมาเป็นแท่งครั้งเดียวตอนโหลด
-   * ใช้ AudioContext ของเบราว์เซอร์เอง ไม่ต้องพึ่ง lib ภายนอก
-   * ถ้าถอดไม่ได้ (บาง codec / ไฟล์ใหญ่) ก็แสดงแท่งสม่ำเสมอแทน ไม่พัง
-   */
+  // ถอดคลื่นไม่ได้ก็แสดงแท่งสม่ำเสมอแทน ไม่พัง
   useEffect(() => {
-    let dead = false;
-    (async () => {
-      try {
-        const buf = await (await fetch(src)).arrayBuffer();
-        const ctx = new AudioContext();
-        const audio = await ctx.decodeAudioData(buf);
-        void ctx.close();
-        const data = audio.getChannelData(0);
-        const per = Math.floor(data.length / BARS) || 1;
-        const out: number[] = [];
-        for (let i = 0; i < BARS; i++) {
-          let peak = 0;
-          for (let j = 0; j < per; j += 16) peak = Math.max(peak, Math.abs(data[i * per + j] || 0));
-          out.push(peak);
-        }
-        const max = Math.max(...out, 0.01);
-        if (dead) return;
-        setPeaks(out.map((v) => Math.max(0.08, v / max)));
+    let live = true;
+    envelope(src)
+      .then((e) => {
+        if (!live) return;
+        setPeaks(bars(e, BARS));
         // ไฟล์ที่เพิ่งอัดไม่มีความยาวในหัวไฟล์ (เบราว์เซอร์บอก Infinity) เวลาจึงค้าง 0:00 ใช้ความยาวที่ถอดได้แทน
-        setDur(audio.duration);
-      } catch {
-        if (!dead) setPeaks(Array.from({ length: BARS }, () => 0.35));
-      }
-    })();
+        setDur(e.seconds);
+      })
+      .catch(() => live && setPeaks(Array.from({ length: BARS }, () => 0.35)));
     return () => {
-      dead = true;
+      live = false;
     };
   }, [src]);
 
@@ -174,7 +162,7 @@ export default function AudioPlayer({
       data-clip-id={clipId}
       className={clsx(
         "flex items-center gap-3 rounded-2xl border border-paper-300 bg-paper-50",
-        compact ? "px-2.5 py-1.5" : "p-3"
+        compact ? "px-2.5 py-1.5" : "p-3", large && "gap-4 !p-4"
       )}
     >
       <button
@@ -183,10 +171,10 @@ export default function AudioPlayer({
         aria-label={playing ? "หยุด" : label ? `ฟังเสียงต้นฉบับ: ${label}` : "ฟังเสียงต้นฉบับ"}
         className={clsx(
           "grid shrink-0 place-items-center rounded-full btn-warm transition",
-          compact ? "h-11 w-11" : "h-12 w-12"
+          large ? "h-17 w-17" : compact ? "h-11 w-11" : "h-12 w-12"
         )}
       >
-        {playing ? <Pause size={compact ? 16 : 19} /> : <Play size={compact ? 16 : 19} />}
+        {playing ? <Pause size={large ? 26 : compact ? 16 : 19} /> : <Play size={large ? 26 : compact ? 16 : 19} />}
       </button>
 
       <div
@@ -201,7 +189,7 @@ export default function AudioPlayer({
         className={clsx(
           // min-w-0 + ซ่อนแท่งเว้นแท่งบนมือถือ: 56 แท่งรวมช่องว่างกว้างกว่าที่มี แท่งเลยเหลือ 0px มองไม่เห็นคลื่น
           "flex min-w-0 flex-1 cursor-pointer items-center gap-[2px]",
-          compact ? "h-9" : "h-10"
+          large ? "h-14" : compact ? "h-9" : "h-10"
         )}
       >
         {(peaks ?? Array.from({ length: BARS }, () => 0.3)).map((p, i) => (
@@ -219,10 +207,10 @@ export default function AudioPlayer({
       <span
         className={clsx(
           "shrink-0 tabular-nums text-earth-500",
-          compact ? "text-[11px]" : "text-xs"
+          large ? "text-base text-earth-700" : compact ? "text-[11px]" : "text-xs"
         )}
       >
-        {fmt(t)} / {fmt(dur)}
+        {large ? fmt(playing || t ? t : dur) : `${fmt(t)} / ${fmt(dur)}`}
       </span>
 
       <audio
@@ -232,7 +220,10 @@ export default function AudioPlayer({
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={onEnded}
-        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          setT(e.currentTarget.currentTime);
+          onTime?.(e.currentTarget.currentTime * 1000);
+        }}
       />
     </div>
   );

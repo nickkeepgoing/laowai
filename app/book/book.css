@@ -5,8 +5,7 @@
  * ของเดิมเป็น PDF เรียงลงมา ซึ่งอ่านแล้วรู้สึกเหมือนเอกสาร
  * แต่สิ่งที่เราขายคือ "ของที่ระลึกของครอบครัว" ความรู้สึกตอนเปิดจึงเป็นส่วนหนึ่งของสินค้า
  *
- * ⚠️ ทุกอย่างในไฟล์นี้เป็นของ "หน้าจอ" เท่านั้น
- * ตอนสั่งพิมพ์ เครื่องอ่านจะถูกซ่อน แล้วใช้ layout A5 เดิมแทน (ดู page.tsx)
+ * ครึ่งแรกของไฟล์เป็นการพลิกหน้า (เฉพาะจอ) ครึ่งหลังเป็นหน้ากระดาษ ใช้ทั้งบนจอและตอนพิมพ์
  */
 
 /* หน้านี้ต้องเต็มจอแบบไม่มีสิ่งรบกวน เหมือนเปิดหนังสือจริง
@@ -80,6 +79,12 @@ body:has(.book-reader) header {
 .book--closed {
   transform: translateX(-25%);
 }
+.book--closed::after {
+  left: 53%;
+}
+.book--finished::after {
+  right: 53%;
+}
 /* อ่านจบแล้ว: เหลือหน้าซ้ายหน้าเดียว เลื่อนกลับทางขวาให้อยู่กลางจอ */
 .book--finished {
   transform: translateX(25%);
@@ -131,54 +136,326 @@ body:has(.book-reader) header {
   border-radius: 5px 0 0 5px;
 }
 
-/* ── เนื้อในหน้า ── */
-.page {
+/* ═══════════ หน้ากระดาษ (app/book/[token]/pages.tsx) ═══════════ */
+.pg {
+  container-type: inline-size;
   position: relative;
   display: flex;
   height: 100%;
   flex-direction: column;
+  overflow: hidden;
   color: #241d14;
-  /* คราบกระดาษจาง ๆ ทำให้ไม่ดูเป็นกระดาษพลาสติก */
-  background-image:
-    radial-gradient(90% 60% at 18% 8%, rgba(201, 149, 58, 0.055) 0%, transparent 60%),
-    radial-gradient(70% 50% at 85% 92%, rgba(140, 104, 58, 0.05) 0%, transparent 62%);
 }
 
-.page__no {
-  position: absolute;
-  bottom: 14px;
-  left: 0;
-  right: 0;
-  text-align: center;
+/* เนื้อเรื่อง: ฟอนต์มีเชิง อ่านยาวได้สบาย · ส่วนที่ไม่ใช่คำของท่าน (คำถาม คำบรรยายรูป เลขหน้า) เป็นอีกฟอนต์เสมอ */
+.bk-p {
+  font-family: var(--font-book);
+  color: #241d14;
+  text-wrap: pretty;
+}
+.bk-p--can {
+  cursor: pointer;
+}
+.bk-p--can:hover {
+  color: #6d4c10;
+}
+.bk-p--on {
+  border-radius: 4px;
+  background: #f8e7bf;
+  box-shadow: 0 0 0 6px #f8e7bf;
+}
+
+.bk-label {
+  font-size: 15px;
+  font-weight: 500;
+  color: #8f6415;
+}
+.bk-h2 {
+  font-family: var(--font-book);
+  font-size: 7cqw;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* หัวเรื่อง */
+.bk-head {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  padding: 0 0 8px;
+}
+.bk-ask {
+  font-weight: 600;
+  color: #6d4c10;
+  text-wrap: balance;
+}
+.bk-listen {
+  margin-top: 1px;
+  color: #6b5945;
+}
+.bk-play {
+  display: grid;
+  height: 52px;
+  width: 52px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 999px;
+  border: 1.5px solid #d6a84f;
+  background: #fbefd2;
+  color: #6d4c10;
+  transition: background 150ms;
+}
+button.bk-play:hover {
+  background: #f3dca2;
+}
+
+/* รูป */
+.bk-photo img {
+  display: block;
+  max-width: none;
+  object-fit: cover;
+  object-position: 50% 30%;
+  background: #efe4d0;
+}
+.bk-cap {
+  line-height: 1.55;
+  color: #6b5945;
+  text-wrap: pretty;
+}
+.bk-photo--side {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+.bk-photo--side > div {
+  flex: 1;
+  min-width: 0;
+}
+.bk-photo--column img {
+  margin: 0 auto;
+}
+
+/* หน้าเปิดบท */
+.bk-title {
+  margin-top: 1cqw;
+  font-family: var(--font-book);
+  font-size: 9.4cqw;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.bk-quote {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.bk-quote blockquote {
+  /* เครื่องหมายคำพูดห้อยอยู่นอกแนวข้อความ */
+  text-indent: -0.42em;
+  font-family: var(--font-book);
+  font-size: 5.4cqw;
+  font-weight: 500;
+  line-height: 1.8;
+  color: #4a3820;
+  text-wrap: balance;
+}
+.bk-quote__wave {
+  height: 15cqw;
+  margin-top: 5cqw;
+  overflow: hidden;
+  color: #cf9f45;
+}
+/* ถอดคลื่นจากไฟล์ไม่ได้ ก็ไม่ทิ้งที่ว่างกับคำบรรยายของสิ่งที่ไม่มี */
+.bk-quote__wave:not(:has(rect)),
+.bk-quote__wave:not(:has(rect)) + figcaption {
+  display: none;
+}
+.bk-quote figcaption {
+  margin-top: 2cqw;
   font-size: 14px;
   color: #6b5945;
 }
 
-/* ── ปก ── */
-.cover {
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(240, 205, 124, 0.2) 0%, transparent 58%),
-    linear-gradient(165deg, #3a2b1c 0%, #241a11 60%, #1a120c 100%);
-  color: #f6ecd8;
+/* หน้าแรก: คำจากครอบครัว */
+.bk-epi {
+  font-family: var(--font-book);
+  font-size: 6.6cqw;
+  font-weight: 500;
+  line-height: 1.85;
 }
-.cover__rule {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(224, 186, 118, 0.75), transparent);
+.bk-note {
+  margin-top: 14px;
+  font-family: var(--font-book);
+  white-space: pre-line;
+  text-wrap: pretty;
 }
-.cover__title {
-  background: linear-gradient(100deg, #f8e3ad 0%, #e3b254 48%, #f0cd7c 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+.bk-by {
+  margin-top: 16px;
+  font-weight: 600;
+  color: #6d4c10;
+}
+.bk-how {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid #e0cda6;
+  padding-top: 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #574634;
+}
+.bk-how svg {
+  flex-shrink: 0;
+}
+.bk-how b {
+  display: block;
+  font-weight: 600;
+  color: #241d14;
 }
 
-/* ── กล่องวัดความสูงสำหรับแบ่งหน้า (ไม่แสดงผล) ── */
-.measure {
+/* สารบัญ */
+.bk-toc {
+  margin-top: 4cqw;
+  border-top: 1px solid #e0cda6;
+}
+.bk-toc li > * {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  gap: 3cqw;
+  border-bottom: 1px solid #e0cda6;
+  padding: 2.5cqw 0;
+  text-align: left;
+}
+.bk-toc button:hover {
+  background: #fbf1d9;
+}
+.bk-toc__n,
+.bk-toc__t,
+.bk-toc__p {
+  font-family: var(--font-book);
+  font-size: 4.6cqw;
+  line-height: 1.5;
+}
+.bk-toc__n {
+  width: 5cqw;
+  color: #8f6415;
+}
+.bk-toc__t {
+  flex: 1;
+  font-weight: 500;
+}
+.bk-toc__t small {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  color: #6b5945;
+}
+
+/* ที่มาของเล่ม */
+.bk-facts {
+  margin-top: 12px;
+  border-top: 1px solid #e0cda6;
+  font-size: 16px;
+}
+.bk-facts > div {
+  display: grid;
+  grid-template-columns: 26cqw 1fr;
+  border-bottom: 1px solid #e0cda6;
+  padding: 9px 0;
+}
+.bk-facts dt {
+  color: #6b5945;
+}
+.bk-facts dd {
+  font-weight: 500;
+}
+.bk-fine {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #574634;
+  text-wrap: pretty;
+}
+
+/* หน้าให้เขียนด้วยมือ */
+.bk-lines {
+  flex: 1;
+  margin-top: 4cqw;
+  background: repeating-linear-gradient(180deg, transparent 0 calc(9cqw - 1px), #d9c39a calc(9cqw - 1px) 9cqw);
+}
+
+/* เลขหน้า ชิดขอบนอกของแต่ละฝั่งแบบหนังสือเล่ม */
+.bk-folio {
   position: absolute;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #6b5945;
+}
+.bk-folio b {
+  font-weight: 600;
+  color: #6d4c10;
+}
+.bk-folio--l {
+  justify-content: flex-start;
+}
+.bk-folio--r {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+/* ปกหลัง ผ้าเดียวกับปกหน้าแบบไม่มีรูป */
+.pg--back {
+  align-items: center;
+  justify-content: center;
+  background:
+    repeating-linear-gradient(0deg, rgba(120, 82, 20, 0.055) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(120, 82, 20, 0.045) 0 1px, transparent 1px 3px),
+    linear-gradient(200deg, #f3dca2, #e6bd6b);
+}
+.bk-back {
+  display: grid;
+  width: 62%;
+  justify-items: center;
+  gap: 14px;
+  background: #fffdf8;
+  padding: 7cqw 5cqw 5cqw;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: #6b5945;
+}
+.bk-back b {
+  display: block;
+  font-family: var(--font-book);
+  font-size: 4.6cqw;
+  font-weight: 600;
+  color: #241d14;
+}
+.bk-back__mark {
+  position: absolute;
+  bottom: 7cqw;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  color: #6d4c10;
+}
+
+/* กล่องวัดความสูงสำหรับตัดหน้า (ไม่แสดงผล) */
+.bk-measure {
+  position: absolute;
+  top: 0;
+  left: -10000px;
   visibility: hidden;
   pointer-events: none;
-  top: -10000px;
-  left: -10000px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -187,27 +464,38 @@ body:has(.book-reader) header {
   }
 }
 
-/* ร่างสำหรับพิมพ์ — ซ่อนสนิทบนจอ โผล่เฉพาะตอนสั่งพิมพ์ */
-.print-only {
-  display: none;
+/* ═══════════ เล่มที่พิมพ์ ═══════════
+ * ต้องจัดหน้านอกจอ ไม่ใช่ display: none ไม่งั้นวัดความสูงไม่ได้ */
+.book-print {
+  position: absolute;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
 }
-
-/* ตอนสั่งพิมพ์ ซ่อนเครื่องอ่านทั้งหมด แล้วใช้ layout A5 เดิม */
+.book-print__page {
+  width: 559px;
+  height: 793px;
+  overflow: hidden;
+  background: #fff;
+}
 @media print {
-  .bookshelf,
-  .book-reader {
+  .book-reader,
+  .book-print .bk-measure {
     display: none !important;
   }
-  .print-only {
-    display: block;
-    max-width: 148mm;
-    margin: 0 auto;
+  .book-print {
+    position: static;
+    visibility: visible;
   }
-}
-
-/* ทั้งแอปเปลี่ยน font-serif เป็นตัวหนาไม่มีหัวแล้ว แต่หนังสือยังต้องเป็นตัวมีเชิง น้ำหนักปกติ */
-.book-reader .font-serif,
-.print-only .font-serif {
-  font-family: var(--font-book);
-  font-weight: 400;
+  .book-print__page {
+    /* 559px ขาดไปเศษหนึ่ง ภาพเต็มหน้าจะเหลือขอบขาวเป็นเส้น */
+    width: 148mm;
+    break-after: page;
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .book-print__page:last-child {
+    break-after: auto;
+  }
 }

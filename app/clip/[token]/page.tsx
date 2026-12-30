@@ -1,52 +1,31 @@
-import { getSharedBook, track } from "@/lib/store";
-import { demoChapter, demoClips, demoSession, PLACEHOLDER_AUDIO } from "@/lib/demo";
+import { getSharedBook, listTopics, track } from "@/lib/store";
+import { buildBook } from "@/lib/book";
+import { demoChapter, demoShared, PLACEHOLDER_AUDIO } from "@/lib/demo";
 import LinkProblem from "@/components/LinkProblem";
 import ClipPlayer from "./ClipPlayer";
 
 /**
- * ปลายทางของ QR ในหนังสือ — หน้าที่กรรมการจะเห็นบนมือถือตัวเอง
+ * ปลายทางของ QR ในหนังสือ
  *
- * ออกแบบให้เล็ก เรียบ ไม่มีอะไรให้กดผิด เพราะคนที่เปิดหน้านี้
- * ถือหนังสืออยู่ในมืออีกข้าง และต้องการแค่ "ได้ยินเสียงท่าน"
+ * คนที่เปิดหน้านี้ถือหนังสืออยู่ในมืออีกข้าง จึงได้เรื่องที่สแกนทันที: รูป ปุ่มฟังใหญ่ ข้อความให้อ่านตาม
  *
- * ?c=<clipId>  ฟังเฉพาะคลิปนั้น (QR ข้างย่อหน้า)
- * ?t=<ms>      เริ่มเล่นที่วินาทีของย่อหน้านั้นพอดี
+ * ?c=<ส่วนต้นของรหัสคลิป>  เรื่องที่สแกน · ไม่มี = เริ่มที่เรื่องแรกของเล่ม
+ * ?t=<ms>                  QR รุ่นเก่าข้างย่อหน้า เริ่มที่วินาทีนั้น
  */
 export default async function ClipPage({
   params,
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ c?: string; t?: string }>;
+  searchParams: Promise<{ c?: string | string[]; t?: string | string[] }>;
 }) {
   const { token } = await params;
   const { c, t } = await searchParams;
+  // เล่มตัวอย่างเปิดได้แม้ไม่มีฐานข้อมูล QR บนหน้าแรกจึงสแกนได้เสมอ
+  const isDemo = token === demoChapter.shareToken;
+  const shared = isDemo ? demoShared : await getSharedBook(token);
 
-  /**
-   * ทางเดินสำหรับข้อมูลตัวอย่าง = demo mode
-   * ทำให้ QR บนหน้า landing และในหนังสือตัวอย่างสแกนได้จริงโดยไม่ต้องมีฐานข้อมูล
-   * และถ้าวัน pitch เน็ตหรือ Supabase ล่ม ยังมีเส้นทางให้กรรมการสแกนได้
-   */
-  if (token === demoChapter.shareToken) {
-    const picked = c ? demoClips.filter((x) => x.id === c) : demoClips;
-    return (
-      <ClipPlayer
-        clips={picked.length > 0 ? picked : demoClips}
-        elderName={demoSession.elderName}
-        relation={demoSession.relation}
-        chapterTitle={demoChapter.title}
-        bookHref={`/book/${token}`}
-        startMs={t ? Number(t) : undefined}
-        sample={PLACEHOLDER_AUDIO}
-      />
-    );
-  }
-
-  const shared = await getSharedBook(token);
-  const chapter = shared?.chapter;
-  // คนที่มาถึงหน้านี้คือคนที่สแกน QR ในหนังสือ — บอกว่าหนังสือถูกส่งต่อจริงหรือไม่
-  if (chapter?.approved) track("qr_opened", { sessionId: chapter.sessionId });
-  if (!chapter || !chapter.approved) {
+  if (!shared?.chapters.length) {
     return (
       <LinkProblem
         title="ลิงก์นี้ยังเปิดฟังไม่ได้"
@@ -54,19 +33,16 @@ export default async function ClipPage({
       />
     );
   }
+  // คนที่มาถึงหน้านี้คือคนที่สแกน QR ในหนังสือ — บอกว่าหนังสือถูกส่งต่อจริงหรือไม่
+  if (!isDemo) track("qr_opened", { sessionId: shared.session?.id ?? null });
 
-  const { clips, session } = shared!;
-
-  const chosen = c ? clips.filter((x) => x.id === c) : clips;
-
+  const ms = Number(t);
   return (
     <ClipPlayer
-      clips={chosen.length > 0 ? chosen : clips}
-      elderName={session?.elderName ?? "ท่าน"}
-      relation={session?.relation ?? ""}
-      chapterTitle={chapter.title}
+      book={buildBook(shared, await listTopics(), isDemo && PLACEHOLDER_AUDIO)}
+      scanned={typeof c === "string" && c.length >= 6 ? c : undefined}
+      startMs={typeof t === "string" && Number.isFinite(ms) && ms > 0 ? ms : undefined}
       bookHref={`/book/${token}`}
-      startMs={t ? Number(t) : undefined}
     />
   );
 }

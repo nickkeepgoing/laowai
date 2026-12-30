@@ -561,17 +561,22 @@ body:has(dialog[open]) {
   color: transparent;
 }
 
-/* ───────────────────────── หน้าหนังสือสำหรับพิมพ์ ─────────────────────────
- * ทำด้วย HTML + @media print ไม่ใช่ react-pdf
- * react-pdf ไม่รองรับ complex text shaping ของไทย
- * สระกับวรรณยุกต์จะซ้อนผิดตำแหน่ง (สื่อ ปู่ ก๊อง) และตัดบรรทัดกลางคำ
- */
+/* แผ่นกระดาษในภาพจำลองของสไลด์ (AppMockups) */
 .paper {
   background: #fdfbf6;
   color: #231c14;
   color-scheme: light;
 }
 
+/* คนที่สแกน QR มาฟังเสียงท่าน ไม่ได้มาใช้เว็บ จึงไม่มีแถบเมนู */
+body:has(.clip-page) {
+  padding-top: 0;
+}
+body:has(.clip-page) > header {
+  display: none;
+}
+
+/* ค่าเริ่มต้นตอนพิมพ์ (เอกสารยินยอม) · หนังสือตั้งขอบกระดาษเองใน BookReader */
 @page {
   size: A5;
   margin: 18mm 16mm;
@@ -586,14 +591,6 @@ body:has(dialog[open]) {
   }
   .no-print {
     display: none !important;
-  }
-  .page-break {
-    break-after: page;
-  }
-  .book-body p {
-    break-inside: avoid;
-    orphans: 3;
-    widows: 3;
   }
   a[href]::after {
     content: "";
