@@ -11,6 +11,7 @@
 
 import { useEffect, useRef } from "react";
 import clsx from "clsx";
+import { Phrases } from "./layout";
 
 export function Button({
   variant = "primary",
@@ -124,7 +125,7 @@ export function Notice({
         tone === "error" && "border-red-300 bg-red-50 text-red-700"
       )}
     >
-      {children}
+      {typeof children === "string" ? <Phrases>{children}</Phrases> : children}
     </p>
   );
 }

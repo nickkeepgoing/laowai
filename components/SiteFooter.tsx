@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DEMO_BOOK } from "@/lib/chrome";
+import { glue } from "@/lib/thai";
 import Logo from "./Logo";
 
 /**
@@ -52,7 +53,7 @@ export default function SiteFooter({ contactUrl }: { contactUrl?: string }) {
                 {links.map(([href, label]) => (
                   <li key={href}>
                     <Link href={href} className="inline-flex min-h-11 items-center text-earth-700 underline-offset-4 hover:text-earth-900 hover:underline">
-                      {label}
+                      {glue(label)}
                     </Link>
                   </li>
                 ))}

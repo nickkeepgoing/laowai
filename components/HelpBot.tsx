@@ -7,6 +7,7 @@
  * ใช้ popover ของเบราว์เซอร์: กดนอกกล่องหรือ Esc แล้วปิดเอง ไม่ต้องเขียนเพิ่ม
  */
 
+import { glue } from "@/lib/thai";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -93,7 +94,7 @@ export default function HelpBot() {
                 <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-gold-200 px-4 py-2 text-earth-900">{t.q}</p>
                 {t.answer ? (
                   <div className="w-fit max-w-[92%] rounded-2xl rounded-bl-md bg-paper-200 px-4 py-2.5">
-                    <p className="leading-relaxed whitespace-pre-line">{t.answer}</p>
+                    <p className="leading-relaxed whitespace-pre-line">{glue(t.answer)}</p>
                     {t.link && (
                       <Link href={t.link.href} onClick={() => box.current?.hidePopover()} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-gold-600">
                         {t.link.label} <ArrowRight size={17} />

@@ -172,7 +172,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
                   style={mo(good ? 1 : 0)}
                   className={`mo-up flex flex-col rounded-3xl p-6 sm:p-9 ${good ? "elev-3 border-2 border-gold-500 bg-paper-50" : "border border-paper-400 bg-[#ece7df]"}`}
                 >
-                  <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[1.9rem]">{title}</h3>
+                  <h3 className="font-serif text-[1.65rem] leading-tight text-earth-900 sm:text-[1.9rem]"><Phrases>{title}</Phrases></h3>
                   <div aria-hidden className="mt-5 flex flex-1 flex-col justify-center text-earth-900">
                     {files.map(([name, len], i) => (
                       <p key={name} style={mo(i, 0.5)} className={`mo-fade flex min-h-14 items-center gap-3 border-b py-2 text-lg ${good ? "border-paper-300 font-book text-[1.25rem] text-earth-900" : "border-paper-400 text-earth-700"}`}>
@@ -193,7 +193,7 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
                         ) : (
                           <X size={22} className="mo-draw shrink-0 text-earth-600" />
                         )}
-                        {p}
+                        <span><Phrases>{p}</Phrases></span>
                       </li>
                     ))}
                   </ul>
@@ -307,10 +307,10 @@ export default function Landing({ topics, contactUrl }: { topics: Topic[]; conta
             ].map(([q, a], i) => (
               <details key={q} className="mo-fade group" style={mo(i, 0.2)}>
                 <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-medium text-earth-900 [&::-webkit-details-marker]:hidden">
-                  {q}
+                  <span><Phrases>{q}</Phrases></span>
                   <Plus size={20} className="shrink-0 text-gold-600 transition group-open:rotate-45" />
                 </summary>
-                <p className="pb-5 text-earth-700">{a}</p>
+                <p className="pb-5 text-earth-700"><Phrases>{a}</Phrases></p>
               </details>
             ))}
           </div>

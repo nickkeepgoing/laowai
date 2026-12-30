@@ -10,7 +10,9 @@
 import Link from "next/link";
 import clsx from "clsx";
 import { Inbox, Info } from "lucide-react";
+import { Phrases } from "@/components/layout";
 import { RANGES, REGIONS, REGION_LABEL, fmtNum, fmtWeek, type Range } from "@/lib/analytics";
+import { glue } from "@/lib/thai";
 import type { Region } from "@/lib/types";
 
 export function AdminHeader({
@@ -25,7 +27,7 @@ export function AdminHeader({
   return (
     <header className="mb-6">
       <h1 className="font-serif text-3xl leading-tight text-earth-900 sm:text-4xl">{title}</h1>
-      <p className="mt-2 max-w-2xl text-lg leading-relaxed text-earth-700">{sub}</p>
+      <p className="mt-2 max-w-2xl text-lg leading-relaxed text-earth-700"><Phrases>{sub}</Phrases></p>
       {children && <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">{children}</div>}
     </header>
   );
@@ -129,7 +131,7 @@ export function Stat({
   return (
     <div className="app-card flex flex-col justify-between p-4 sm:p-5">
       <Why use={use}>
-        <span className="text-earth-700">{label}</span>
+        <span className="text-earth-700">{glue(label)}</span>
       </Why>
       <p
         className={clsx(
@@ -292,7 +294,7 @@ export function Table({ head, children }: { head: React.ReactNode[]; children: R
           <tr className="border-b border-paper-300 text-sm text-earth-500">
             {head.map((h, i) => (
               <th key={i} scope="col" className="px-3 py-2 font-normal first:pl-0">
-                {h}
+                {typeof h === "string" ? glue(h) : h}
               </th>
             ))}
           </tr>

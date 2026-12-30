@@ -1,6 +1,8 @@
+import { glueEnd } from "@/lib/thai";
+
 /** แสดงเอกสารยินยอมจากข้อความล้วน — ตัวเดียวกันทั้งตอนอ่านก่อนเซ็นและตอนเปิดดูฉบับที่เซ็นแล้ว */
 export default function ConsentText({ text }: { text: string }) {
-  return text.split("\n").map((line, i) => {
+  return text.split("\n").map(glueEnd).map((line, i) => {
     const head = line.match(/^(\d+)\. (.*)$/);
     if (head)
       return (

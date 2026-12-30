@@ -13,6 +13,7 @@
  */
 
 import clsx from "clsx";
+import { glue } from "@/lib/thai";
 
 /** ความกว้าง 3 แบบเท่านั้น เลือกตามลักษณะเนื้อหา ไม่ใช่ตามความรู้สึก */
 const WIDTH = {
@@ -67,12 +68,15 @@ export function WaveBars({ className }: { className?: string }) {
   );
 }
 
-/** ขึ้นบรรทัดใหม่ตรงช่องไฟเท่านั้น — เบราว์เซอร์ตัดคำไทยเองแล้วมักได้ "คะ" หรือ "คุณ" ไปค้างบรรทัดถัดไป */
+/**
+ * ขึ้นบรรทัดใหม่ตรงช่องไฟก่อน — เบราว์เซอร์ตัดคำไทยเองแล้วมักได้ "คะ" หรือ "คุณ" ไปค้างบรรทัดถัดไป
+ * วลียาวปล่อยให้ตัดตามคำ ไม่งั้นยกทั้งวลีลงมาแล้วบรรทัดบนเหลือนิดเดียว
+ */
 export function Phrases({ children }: { children: string }) {
   return children.split(" ").map((p, i) => (
     <span key={i}>
       {i > 0 && " "}
-      <span className="inline-block">{p}</span>
+      {p.length <= 26 ? <span className="inline-block">{glue(p)}</span> : glue(p)}
     </span>
   ));
 }

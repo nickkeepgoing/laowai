@@ -214,7 +214,7 @@ function NextPanel({ step, elder }: { step: NextStep; elder?: Session }) {
           <h3 className="font-serif text-[1.6rem] leading-snug text-earth-900 sm:text-[1.9rem]">
             <Phrases>{step.title}</Phrases>
           </h3>
-          {step.body && <p className="mt-1.5 text-lg text-earth-700">{step.body}</p>}
+          {step.body && <p className="mt-1.5 text-lg text-earth-700"><Phrases>{step.body}</Phrases></p>}
           <div className="mt-5 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
             <Link
               href={step.href}
@@ -324,7 +324,7 @@ function TopicLink({
     >
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gold-200/70 text-gold-600">{children}</span>
       <span className="min-w-0 max-sm:flex max-sm:flex-1 max-sm:items-center max-sm:justify-between max-sm:gap-3">
-        <span className="block leading-snug font-semibold text-earth-900">{title}</span>
+        <span className="block leading-snug font-semibold text-earth-900"><Phrases>{title}</Phrases></span>
         {note && (
           <span className={clsx("flex shrink-0 items-center gap-1 sm:mt-0.5", done ? "text-verified-600" : "text-earth-700")}>
             {done && <Check size={16} strokeWidth={2.5} aria-hidden />}
@@ -387,7 +387,7 @@ function BooksPanel({ chapters, sessions, covers }: { chapters: Chapter[]; sessi
               ))}
               {ready.length > 0 && (
                 <Link href={`/book/${s.bookToken ?? ready[0].shareToken}`} className={BOOK_BUTTON}>
-                  <BookOpen size={18} /> เปิดหนังสือ
+                  <BookOpen size={18} className="shrink-0" /> <span className="whitespace-nowrap">เปิดหนังสือ</span>
                 </Link>
               )}
             </li>
