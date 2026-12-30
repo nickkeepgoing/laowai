@@ -19,6 +19,7 @@ import { BookOpen, Menu, Mic, Plus, X } from "lucide-react";
 import clsx from "clsx";
 import { DEMO_BOOK } from "@/lib/chrome";
 import Logo from "./Logo";
+import ModeSwitch from "./ModeSwitch";
 import ProfileMenu from "./ProfileMenu";
 
 const PUBLIC_LINKS = [
@@ -68,6 +69,9 @@ export default function NavBar({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // หน้าอัดเสียงมีหัวของตัวเอง — กดโลโก้พลาดกลางคันแล้วเสียงที่ท่านกำลังเล่าหาย
+  if (/^\/interview\/(?!new$)/.test(pathname)) return null;
+
   const onLogin = pathname === "/login";
 
   /* ───────── ล็อกอินแล้ว: แถบแอปเต็มความกว้าง ───────── */
@@ -80,7 +84,7 @@ export default function NavBar({
           hidden && "-translate-y-full",
         )}
       >
-        <nav className="mx-auto flex h-16 max-w-[75rem] items-center gap-3 px-4 sm:px-6">
+        <nav className="mx-auto flex h-16 max-w-[75rem] items-center gap-2 px-4 sm:gap-3 sm:px-6">
           <Link
             href="/library"
             aria-label="เล่าไว้ — หน้าหลัก"
@@ -120,6 +124,7 @@ export default function NavBar({
                 <Plus size={18} /> เล่าเรื่องใหม่
               </Link>
             )}
+            {admin && <ModeSwitch at="user" />}
             <ProfileMenu
               name={name}
               email={email}

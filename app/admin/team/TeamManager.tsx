@@ -107,10 +107,7 @@ export default function TeamManager({
     <div className="space-y-6">
       {canManage ? (
         <section className="app-card p-5 sm:p-6">
-          <h2 className="font-serif text-2xl text-earth-900">เชิญคนเข้าทีม</h2>
-          <p className="mt-1 text-earth-700">
-            สร้างลิงก์แล้วส่งทาง LINE คนที่ได้ลิงก์ล็อกอินแล้วกดยอมรับก็เข้าทีมได้เลย
-          </p>
+          <h2 className="font-serif text-2xl text-earth-900">เพิ่มเพื่อนเป็นแอดมิน</h2>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <RolePicker
@@ -209,7 +206,7 @@ export default function TeamManager({
             </form>
             {added && (
               <p className="mt-2 text-sm text-verified-600">
-                เพิ่ม {added} แล้ว เขาล็อกอินด้วยอีเมลนี้ก็เข้า /admin ได้เลย
+                เพิ่ม {added} แล้ว เข้าสู่ระบบด้วยอีเมลนี้แล้วจะเห็นปุ่มแอดมินข้างบน
               </p>
             )}
           </details>

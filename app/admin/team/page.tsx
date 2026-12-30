@@ -19,8 +19,8 @@ export default async function TeamPage() {
   return (
     <>
       <AdminHeader
-        title="ทีมงาน"
-        sub="คนในทีมเห็นตัวเลขรวมของทุกครอบครัว ตรวจคำถิ่น และส่งออกข้อมูลวิจัยได้ ชวนเฉพาะคนที่ไว้ใจ ทุกการเพิ่มและเอาออกถูกบันทึกในหน้าความเป็นส่วนตัว"
+        title="ทีมแอดมิน"
+        sub="ชวนเฉพาะคนที่ไว้ใจ แอดมินเห็นข้อมูลรวมของทุกครอบครัว"
       />
       <TeamManager owners={ADMIN_EMAILS} members={members} invites={invites} me={admin.email} canManage={admin.owner} />
     </>

@@ -12,7 +12,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
-  ArrowLeft,
   BrainCircuit,
   FlaskConical,
   Home,
@@ -25,6 +24,8 @@ import {
   Users,
 } from "lucide-react";
 import clsx from "clsx";
+import Logo from "./Logo";
+import ModeSwitch from "./ModeSwitch";
 
 const MAIN = [
   { href: "/admin", label: "ภาพรวม", icon: Home },
@@ -37,7 +38,7 @@ const RARE = [
   { href: "/admin/research", label: "ข้อมูลวิจัย", icon: FlaskConical },
   { href: "/admin/privacy", label: "ความเป็นส่วนตัว", icon: ShieldCheck },
   { href: "/admin/health", label: "สุขภาพระบบ", icon: Activity },
-  { href: "/admin/team", label: "ทีมงาน", icon: Users },
+  { href: "/admin/team", label: "ทีมแอดมิน", icon: Users },
   { href: "/admin/settings", label: "ตั้งค่าเว็บ", icon: Settings },
 ];
 
@@ -75,9 +76,12 @@ export default function AdminNav({ email }: { email: string }) {
       aria-label="เมนูดูแลระบบ"
       className="no-print border-b border-paper-300 bg-paper-100/90 lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4"
     >
-      <div className="hidden px-6 pb-3 lg:block">
-        <p className="font-serif text-xl text-earth-900">ดูแลระบบ</p>
-        <p className="mt-0.5 truncate text-sm text-earth-500" title={email}>
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 lg:block lg:px-5 lg:pt-0 lg:pb-4">
+        <Link href="/admin" aria-label="เล่าไว้ — หน้าแรกแอดมิน" className="flex min-h-11 items-center lg:mb-3">
+          <Logo size={30} withWordmark />
+        </Link>
+        <ModeSwitch at="admin" />
+        <p className="mt-3 truncate text-sm text-earth-500 max-lg:hidden" title={email}>
           {email}
         </p>
       </div>
@@ -88,13 +92,6 @@ export default function AdminNav({ email }: { email: string }) {
         <div className="mx-4 my-1 hidden h-px bg-paper-300 lg:block" aria-hidden />
         {RARE.map(item)}
         <div className="mx-4 my-1 hidden h-px bg-paper-300 lg:block" aria-hidden />
-        <Link
-          href="/library"
-          className="flex min-h-12 shrink-0 items-center gap-3 rounded-2xl px-4 text-earth-700 lg:min-h-11 transition hover:bg-paper-200 hover:text-earth-900"
-        >
-          <ArrowLeft size={19} aria-hidden />
-          <span className="whitespace-nowrap">กลับไปที่แอป</span>
-        </Link>
         {/* แถบหัวของแอปถูกซ่อนในหน้านี้ จึงต้องมีปุ่มออกจากระบบของตัวเอง (สำคัญเวลายืมเครื่องคนอื่นเปิด) */}
         <form action="/auth/signout" method="post" className="shrink-0">
           <button

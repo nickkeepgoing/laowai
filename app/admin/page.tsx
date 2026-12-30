@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Languages, MessageCircle } from "lucide-react";
+import { ArrowRight, Languages, MessageCircle, UserPlus } from "lucide-react";
 import clsx from "clsx";
 import { requireAdmin } from "@/lib/admin";
 import { adminInbox, adminSnapshot } from "@/lib/store";
@@ -63,6 +63,14 @@ export default async function AdminHome({
         sub="ตัวเลขทั้งหมดนับรวมทุกครอบครัว ไม่มีชื่อใครอยู่ในหน้านี้"
       >
         <Filters path="/admin" range={range} />
+        {admin.owner && (
+          <Link
+            href="/admin/team"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-paper-400 bg-paper-50 px-5 font-medium text-earth-900 transition hover:border-ink-700"
+          >
+            <UserPlus size={18} aria-hidden /> เพิ่มเพื่อนเป็นแอดมิน
+          </Link>
+        )}
       </AdminHeader>
 
       <div className="grid gap-3 sm:grid-cols-2">
